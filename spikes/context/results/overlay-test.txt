@@ -1,0 +1,10 @@
+# context spike overlay-test ; foreground at start = WowHelper.exe ; pid 33744
+# overlay-test: ghost at (300,300) for 2s, caret height 20 → font 15 px
+# overlay-test: hwnd=1a401662 visible=true IsWindowVisible=true rect=(301,298 118x24) exstyle=0x80800a8 has_all_required=true 
+# overlay-test: WindowFromPoint(centre) = 37ff0c60 (Wow.exe), is the ghost: no → click-through ok
+# overlay-test: screen pixels changed under the text: 8/12 → drawn on screen
+# overlay-test: focus HWND unchanged: yes ; foreground unchanged: yes
+# overlay-test: moved; new rect=(341,329 196x30) with Consolas @ caret h=28; pixels changed at the new place: 2/12
+# overlay-test: hidden: visible=false
+# overlay-test: done; foreground window afterwards = WowHelper.exe
+# foreground unchanged by us: yes (WowHelper.exe)

@@ -1,0 +1,83 @@
+# context spike survey ; foreground at start = Wow.exe ; pid 40348
+# UIA ready (CUIAutomation8); timeouts connection/transaction = Some((3000, 3000)) ms; DPI aware = true
+
+## A. Focused element, 2 samples every 300 ms (passive)
+
+s0     Wow.exe                tier3 Window    pw=no  ro=-    pats=-                fw=Win32    focusable=yes before=- vis=- caret=none [uia=- caret2=- msaa=no gui=no] font=-/- ms: focus=111.7 caret=- before=- rect=- font=- vis=- msaa=9.9 gui=0.00 total=131.6 COLD
+s1     Wow.exe                tier3 Window    pw=no  ro=-    pats=-                fw=Win32    focusable=yes before=- vis=- caret=none [uia=- caret2=- msaa=no gui=no] font=-/- ms: focus=109.4 caret=- before=- rect=- font=- vis=- msaa=10.0 gui=0.02 total=129.4
+
+## B. Top-level windows via ElementFromHandle (no focus change), ≤2 windows per process
+
+process(hwnd)          class                        fw(root)  | handle warm   | find      warm     found: ctl/fw/process  pats    pw     | visible   warm      | words/uniq/ranges(hash) | caret2 rect   | objid-caret/gui-caret
+claude.exe(7310c08)*hid Chrome_WidgetWin_1           Win32     | 3.9    0.7    | 7.6       6.4      none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(901,401 764x594) title_len=6 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+explorer.exe(10408)*hid Windows.UI.Core.CoreWindow   XAML      | 6.3    0.7    | 4.6       4.1      none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(0,0 2560x1440) title_len=6 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+Wow.exe(37ff0c60)      waApplication Window         Win32     | 62.1   69.7   | 80.0      49.9     none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(0,0 2560x1440) title_len=17 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+Discord.exe(10626)     Chrome_WidgetWin_1           Win32     | 1.4    0.8    | 10.3      11.5     Document/Chrome/Discord.exe Text+Value no     | 986.3     956.9     | 1173/269/383(226us)    | -      uia-caret | no/no
+                         visible: GetVisibleRanges alone=936.7 ms, per-range GetText total=986.3 ms; merged one GetText=12.1 ms → 1949w/431u ; DocumentRange.GetText(20k)=8.6 ms → 11450 ch
+                         root: Window rect=(-9,-9 2578x1408) title_len=20 ; found rect=(0,0 2560x1390) hwnd=0 focusable=yes enabled=yes ro=yes
+msedge.exe(25002a)     Chrome_WidgetWin_1           Win32     | 2.0    0.7    | 10.4      8.4      Edit/Chrome/msedge.exe Text+Value no     | 0.3       0.3       | 0/0/0(6us)             | -      uia-caret | no/no
+                         visible: GetVisibleRanges alone=0.3 ms, per-range GetText total=0.3 ms; merged one GetText=- ms → - ; DocumentRange.GetText(20k)=0.3 ms → 53 ch
+                         root: Window rect=(-9,-9 2578x1408) title_len=93 ; found rect=(130,50 2064x30) hwnd=0 focusable=yes enabled=yes ro=no
+claude.exe(33003e)     Chrome_WidgetWin_1           Win32     | 1.4    0.7    | 12.0      10.3     Document/Chrome/claude.exe Text+Value no     | 0.1       0.1       | 0/0/0(1us)             | -      -      | no/no
+                         visible: GetVisibleRanges alone=0.1 ms, per-range GetText total=0.1 ms; merged one GetText=- ms → - ; DocumentRange.GetText(20k)=0.3 ms → 1 ch
+                         root: Window rect=(-9,0 1839x1233) title_len=6 ; found rect=(0,0 1822x1225) hwnd=0 focusable=yes enabled=yes ro=yes
+temp_1554020293deec55e7afb391c0b4fd0f (1).exe(1069c) Chrome_WidgetWin_0           Win32     | 21.5   1.6    | 6.4       6.6      Document/Chrome/temp_1554020293deec55e7afb391c0b4fd0f (1).exe Text+Text2+Value no     | 0.2       -         | -                      | no     -      | no/no
+                         note: GetVisibleRanges: 0x80004001
+                         visible: GetVisibleRanges alone=- ms, per-range GetText total=0.2 ms; merged one GetText=- ms → - ; DocumentRange.GetText(20k)=68.9 ms → 3705 ch
+                         root: Pane rect=(-9,-9 2578x1408) title_len=10 ; found rect=(-1,-1 2563x1390) hwnd=106a0 focusable=yes enabled=yes ro=yes
+Overwolf.exe(1c0622)   WindowsForms10.Window.8.app. WinForm   | 1.6    1.4    | 15.2      13.1     Document/Chrome/Overwolf.exe Text+Value no     | 115.0     110.8     | 175/80/77(34us)        | -      -      | no/no
+                         visible: GetVisibleRanges alone=106.0 ms, per-range GetText total=115.0 ms; merged one GetText=3.1 ms → 166w/81u ; DocumentRange.GetText(20k)=3.2 ms → 1344 ch
+                         root: Window rect=(81,53 2149x1096) title_len=10 ; found rect=(80,52 2150x1097) hwnd=0 focusable=yes enabled=yes ro=yes
+explorer.exe(5b04e4)   CabinetWClass                Win32     | 2.1    0.6    | 52.9      53.2     Edit/DirectUI/explorer.exe Text+Value no     | 0.2       0.2       | 0/0/1(4us)             | -      uia-caret | no/no
+                         visible: GetVisibleRanges alone=0.1 ms, per-range GetText total=0.2 ms; merged one GetText=0.3 ms → 0w/0u ; DocumentRange.GetText(20k)=0.2 ms → 1 ch
+                         root: Window rect=(186,231 1750x937) title_len=14 ; found rect=(1798,422 84x20) hwnd=0 focusable=yes enabled=yes ro=no
+Overwolf.exe(556b0b3e)*hid HwndWrapper[Overwolf.exe;UI; Win32     | 3.3    0.8    | 9.8       6.6      none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(96,96 1920x1017) title_len=13 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+Enpass.exe(1707d0)     Qt688QWindowIcon             Qt        | 2.1    0.9    | 13.2      11.7     Edit/Qt/Enpass.exe     Text+Text2+Value no     | -         -         | skipped                | -      -      | no/yes
+                         root: Window rect=(914,165 1118x797) title_len=6 ; found rect=(1002,223 330x40) hwnd=0 focusable=no enabled=no ro=no
+chrome.exe(7d9204de)   Chrome_WidgetWin_1           Win32     | 1.7    0.7    | 10.9      8.8      Edit/Chrome/chrome.exe Text+Value no     | 0.3       0.2       | 0/0/0(1us)             | -      uia-caret | no/no
+                         visible: GetVisibleRanges alone=0.3 ms, per-range GetText total=0.3 ms; merged one GetText=- ms → - ; DocumentRange.GetText(20k)=0.3 ms → 10 ch
+                         root: Window rect=(-9,-9 2578x1408) title_len=22 ; found rect=(198,64 2041x31) hwnd=0 focusable=yes enabled=yes ro=no
+msedge.exe(537135a)    Chrome_WidgetWin_1           Win32     | 1.3    0.8    | 11.5      10.5     Edit/Chrome/msedge.exe Text+Value no     | 0.1       0.1       | 0/0/0(1us)             | -      -      | no/no
+                         visible: GetVisibleRanges alone=0.1 ms, per-range GetText total=0.1 ms; merged one GetText=- ms → - ; DocumentRange.GetText(20k)=0.2 ms → 0 ch
+                         root: Window rect=(453,33 1187x839) title_len=13 ; found rect=(0,0 0x0) hwnd=0 focusable=no enabled=yes ro=yes
+BridgeControl.exe(1a0510) HwndWrapper[BridgeControl;;2 WPF       | 1.6    1.3    | 67.1      63.7     none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(976,400 738x975) title_len=14 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+Agent.exe(6702e2)*hid  AgentDummyWindow             Win32     | 125.7  89.0   | 566.8     542.2    none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(228,228 1920x1011) title_len=5 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+Agent.exe(fd90bfa)*hid ConsoleWindowClass           Win32     | 11.9   0.4    | 61.6      59.5     Document/-/conhost.exe Text    no     | 1.4       1.4       | 0/0/30(3us)            | -      uia-caret | no/no
+                         visible: GetVisibleRanges alone=0.1 ms, per-range GetText total=1.4 ms; merged one GetText=0.1 ms → 0w/0u ; DocumentRange.GetText(20k)=9.3 ms → 18000 ch
+                         root: Window rect=(192,192 1119x647) title_len=52 ; found rect=(192,192 1119x647) hwnd=0 focusable=yes enabled=yes ro=-
+SystemSettings.exe(11d30e16)*hid Windows.UI.Core.CoreWindow   Win32     | 8.1    2.3    | 6.2       3.7      none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Pane rect=(0,1 1518x969) title_len=8 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+ApplicationFrameHost.exe(80010ea)*hid ApplicationFrameWindow       Win32     | 6.8    0.9    | 5.3       5.0      none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(694,93 1536x979) title_len=8 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+temp_1554020293deec55e7afb391c0b4fd0f (1).exe(68d20f14) Qt5151QWindowIcon            Qt        | 1.8    0.9    | 13.2      11.3     Document/Chrome/temp_1554020293deec55e7afb391c0b4fd0f (1).exe Text+Text2+Value no     | 0.2       -         | -                      | no     uia-prevchar | no/no
+                         note: GetVisibleRanges: 0x80004001
+                         visible: GetVisibleRanges alone=- ms, per-range GetText total=0.2 ms; merged one GetText=- ms → - ; DocumentRange.GetText(20k)=1.9 ms → 242 ch
+                         root: Window rect=(813,214 935x806) title_len=5 ; found rect=(816,314 930x704) hwnd=1cf30a72 focusable=yes enabled=yes ro=yes
+ShareX.exe(30954)*hid  WindowsForms10.Window.8.app. WinForm   | 56.6   0.8    | 8.1       7.4      none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(685,324 1190x721) title_len=11 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+CoreSync.exe(30974)*hid Core Sync                    Win32     | 7.8    0.9    | 63.6      62.0     none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(160,160 1920x1017) title_len=9 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+Adobe Desktop Service.exe(6d0290)*hid ATL:501ECD68                 Win32     | 9.0    1.2    | 61.4      58.2     none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(128,128 1920x1017) title_len=18 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+Creative Cloud.exe(140822)*hid Chrome_WidgetWin_0           Win32     | 13.5   1.4    | 13.6      10.5     none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Pane rect=(580,230 1398x922) title_len=22 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+Enpass.exe(406f6)*hid  Qt688TrayIconMessageWindowCl Win32     | 2.8    0.9    | 6.8       6.3      none                   -       -      | -         -         | -                      | -      -      | no/yes
+                         root: Window rect=(224,224 1920x1017) title_len=22 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+AMDRSSrcExt.exe(20260)*hid ConsoleWindowClass           Win32     | 14.4   0.3    | 7.4       6.3      Document/-/conhost.exe Text    no     | 1.4       1.4       | 357/158/30(41us)       | -      uia-caret | no/no
+                         visible: GetVisibleRanges alone=0.1 ms, per-range GetText total=1.4 ms; merged one GetText=0.2 ms → 357w/158u ; DocumentRange.GetText(20k)=11.5 ms → 20000 ch
+                         root: Window rect=(160,160 1119x647) title_len=48 ; found rect=(160,160 1119x647) hwnd=0 focusable=yes enabled=yes ro=-
+TextInputHost.exe(8010c)*hid Windows.UI.Core.CoreWindow   XAML      | 8.2    0.8    | 5.4       4.7      none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(0,0 2560x1440) title_len=32 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+AcPowerNotification.exe(200d6)*hid HwndWrapper[AcPowerNotificat Win32     | 0.2    0.1    | 3.8       3.3      none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(192,192 1920x1017) title_len=13 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+ArmouryHtmlDebugServer.exe(102b6)*hid ARMOURYHTMLDEBUGSERVER       Win32     | 0.1    0.1    | 4.0       3.7      none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(163,163 1920x1011) title_len=22 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+ArmourySocketServer.exe(102b0)*hid ArmourySocketServerClass     Win32     | 0.1    0.1    | 3.9       3.8      none                   -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(130,130 1920x1011) title_len=23 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+# foreground unchanged by us: yes (Wow.exe)

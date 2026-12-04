@@ -1,0 +1,4 @@
+The quick brown fox went to school. I was there, and they went to Paris.
+Je vais à l'école. Il a été très élevé, déjà. Mes yeux, mon cœur.
+We met Thrallmar in Thrallmar, and Kael'thas was there with Veyrith. Then Thrallmar left.
+BridgeControl and MKO are names; iOS is one too. See foo.rs and v2 at example.com.

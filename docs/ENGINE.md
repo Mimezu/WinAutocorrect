@@ -1,0 +1,170 @@
+# ENGINE: the correction engine
+
+What it is: the pure crate `crates/engine` that answers one question at every word boundary,
+"should the word just typed change, and to what?" (SPEC §5, §6; research note 02 §10). It knows
+English and French at once, fixes typos, missing accents and capitals, and refuses to touch a known
+word's letters or anything that looks like a name. Zero Windows code: the resident app feeds it a
+`Context` and injects the `Decision`.
+
+Why this shape: a deterministic noisy-channel corrector behind a strict "leave it alone" gate is
+sub-millisecond, explainable (every decision carries a reason and a trace), and tunable to near-zero
+false corrections. The protection score and the personal model are where the design differs from a
+phone keyboard (02 §0).
+
+Status: `[built]` everything below; `[next]` the opt-in real-word accent pairs (a/à, ou/où),
+trigrams, learned weights from the event log.
+
+## 1. The contract
+
+| | Type | What |
+|---|---|---|
+| In | `Context` | `before` (text before the word; only the last 300 chars are read), `typed`, `boundary` key, `layout`, `field` kind, `caps_lock`, `stats` (backspaces, longest pause), `window_words` (a `HashSet<u64>` of `token_hash`es: the window's visible words and the user's last ~500 words there), `app` key, `p_fr_prior` |
+| Out | `Decision::Leave` or `Decision::Replace { text, kind, confidence, reason }` | `kind`: Rule, Typo, Accent, Caps, Split. `reason`: UserRule, SentenceStart, EnglishI, TwoCapitals, CapsLock, ForcedCasing, DictionaryCasing, AccentSkeleton, AccentCross, Distance1, Distance2, DoubledLetter, MissingSpace |
+| Per letter | `on_letter(&Context) -> Prepared`, `at_boundary(&Prepared, &Context)` | The decision is computed while the word is still being typed; the boundary is a hash compare (SPEC §4.2) |
+| Learning | `on_session_start`, `on_correction`, `on_revert`, `on_word_typed`, `set_now` | See §6 |
+| Why | `explain(&Context) -> (Decision, Trace)` | Gate, known, P(fr), protection, threshold, verdict, every candidate with its gain (the eval dumps and the UI's "why?") |
+
+`decide` allocates only when it replaces (the output `String`). Candidates, deletes, alignments and
+the word itself live in fixed stack arrays (`token::Chars` is `[char; 32]`; longer tokens are never
+touched).
+
+## 2. The pipeline at a boundary
+
+| Step | Module | Work | Measured (9800X3D, game running) |
+|---|---|---|---|
+| 0 | `lib.rs` | Field gate (code, URL bar, password: nothing). Strip wrapping quotes and brackets. Split a French elision: `l'ecole` is `l'` + `ecole`, `L'` takes the capital | |
+| 1 | `lang.rs` | Analyse `before`: sentence start (`. ! ? …`, newline, field start; not after `e.g.`, `Dr.`, initials, numbers, URLs, a colon), code (backticks, indented line), an opening quote, the previous token and its class (title, determiner, place preposition, number, elision), running P(fr) over the last 8 tokens (α = 0.5, seeded by the layout or the app's prior) | |
+| 2 | `personal.rs` | `typed => intended` rules (exempt from everything); `Word!` forced casing (fires even for protected words) | |
+| 3 | `caps.rs` | English `i`/`i'm`/… when P(fr) < 0.5; `THe` → `The`; `hELLO` → `Hello` while Caps Lock is on | |
+| 4 | `gates.rs` | Shape gates of 02 §4.1: digits, `_ @ # / \ : +` and other symbols, inner `.` or `'`, internal capitals, ALL-CAPS, ≤ 2 letters (short known words and contractions still take a sentence capital). Context gates: code, quote, title before. Lexicon gates: user list, learned, session lexicon, app lexicon (and its topic group), window words, corpus-frequent words the dictionaries lack. A hyphenated compound of known words is a word | |
+| 5 | `lexicon.rs` | `fst` lookup of the lowercase form. Known: cross-language accent (§3.4), else casing only: sentence capital, dictionary casing (`paris` → `Paris`, never for `fr_lower` words), done | p50 2 µs |
+| 6 | `correct.rs` | Unknown: a word typed confidently twice this session is left. Candidates: accent skeleton (exclusive when P(fr) ≥ 0.2), doubled letters, SymSpell (distance 2 only for ≥ 5 letters, never for capitalised words), split words (lowercase only). Score each: `gain = λ·(ln P_lm − ln P_unknown) − edit cost` | p50 40 µs on typo files |
+| 7 | `correct.rs` | Protection signals and `protect = logistic(Σ w·signal)` (§4). Decision: `gain > τ_base + k·protect`, plus the frequency, length, bigram and runner-up rules of 02 §2.3 | |
+| 8 | `lib.rs` | Casing of the result: forced casing, dictionary casing, else the typed shape or the sentence capital | |
+| | | **Whole call** | **p50 2.2 µs, p99 0.2–0.35 ms, max 1–2.7 ms (first touch of a mapped page)** |
+
+## 3. Candidates and the edit model
+
+**Lexicon** (`lexicon.rs`): one `fst::Map` from the lowercase form to an id (622k forms, 1.4 MB),
+side arrays per id: language bits, EN and FR log-frequency (`u16`, 1/2000 of a natural log), flags
+(`proper`, `abbr`, `fr_lower`, `us/gb/ca`, `nosuggest`, `cased`), the form itself, and the
+dictionary casing of words whose only spelling is capitalised. A form missing from the lexicon but
+frequent in the n-gram corpus (≥ 3 per million, not an unaccented French word) is protected
+(`corpus.idx`): names, slang, domain words the dictionaries lack.
+
+**SymSpell** (`symspell.rs`): every form is filed under the hashes of its 7-letter prefix with up to
+two letters deleted (distance 2 for forms ≥ 0.5 per million, else 1). Lookup hashes the typed
+prefix's deletes, probes a flat open-addressing table (`data.rs`, 12-byte slots, mapped), and
+verifies hits with the real OSA distance. 6.1 M entries, 50 MB.
+
+**Accent skeleton** (`accent.rs`): French forms filed under their unaccented skeleton (`école` →
+`ecole`; `œ` expands to `oe`). 197k entries, 3.3 MB. A non-word whose skeleton is a French word is
+that word: when P(fr) ≥ 0.2 the accent candidates are the only ones, scored as French text; one
+accent cost per differing letter, no position penalty. Several readings (`eleve`: élève / élevé) need
+10:1 odds or nothing happens.
+
+**Doubled letters and splits**: runs collapsed to two and to one; a lowercase unknown of ≥ 6 letters
+split where both halves are words of ≥ 5 per million and the bigram is attested.
+
+**Keyboard model** (`keyboard.rs`): US / US-International QWERTY and French AZERTY as key
+positions. Substitution costs by relation: same key 0, adjacent 1.0, diagonal 1.4, same row 2.2,
+far 3.0, Shift pair 0.8 (AZERTY `2` for `é`), accent difference 0.4. Transposition 1.0, deletion
+1.2, insertion 2.2 (adjacent key 1.2, doubled letter 1.0). An edit on the first letter costs 1.5
+more, on the last 0.3 more; a second edit costs 1.5 more (Damerau: 80 % of typos are one edit). The
+weighted alignment runs on the stack and reports whether the first letter moved and whether a far
+key was used. A learned `typed → intended` pair lowers the cost by 0.7 per accept (capped at 2).
+
+**Language model** (`lm.rs`, `lid.rs`): per language, unigram counts per id and a flat table of
+bigram counts (`<s>` and `<num>` are pseudo words). Stupid back-off with a 0.75 discount. The two
+languages are mixed by the running P(fr), sharpened (`w_fr ∝ P(fr)²`) so that at P(fr) = 0.1 the
+French model weighs 1/81. A word the lexicon gives no frequency falls back to its corpus count. The
+char-trigram model (40 symbols, trained from the lexicon weighted by frequency) says whether an
+unknown word looks English, French, or neither.
+
+### 3.4 Cross-language accents
+
+`ca`, `tres`, `meme`, `the`, `role` are English words, so "c'est ca" never reaches the unknown-word
+path. The rule (`Engine::accent_cross`): the context is strongly French (P(fr) ≥ 0.8), the word is
+lowercase (or capitalised at a sentence start), a French accent sibling exists with ≥ 10 per million,
+the typed form is absent from French or at least 5× rarer there than the sibling, the sibling beats
+the typed form by ≥ ln 50 in the French model alone (bigram included), and, for a word frequent in
+English (≥ 100 per million, "the", "said"), the French bigram with the previous word is attested
+("de thé" yes, "collègue saïd" no). `a/à`, `la/là`, `ou/où` never qualify (the typed form is a
+frequent French word): they stay the opt-in real-word pairs of SPEC §5.
+
+## 4. Protection and the decision
+
+The weights of 02 §4.2 are parameters (`params.rs`, `w_*`), summed in log-odds from a bias and
+squashed: capitalised mid-sentence, capitalised at a sentence start (and a long one, SPEC §14.4),
+confident / hesitant typing, confident sightings this session (capped), a window-word neighbour
+(`Thrallmars` with `Thrallmar` on screen), nearest word at distance 2, rare target, first letter
+changed, far key, two candidates close together, long and pronounceable, looks like neither language
+/ strongly like one, after a determiner, after a place preposition.
+
+Then `τ = τ_base + k·protect`. At `protect ≥ 0.6` no distance-2 fix, at `≥ 0.85` none at all.
+A distance-2 candidate also needs ≥ 5 letters, ≥ 5 per million, a lowercase word, and a 10:1 lead.
+A word of ≤ 3 letters needs the bigram with the previous word attested for the candidate. A candidate
+is judged against its peers at the same distance: a frequent word two edits away does not make a
+single transposition doubtful (02 §1.5). Doubt (the runner-up within the margin) means leave it.
+
+Known hard case (02 §4.2): a brand-new capitalised name one edit from a common word, at a sentence
+start, in a fresh window (`Thorne` / `Throne`). The engine corrects it; Backspace restores it, the
+session remembers, the second revert makes it permanent. The eval reports these "near-word" names
+apart.
+
+## 5. Parameters
+
+All in `crates/engine/src/params.rs`, one `Params` struct with documented fields and the shipped
+values as `Default`. `eval --param name=value` overrides one, `--params file.json` all,
+`--tune [passes] --random [draws]` runs the tuner (§8). The values were set by random search plus
+coordinate descent on the M1 test sets (docs/research/M1-engine.md §4); the knobs that matter most
+are `tau_base`, `k_protect`, `w_bias`, `margin_runner_up`, `log_p_unknown`, `lambda_lm`,
+`cost_first_letter`, `w_cap_mid`, `w_cap_start`, `w_cap_start_long`.
+
+## 6. The personal model (`personal.rs`)
+
+| | |
+|---|---|
+| User list (`dictionary.txt`) | `word` (never correct), `Word!` (always this casing), `typed => intended`, `#` comments. `load_user_list` / `user_list_text` keep comments and unknown lines |
+| Learned store | One tab-separated record per line, tagged `W` word, `P` pair, `S` sightings, `A` app word, `G` group; `learned_text` / `load_learned` |
+| Reverts | `on_revert`: 1 → the pair is suppressed for the session and the typed word joins the session lexicon; `reverts_to_learn` (2) → permanent "keep as typed" (`Source::Reverted`). A casing-only revert stores the casing at once. Reverts never decay |
+| Accepts | `on_correction` (the app calls it once the correction stood past the next boundary): decayed count, half-life 60 days, a prior for the edit model |
+| Confident use | `on_word_typed` for an unknown word typed with no Backspace and no pause > 1.5 s: 3 sightings across 2+ sessions, or 5 in one, promote it (`Source::ConfidentUse`); ≥ 80 % one casing with inner capitals or all caps → forced casing. One sighting already protects (+1.5 log-odds), two make the word untouchable for the session |
+| Apps and topics | 2 confident sightings in an app key put the word in that app's lexicon; `set_group("WoW / roleplay", ["Wow.exe", "Discord.exe"])` makes grouped apps protect each other |
+| Never learned | Password-like tokens: 16+ characters mixing case, digits and symbols |
+
+## 7. Data files (`build-data`)
+
+`data/build/*.tsv` (docs/M1-DATA-CONTRACT.md) → `data/build/bin/`:
+
+| File | What | Size |
+|---|---|---|
+| `lexicon.fst` | form → id | 1.4 MB |
+| `lexicon.side` | language bits, frequencies, flags, forms, dictionary casings | 13.2 MB |
+| `symspell.idx` | delete hashes → ids | 50.1 MB |
+| `accent.idx` | skeleton hashes → ids | 3.3 MB |
+| `lm_en.bin`, `lm_fr.bin` | unigram counts, bigram table | 15.1 + 8.8 MB |
+| `lid.bin` | two char-trigram tables | 0.3 MB |
+| `corpus.idx` | corpus-frequent words missing from the lexicon | 0.02 MB |
+
+92 MB in all, built in ~2 s, mapped in 0.3 ms (page faults on first touch: the max latency). Every
+file starts with an 8-byte magic and a version; a stale file is refused with its name. Options:
+`--d2-min-fpm` (0.5), `--corpus-min-fpm` (3), `--index-min-fpm` (0).
+
+## 8. Evaluation (`eval`)
+
+Reads every `*.tsv` and `clean_*.txt` under `data/eval/` and `data/eval-private/` (or `--eval DIR`).
+Rows run with confident typing stats, the `lang` tag as the P(fr) prior (0.7 / 0.3; the stand-in for
+the app's per-app history), a space between the context and the word unless the context ends with an
+elision apostrophe, the `window=` tag as the window set, and for `kind=name` a fresh personal model
+and session per row (`first=yes`) or one prior confident sighting ("seen before"). Clean files feed
+each word to `on_word_typed` and (unless `--no-window`) to the window set, as the app would. At a
+field start a lowercase gold does not argue with the sentence capital (except in the capitals set).
+`kind=realword` rows and near-word names are reported apart.
+
+Outputs per file and overall: FCR per 1,000 clean words, name mangling first / seen, precision,
+recall, recall on distance-1 words of 4+ letters, accent precision and recall, latency p50 / p99 /
+max. `--json`, `--dump-errors N`, `--dump-misses N`, `--only NAME`, `--param`, `--params`,
+`--tune [passes] --random [draws] --write-params f.json`. The tuner maximises recall(d1, 4+) + 0.2·recall
+minus heavy penalties for every target of SPEC §5 missed (`eval::objective`); the personal model is
+reset per file and per name row so no run learns the test set.

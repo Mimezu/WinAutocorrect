@@ -1,0 +1,90 @@
+form	lang	fpm	flags
+the	en	50000.12
+then	en	2000
+they	en	7000
+there	en	4000
+their	en	3000
+quick	en	60
+brown	en	40
+fox	en	20
+went	en	300
+go	en	800
+to	en	20000
+school	en	200
+i	en	30000
+is	en	10000
+was	en	9000
+hello	en	400
+world	en	500
+mosaic	en	5
+music	en	300
+throne	en	20
+receive	en	80
+believe	en	120
+don't	en	600
+done	en	300
+in	en	15000
+at	en	6000
+met	en	100
+we	en	9000
+and	en	25000
+pain	en	80
+pain	fr	60
+chat	en	90
+chat	fr	50
+car	en	300
+car	fr	900
+echo	en	15
+Paris	en	90	proper
+Paris	fr	140.2	proper
+Monday	en	60	proper
+polish	en	10
+Polish	en	20	proper
+London	en	100	proper
+dumb	en	30	nosuggest
+dumbo	en	0
+je	fr	20000
+vais	fr	600
+à	fr	18000
+a	fr	15000
+a	en	22000
+l'	fr	13562.9
+d'	fr	9550.6
+qu'	fr	5754.4
+école	fr	120
+été	fr	312.4
+être	fr	2000
+déjà	fr	500
+ça	fr	900
+très	fr	1000
+après	fr	800
+français	fr	400	fr_lower
+Français	fr	80	proper
+lundi	fr	55	fr_lower
+le	fr	30000
+la	fr	28000
+les	fr	25000
+de	fr	40000
+un	fr	15000
+une	fr	12000
+cœur	fr	150
+élève	fr	20
+élevé	fr	15
+il	fr	12000
+elle	fr	6000
+mes	fr	800
+yeux	fr	200
+mars	fr	40	fr_lower
+Mars	en	30	proper
+ca	en	46
+meme	en	8
+tres	en	1.2
+même	fr	1500
+c'	fr	9000
+est	fr	20000
+bien	fr	1800
+quand	fr	900
+that	en	12000
+land	en	200
+pense	fr	300
+que	fr	25000

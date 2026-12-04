@@ -1,0 +1,319 @@
+//! Every tunable number of the engine, in one place, with the value it ships with. The values
+//! were set on 2026-12-04 by random search plus coordinate descent over the M1 test sets
+//! (docs/research/M1-engine.md §4); the comments say what each knob does, not why its value.
+//! The decision rule is `gain(best) > tau_base + k_protect * protect`; everything else here
+//! feeds `gain` (edit costs, language-model weight) or `protect` (the weights of 02 §4.2).
+//! Costs are natural-log units: a cost of 1.0 means "e times less likely".
+//! Pure parts (tested): JSON round trip, `set` by name. Doc: docs/ENGINE.md §5.
+
+use serde::{Deserialize, Serialize};
+
+/// All parameters. `Params::default()` is the tuned set; `eval --param name=value` overrides one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Params {
+    // --- decision ---
+    /// Minimum gain (log-odds of the best candidate over "leave it") to correct at protect = 0.
+    pub tau_base: f32,
+    /// How fast the threshold rises with the protection score: tau = tau_base + k_protect * protect.
+    pub k_protect: f32,
+    /// No distance-2 correction at or above this protection score (02 §4.2).
+    pub protect_no_d2: f32,
+    /// No correction at all at or above this protection score (02 §4.2).
+    pub protect_no_fix: f32,
+    /// Best candidate must beat the runner-up by this many log units (ln 3 = "within a factor of 3" is doubt).
+    pub margin_runner_up: f32,
+    /// Distance-2 candidates must beat the runner-up by this much more (02 §2.3: 10x).
+    pub margin_runner_up_d2: f32,
+    /// Shortest typed word (letters) that may receive a distance-2 correction.
+    pub min_len_d2: usize,
+    /// Shortest typed word (letters) corrected at distance 1 without a bigram check.
+    pub min_len_d1_free: usize,
+    /// Lowest frequency (per million) of a distance-1 target.
+    pub min_fpm_d1: f32,
+    /// Lowest frequency (per million) of a distance-2 target.
+    pub min_fpm_d2: f32,
+    /// Lowest frequency (per million) of a split-word half.
+    pub min_fpm_split: f32,
+    /// Shortest unknown token that may be split into two words.
+    pub min_len_split: usize,
+
+    // --- language model ---
+    /// Weight of the language-model term against the edit cost.
+    pub lambda_lm: f32,
+    /// log P of an unknown word: the baseline the best candidate must beat.
+    pub log_p_unknown: f32,
+    /// log P of a word the bigram corpus never saw after w1 (stupid back-off weight, ln 0.4).
+    pub log_backoff: f32,
+    /// log P of a lexicon word missing from a language: ln(1e-9).
+    pub log_p_oov_lang: f32,
+    /// A candidate only in a language whose mixture weight is below this is dropped (02 §5.2).
+    pub min_lang_weight: f32,
+    /// Forgetting per token of the running language estimate (02 §5.1: 0.5).
+    pub lang_alpha: f32,
+    /// Prior P(fr) for a US layout.
+    pub lang_prior_us: f32,
+    /// Prior P(fr) for an AZERTY layout.
+    pub lang_prior_azerty: f32,
+    /// Accent restoration of 1–2 letter words (ca -> ça) needs P(fr) above this.
+    pub accent_short_min_p_fr: f32,
+    /// Accent candidates are scored with at least this P(fr): a word minus its accents is French.
+    pub accent_as_french_p_fr: f32,
+    /// Below this P(fr) the accent candidates compete with the others instead of replacing them.
+    pub accent_exclusive_min_p_fr: f32,
+    /// The French sibling of a cross-language accent fix must have at least this frequency.
+    pub accent_cross_min_sibling_fpm: f32,
+    /// A typed word this frequent in English needs the French bigram attested before it is swapped.
+    pub accent_cross_bigram_above_fpm: f32,
+    /// Exponent sharpening the language mixture weights (1 = linear in P(fr)).
+    pub lang_sharpness: f32,
+    /// Cross-language accent repair: a word valid only in English (ca, tres, meme) becomes its
+    /// French accent sibling (ça, très, même) in a strongly French context.
+    pub accent_cross: bool,
+    /// ... when the running P(fr) is at least this.
+    pub accent_cross_min_p_fr: f32,
+    /// ... and the sibling beats the typed word by this many log units in the mixed LM (ln 50).
+    pub accent_cross_min_odds: f32,
+    /// ... and, if the typed form is also French, the sibling is this many times more frequent in French.
+    pub accent_cross_sibling_ratio: f32,
+
+    // --- edit costs (keyboard model) ---
+    pub cost_sub_adjacent: f32,
+    pub cost_sub_diagonal: f32,
+    pub cost_sub_same_row: f32,
+    pub cost_sub_far: f32,
+    pub cost_sub_shift_pair: f32,
+    pub cost_sub_accent: f32,
+    pub cost_transpose: f32,
+    pub cost_delete: f32,
+    pub cost_insert: f32,
+    pub cost_insert_adjacent: f32,
+    pub cost_insert_double: f32,
+    /// Added when an edit touches the first letter (people rarely mistype it; names differ there).
+    pub cost_first_letter: f32,
+    /// Added when an edit touches the last letter (cheaper than the first: hitting space early).
+    pub cost_last_letter: f32,
+    /// Cost of a missing space (split-word candidate).
+    pub cost_split: f32,
+    /// Added to every distance-2 candidate (two independent slips are rarer than two costs suggest).
+    pub cost_d2_penalty: f32,
+    /// Bonus (subtracted) per learned accept of this exact typed -> intended pair, capped.
+    pub bonus_personal_pair: f32,
+    pub bonus_personal_pair_cap: f32,
+
+    // --- protection weights, log-odds (02 §4.2) ---
+    pub w_bias: f32,
+    pub w_cap_mid: f32,
+    pub w_cap_start: f32,
+    pub w_cap_start_long: f32,
+    /// Letters from which a capitalised sentence-start word counts as long.
+    pub cap_long_len: usize,
+    pub w_confident: f32,
+    pub w_hesitant: f32,
+    pub w_seen_session: f32,
+    pub w_seen_session_cap: f32,
+    pub w_window: f32,
+    pub w_app_lexicon: f32,
+    pub w_nearest_d2: f32,
+    pub w_rare_target: f32,
+    pub w_first_letter: f32,
+    pub w_far_key: f32,
+    pub w_ambiguous: f32,
+    pub w_long_pronounceable: f32,
+    pub w_possessive: f32,
+    pub w_lid_neither: f32,
+    pub w_lid_strong: f32,
+    pub w_after_determiner: f32,
+    pub w_place_prep: f32,
+    /// Frequency (per million) below which a target counts as rare.
+    pub rare_target_fpm: f32,
+    /// Char-trigram mean log-prob below which a token "looks like neither language".
+    pub lid_neither_below: f32,
+    /// Char-trigram mean log-prob above which a token "looks strongly like EN/FR".
+    pub lid_strong_above: f32,
+
+    // --- capitals ---
+    /// Capitalise an unknown lowercase word at a sentence start.
+    pub caps_unknown_at_sentence_start: bool,
+    /// Recase a lowercase word whose only dictionary spelling is capitalised (paris -> Paris) mid-sentence.
+    pub recase_dictionary_proper: bool,
+    /// Lowest frequency (per million) of a dictionary proper noun recased mid-sentence.
+    pub recase_min_fpm: f32,
+    /// English "i" rule needs P(fr) below this.
+    pub english_i_max_p_fr: f32,
+    /// Chat continuation heuristic: no capital after a newline when the word is a lowercase conjunction.
+    pub caps_chat_continuation: bool,
+
+    // --- learning ---
+    /// Reverts of the same pair before it is learned permanently.
+    pub reverts_to_learn: u32,
+    /// Confident sightings before an unknown word is learned.
+    pub confident_to_learn: u32,
+    /// ... across at least this many sessions.
+    pub confident_sessions: u32,
+    /// Or this many confident sightings in one session.
+    pub confident_one_session: u32,
+    /// Confident sightings in one app before the word joins that app's lexicon.
+    pub app_sightings: u32,
+    /// Half-life in days of accept and self-correction counts.
+    pub half_life_days: f32,
+    /// A token typed confidently this many times in the session is never corrected.
+    pub session_seen_gate: u32,
+}
+
+impl Default for Params {
+    fn default() -> Self {
+        Params {
+            tau_base: 0.0,
+            k_protect: 4.0,
+            protect_no_d2: 0.5,
+            protect_no_fix: 0.85,
+            margin_runner_up: 2.0,
+            margin_runner_up_d2: 2.3,
+            min_len_d2: 5,
+            min_len_d1_free: 4,
+            min_fpm_d1: 0.3,
+            min_fpm_d2: 2.0,
+            min_fpm_split: 5.0,
+            min_len_split: 6,
+
+            lambda_lm: 0.7,
+            log_p_unknown: -19.0,
+            log_backoff: -0.92,
+            log_p_oov_lang: -20.7,
+            min_lang_weight: 0.1,
+            lang_alpha: 0.5,
+            lang_prior_us: 0.3,
+            lang_prior_azerty: 0.7,
+            accent_short_min_p_fr: 0.5,
+            accent_as_french_p_fr: 0.6,
+            accent_exclusive_min_p_fr: 0.2,
+            accent_cross_min_sibling_fpm: 10.0,
+            accent_cross_bigram_above_fpm: 100.0,
+            lang_sharpness: 2.0,
+            accent_cross: true,
+            accent_cross_min_p_fr: 0.8,
+            accent_cross_min_odds: 3.9,
+            accent_cross_sibling_ratio: 5.0,
+
+            cost_sub_adjacent: 1.0,
+            cost_sub_diagonal: 1.4,
+            cost_sub_same_row: 2.2,
+            cost_sub_far: 3.0,
+            cost_sub_shift_pair: 0.8,
+            cost_sub_accent: 0.4,
+            cost_transpose: 1.0,
+            cost_delete: 1.2,
+            cost_insert: 2.2,
+            cost_insert_adjacent: 1.2,
+            cost_insert_double: 1.0,
+            cost_first_letter: 1.0,
+            cost_last_letter: 0.3,
+            cost_split: 1.5,
+            cost_d2_penalty: 1.5,
+            bonus_personal_pair: 0.7,
+            bonus_personal_pair_cap: 2.0,
+
+            w_bias: -2.6,
+            w_cap_mid: 3.5,
+            w_cap_start: 1.2,
+            w_cap_start_long: 3.0,
+            cap_long_len: 6,
+            w_confident: 0.4,
+            w_hesitant: -0.8,
+            w_seen_session: 1.5,
+            w_seen_session_cap: 3.0,
+            w_window: 3.0,
+            w_app_lexicon: 2.0,
+            w_nearest_d2: 1.0,
+            w_rare_target: 0.5,
+            w_first_letter: 0.5,
+            w_far_key: 0.8,
+            w_ambiguous: 1.5,
+            w_long_pronounceable: 0.5,
+            w_possessive: 0.3,
+            w_lid_neither: 0.8,
+            w_lid_strong: -0.5,
+            w_after_determiner: -0.5,
+            w_place_prep: 0.8,
+            rare_target_fpm: 5.0,
+            lid_neither_below: -4.2,
+            lid_strong_above: -2.6,
+
+            caps_unknown_at_sentence_start: true,
+            recase_dictionary_proper: true,
+            recase_min_fpm: 2.0,
+            english_i_max_p_fr: 0.5,
+            caps_chat_continuation: true,
+
+            reverts_to_learn: 2,
+            confident_to_learn: 3,
+            confident_sessions: 2,
+            confident_one_session: 5,
+            app_sightings: 2,
+            half_life_days: 60.0,
+            session_seen_gate: 2,
+        }
+    }
+}
+
+impl Params {
+    /// Set one parameter by its field name from a string ("tau_base=1.5"). Returns false if unknown.
+    pub fn set(&mut self, name: &str, value: &str) -> bool {
+        // (serde does the field matching: one JSON object with the single key is merged in)
+        let Ok(mut json) = serde_json::to_value(&*self) else { return false };
+        let Some(map) = json.as_object_mut() else { return false };
+        let Some(slot) = map.get_mut(name) else { return false };
+        let parsed = match slot {
+            serde_json::Value::Bool(_) => value.parse::<bool>().ok().map(serde_json::Value::from),
+            serde_json::Value::Number(n) if n.is_u64() => value.parse::<u64>().ok().map(serde_json::Value::from),
+            _ => value.parse::<f64>().ok().map(serde_json::Value::from),
+        };
+        let Some(v) = parsed else { return false };
+        *slot = v;
+        match serde_json::from_value::<Params>(json) {
+            Ok(p) => {
+                *self = p;
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    /// Read one parameter as f64 by its field name (bools as 0/1).
+    pub fn get(&self, name: &str) -> Option<f64> {
+        let json = serde_json::to_value(self).ok()?;
+        match json.get(name)? {
+            serde_json::Value::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
+            serde_json::Value::Number(n) => n.as_f64(),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parameters_survive_a_json_round_trip() {
+        let p = Params::default();
+        let s = serde_json::to_string(&p).unwrap();
+        let back: Params = serde_json::from_str(&s).unwrap();
+        assert_eq!(p, back);
+    }
+
+    #[test]
+    fn a_parameter_can_be_set_by_name() {
+        let mut p = Params::default();
+        assert!(p.set("tau_base", "2.5"));
+        assert_eq!(p.tau_base, 2.5);
+        assert!(p.set("min_len_d2", "6"));
+        assert_eq!(p.min_len_d2, 6);
+        assert!(p.set("recase_dictionary_proper", "false"));
+        assert!(!p.recase_dictionary_proper);
+        assert!(!p.set("no_such_thing", "1"));
+        assert!(!p.set("tau_base", "abc"));
+        assert_eq!(p.get("tau_base"), Some(2.5));
+    }
+}

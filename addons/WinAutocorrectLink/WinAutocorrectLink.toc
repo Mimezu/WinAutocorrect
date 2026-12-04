@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: WinAutocorrect Link
+## Notes: Shows the WinAutocorrect app, in a few pixels at the top-left corner, whether a text box has the keyboard, so it can correct your typing in chat. /wal shows its state.
+## Author: Mimezu
+## Version: 0.1.0
+## OptionalDeps: AutocorrectForever
+## Category: Mimezu's Suite
+
+Encoder.lua
+WinAutocorrectLink.lua

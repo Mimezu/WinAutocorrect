@@ -1,0 +1,46 @@
+# context spike survey ; foreground at start = Discord.exe ; pid 36404
+# UIA ready (CUIAutomation8); timeouts connection/transaction = Some((3000, 3000)) ms; DPI aware = true
+
+## A. Focused element, 8 samples every 400 ms (passive)
+
+s0     Discord.exe            tier0 Pane      pw=no  ro=-    pats=-                fw=Chrome   focusable=no before=- vis=- caret=objid-caret@(615,1330 0x27) [uia=- caret2=- msaa=yes gui=no] font=-/- ms: focus=50.9 caret=- before=- rect=- font=- vis=- msaa=5.4 gui=0.00 total=56.7 COLD
+s1     Discord.exe            tier0 Document  pw=no  ro=yes  pats=Text+Value       fw=Chrome   focusable=yes before=200ch vis=0w/0u/0r(hash 10us) caret=objid-caret@(615,1330 0x27) [uia=- caret2=- msaa=yes gui=no] font=gg sans/12.0 ms: focus=1.6 caret=1.1 before=2.1 rect=0.6 font=1.3 vis=777.8 msaa=23.3 gui=0.00 total=808.6
+s2     Discord.exe            tier0 Document  pw=no  ro=yes  pats=Text+Value       fw=Chrome   focusable=yes before=200ch vis=1161w/268u/379r(hash 136us) caret=uia-caret@(614,1330 1x27) [uia=uia-caret caret2=- msaa=yes gui=no] font=gg sans/12.0 ms: focus=0.9 caret=0.2 before=2.2 rect=0.1 font=0.6 vis=862.1 msaa=0.8 gui=0.00 total=868.4
+s3     Discord.exe            tier0 Document  pw=no  ro=yes  pats=Text+Value       fw=Chrome   focusable=yes before=200ch vis=1161w/268u/379r(hash 137us) caret=uia-caret@(614,1330 1x27) [uia=uia-caret caret2=- msaa=yes gui=no] font=gg sans/12.0 ms: focus=0.8 caret=0.2 before=1.9 rect=0.1 font=0.8 vis=856.4 msaa=0.5 gui=0.00 total=862.1
+s4     Discord.exe            tier0 Document  pw=no  ro=yes  pats=Text+Value       fw=Chrome   focusable=yes before=200ch vis=1161w/268u/379r(hash 137us) caret=uia-caret@(614,1330 1x27) [uia=uia-caret caret2=- msaa=yes gui=no] font=gg sans/12.0 ms: focus=0.9 caret=0.3 before=1.9 rect=0.1 font=0.8 vis=825.2 msaa=0.6 gui=0.00 total=831.1
+s5     Discord.exe            tier0 Document  pw=no  ro=yes  pats=Text+Value       fw=Chrome   focusable=yes before=200ch vis=1161w/268u/379r(hash 142us) caret=uia-caret@(614,1330 1x27) [uia=uia-caret caret2=- msaa=yes gui=no] font=gg sans/12.0 ms: focus=1.5 caret=0.3 before=3.6 rect=0.2 font=1.0 vis=862.5 msaa=0.5 gui=0.00 total=870.8
+s6     Discord.exe            tier0 Document  pw=no  ro=yes  pats=Text+Value       fw=Chrome   focusable=yes before=200ch vis=1161w/268u/379r(hash 141us) caret=uia-caret@(614,1330 1x27) [uia=uia-caret caret2=- msaa=yes gui=no] font=gg sans/12.0 ms: focus=0.9 caret=0.2 before=2.2 rect=0.4 font=1.7 vis=851.9 msaa=0.5 gui=0.00 total=859.1
+s7     Discord.exe            tier0 Document  pw=no  ro=yes  pats=Text+Value       fw=Chrome   focusable=yes before=200ch vis=1161w/268u/379r(hash 135us) caret=uia-caret@(614,1330 1x27) [uia=uia-caret caret2=- msaa=yes gui=no] font=gg sans/12.0 ms: focus=0.8 caret=0.2 before=1.9 rect=0.1 font=0.7 vis=845.0 msaa=0.4 gui=0.00 total=850.7
+
+## B. Top-level windows via ElementFromHandle (no focus change), ≤2 windows per process
+
+process(hwnd)          class                        fw(root)  | handle warm   | find      warm     found: ctl/fw/process  pats    pw     | visible   warm      | words/uniq/ranges(hash) | caret2 rect   | objid-caret/gui-caret
+Discord.exe(10626)     Chrome_WidgetWin_1           Win32     | 2.0    0.7    | 25.5      11.0     Document/Chrome/Discord.exe Text+Value no     | 848.7     830.6     | 1161/268/379(169us)    | -      uia-caret | yes/no
+                         root: Window rect=(-9,-9 2578x1408) title_len=20 ; found rect=(0,0 2560x1390) hwnd=0 focusable=yes enabled=yes ro=yes
+Wow.exe(37ff0c60)      waApplication Window         Win32     | 203.2  233.2  | 266.6     266.8    err 0x00000000         -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(0,0 2560x1440) title_len=17 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+msedge.exe(25002a)     Chrome_WidgetWin_1           Win32     | 45.3   0.9    | 13.3      8.1      Edit/Chrome/msedge.exe Text+Value no     | 0.3       0.3       | 0/0/0(6us)             | -      uia-caret | no/no
+                         root: Window rect=(-9,-9 2578x1408) title_len=93 ; found rect=(130,50 2064x30) hwnd=0 focusable=yes enabled=yes ro=no
+claude.exe(33003e)     Chrome_WidgetWin_1           Win32     | 5.5    0.7    | 20.7      11.2     err 0x00000000         -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(-9,0 1839x1233) title_len=6 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+temp_1554020293deec55e7afb391c0b4fd0f (1).exe(1069c) Chrome_WidgetWin_0           Win32     | 44.0   1.7    | 20.1      8.2      Document/Chrome/temp_1554020293deec55e7afb391c0b4fd0f (1).exe Text+Text2 no     | 0.5       -         | -                      | no     -      | no/no
+                         note: GetVisibleRanges: 0x80004001
+                         root: Pane rect=(-9,-9 2578x1408) title_len=10 ; found rect=(-1,-1 2563x1390) hwnd=106a0 focusable=yes enabled=yes ro=-
+Overwolf.exe(1c0622)   WindowsForms10.Window.8.app. WinForm   | 27.2   2.2    | 48.2      12.6     err 0x00000000         -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(81,53 2149x1096) title_len=10 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+explorer.exe(5b04e4)   CabinetWClass                Win32     | 1.3    0.8    | 59.1      61.9     Edit/DirectUI/explorer.exe Text+Value no     | 1.7       0.3       | 0/0/1(6us)             | -      uia-caret | no/no
+                         root: Window rect=(186,231 1750x937) title_len=14 ; found rect=(1798,422 84x20) hwnd=0 focusable=yes enabled=yes ro=no
+WowHelper.exe(772712f6) Window Class                 Win32     | 6.7    1.1    | 11.0      9.8      err 0x00000000         -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(128,128 1368x947) title_len=10 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+Enpass.exe(1707d0)     Qt688QWindowIcon             Qt        | 47.6   1.3    | 22.3      19.1     Edit/Qt/Enpass.exe     Text+Text2+Value no     | -         -         | skipped                | -      -      | no/yes
+                         root: Window rect=(914,165 1118x797) title_len=6 ; found rect=(1002,223 330x40) hwnd=0 focusable=no enabled=no ro=no
+chrome.exe(7d9204de)   Chrome_WidgetWin_1           Win32     | 21.0   0.7    | 31.9      8.9      Edit/Chrome/chrome.exe Text+Value no     | 0.6       0.2       | 0/0/0(1us)             | -      uia-caret | no/no
+                         root: Window rect=(-9,-9 2578x1408) title_len=22 ; found rect=(198,64 2041x31) hwnd=0 focusable=yes enabled=yes ro=no
+msedge.exe(537135a)    Chrome_WidgetWin_1           Win32     | 1.2    0.8    | 18.3      11.8     Edit/Chrome/msedge.exe Text+Value no     | 0.3       0.1       | 0/0/0(2us)             | -      -      | no/no
+                         root: Window rect=(453,33 1187x839) title_len=13 ; found rect=(0,0 0x0) hwnd=0 focusable=no enabled=yes ro=yes
+BridgeControl.exe(1a0510) HwndWrapper[BridgeControl;;2 WPF       | 48.9   1.2    | 163.9     69.5     err 0x00000000         -       -      | -         -         | -                      | -      -      | no/no
+                         root: Window rect=(976,400 738x975) title_len=14 ; found rect=- hwnd=0 focusable=- enabled=- ro=-
+temp_1554020293deec55e7afb391c0b4fd0f (1).exe(68d20f14) Qt5151QWindowIcon            Qt        | 5.3    1.4    | 17.6      11.4     Document/Chrome/temp_1554020293deec55e7afb391c0b4fd0f (1).exe Text+Text2+Value no     | 0.2       -         | -                      | no     uia-prevchar | no/no
+                         note: GetVisibleRanges: 0x80004001
+                         root: Window rect=(813,214 935x806) title_len=5 ; found rect=(816,314 930x704) hwnd=1cf30a72 focusable=yes enabled=yes ro=yes
+# foreground unchanged by us: yes (Discord.exe)

@@ -1,0 +1,17 @@
+Leipzig Corpora Collection (Deutscher Wortschatz, Universität Leipzig)
+https://wortschatz.uni-leipzig.de/en  -  https://downloads.wortschatz-leipzig.de/corpora/
+
+Corpora used (build-only, to count unigrams and bigrams):
+  eng_news_2024_300K  (300,000 English news sentences, 2024)
+  fra_news_2023_300K  (300,000 French news sentences, 2023)
+
+Citation: D. Goldhahn, T. Eckart & U. Quasthoff: Building Large Monolingual Dictionaries at
+the Leipzig Corpora Collection: From 100 to 200 Languages. In: Proceedings of the 8th
+International Language Resources and Evaluation (LREC'12), 2012.
+
+License: the collection's Terms of Usage (https://wortschatz.uni-leipzig.de/en/usage), read
+on 2026-12-05: "The text corpora offered for download are made available under the Creative
+Commons licence CC BY." (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). The same
+page puts the web portals and services under CC BY-NC; WinAutocorrect uses only the
+downloaded corpora. The unigram and bigram counts derived from them (lm_en.bin, lm_fr.bin)
+are distributed with this attribution. The sentences themselves are not distributed.

@@ -1,0 +1,275 @@
+id	context_before	typed	expected	tags
+ac-0001	Oui, c'est	ca	ça	lang=fr;kind=accent;src=cross
+ac-0002	Tu as	tres	très	lang=fr;kind=accent;src=cross
+ac-0003	On y va quand	meme	même	lang=fr;kind=accent;boundary=.;src=cross
+ac-0004	Je suis	deja	déjà	lang=fr;kind=accent;src=cross
+ac-0005	C'est fait pour	etre	être	lang=fr;kind=accent;src=cross
+ac-0006	Les enfants sont à l'	ecole	école	lang=fr;kind=accent;boundary=.;src=cross
+ac-0007	Merci, c'est	tres	très	lang=fr;kind=accent;src=cross
+ac-0008	Il est	deja	déjà	lang=fr;kind=accent;src=cross
+ac-0009	Je vais	etre	être	lang=fr;kind=accent;src=cross
+ac-0010	Ça va, et toi ? Moi	ca	ça	lang=fr;kind=accent;src=cross
+ac-0011	Une tasse de	the	thé	lang=fr;kind=accent;boundary=,;src=cross
+ac-0012	On se retrouve au	cafe	café	lang=fr;kind=accent;boundary=.;src=cross
+ac-0013	Il a joué un	role	rôle	lang=fr;kind=accent;src=cross
+ac-0014	Quel	age	âge	lang=fr;kind=accent;src=cross
+ac-0015	Ils sont partis	apres	après	lang=fr;kind=accent;src=cross
+ac-0016	Elle a mal à la	tete	tête	lang=fr;kind=accent;boundary=.;src=cross
+ac-0017	Il fait chaud cet	ete	été	lang=fr;kind=accent;boundary=.;src=cross
+ac-0018	Et	voila	voilà	lang=fr;kind=accent;boundary=,;src=cross
+ac-0019	Il parle	francais	français	lang=fr;kind=accent;src=cross
+ac-0020	Nous sommes	pres	près	lang=fr;kind=accent;src=cross
+ac-0021	Rendez-vous à l'	hotel	hôtel	lang=fr;kind=accent;boundary=.;src=cross
+ac-0022	J'ignore pourquoi	ca	ça	lang=fr;kind=accent;src=cross
+ac-0023	Ce serait mieux si tu ne faisais pas	ca	ça	lang=fr;kind=accent;boundary=.;src=cross
+ac-0024	Je vais y être à deux heures et demie,	ca	ça	lang=fr;kind=accent;src=cross
+ac-0025	Je t'ai dit de ne raconter	ca	ça	lang=fr;kind=accent;src=cross
+ac-0026	Les chaussures,	ca	ça	lang=fr;kind=accent;src=cross
+ac-0027	J'ai un	tres	très	lang=fr;kind=accent;src=cross
+ac-0028	Maria a des cheveux	tres	très	lang=fr;kind=accent;src=cross
+ac-0029	Il a de bonnes raisons d'être	tres	très	lang=fr;kind=accent;src=cross
+ac-0030	Depuis un certain temps, j'ai reçu des mails	tres	très	lang=fr;kind=accent;src=cross
+ac-0031	Ça te sera	tres	très	lang=fr;kind=accent;src=cross
+ac-0032	Je suis du	meme	même	lang=fr;kind=accent;src=cross
+ac-0033	Il poursuit la	meme	même	lang=fr;kind=accent;src=cross
+ac-0034	Le mari de Marie est du	meme	même	lang=fr;kind=accent;src=cross
+ac-0035	Je suis toujours la	meme	même	lang=fr;kind=accent;src=cross
+ac-0036	Tu ne les connais	meme	même	lang=fr;kind=accent;src=cross
+ac-0037	Vous avez	deja	déjà	lang=fr;kind=accent;src=cross
+ac-0038	Tu ne peux pas me blesser davantage que tu l'as	deja	déjà	lang=fr;kind=accent;src=cross
+ac-0039	J'en suis à la troisième page et je me suis	deja	déjà	lang=fr;kind=accent;src=cross
+ac-0040	J'ai	deja	déjà	lang=fr;kind=accent;src=cross
+ac-0041	Je ne vais pas regarder la série, on me l'a	deja	déjà	lang=fr;kind=accent;src=cross
+ac-0042	Cet enfant a pu	etre	être	lang=fr;kind=accent;src=cross
+ac-0043	Veux-tu	etre	être	lang=fr;kind=accent;src=cross
+ac-0044	Je ne veux pas	etre	être	lang=fr;kind=accent;src=cross
+ac-0045	La Kabylie pourrait	etre	être	lang=fr;kind=accent;src=cross
+ac-0046	La plupart des phrases que je vois en galicien me semblent	etre	être	lang=fr;kind=accent;src=cross
+ac-0047	Nos professeurs disent que notre	ecole	école	lang=fr;kind=accent;src=cross
+ac-0048	Mon	ecole	école	lang=fr;kind=accent;src=cross
+ac-0049	Il y a	ecole	école	lang=fr;kind=accent;src=cross
+ac-0050	Notre	ecole	école	lang=fr;kind=accent;src=cross
+ac-0051	Il y a une	ecole	école	lang=fr;kind=accent;src=cross
+ac-0052	Si vous mettez plus de feuilles de	the	thé	lang=fr;kind=accent;src=cross
+ac-0053	On sucre notre	the	thé	lang=fr;kind=accent;boundary=.;src=cross
+ac-0054	Attendre et boire du	the	thé	lang=fr;kind=accent;boundary=.;src=cross
+ac-0055	Voudrais-tu un peu de	the	thé	lang=fr;kind=accent;src=cross
+ac-0056	Autant de lait que de	the	thé	lang=fr;kind=accent;src=cross
+ac-0057	On pourrait se retrouver pour un	cafe	café	lang=fr;kind=accent;src=cross
+ac-0058	J'avais déjà bu du	cafe	café	lang=fr;kind=accent;boundary=.;src=cross
+ac-0059	Le	cafe	café	lang=fr;kind=accent;src=cross
+ac-0060	Nous avons besoin d'un peu plus de	cafe	café	lang=fr;kind=accent;boundary=.;src=cross
+ac-0061	Avant, quand je me levais, je me lavais le visage et sortais sans prendre du	cafe	café	lang=fr;kind=accent;boundary=.;src=cross
+ac-0062	Je joue un	role	rôle	lang=fr;kind=accent;src=cross
+ac-0063	Le véhicularisme linguistique étudie le	role	rôle	lang=fr;kind=accent;src=cross
+ac-0064	Les travailleurs à temps partiel jouent un	role	rôle	lang=fr;kind=accent;src=cross
+ac-0065	L'aire de Broca joue un	role	rôle	lang=fr;kind=accent;src=cross
+ac-0066	Les pizzas fraîches jouent un	role	rôle	lang=fr;kind=accent;src=cross
+ac-0067	Je séjournai dans un	hotel	hôtel	lang=fr;kind=accent;src=cross
+ac-0068	Les chambres dans cet	hotel	hôtel	lang=fr;kind=accent;src=cross
+ac-0069	Y a t-il un	hotel	hôtel	lang=fr;kind=accent;src=cross
+ac-0070	Peux-tu recommander un autre	hotel	hôtel	lang=fr;kind=accent;src=cross
+ac-0071	Je séjournai dans un bel	hotel	hôtel	lang=fr;kind=accent;boundary=.;src=cross
+ac-0072	Je ne pouvais pas assister à la	fete	fête	lang=fr;kind=accent;boundary=,;src=cross
+ac-0073	Il ne peut pas venir à la	fete	fête	lang=fr;kind=accent;boundary=,;src=cross
+ac-0074	Vous ne vouliez pas qu'elle reste à la	fete	fête	lang=fr;kind=accent;boundary=.;src=cross
+ac-0075	Elle doit se changer avant la	fete	fête	lang=fr;kind=accent;src=cross
+ac-0076	Halloween n'est pas une	fete	fête	lang=fr;kind=accent;src=cross
+ac-0077	Il a demandé	apres	après	lang=fr;kind=accent;src=cross
+ac-0078	C'était la pagaille au stade	apres	après	lang=fr;kind=accent;src=cross
+ac-0079	Je ne demande pas	apres	après	lang=fr;kind=accent;src=cross
+ac-0080	Il y a un virage dangereux juste	apres	après	lang=fr;kind=accent;boundary=.;src=cross
+ac-0081	Il est passé chez moi	apres	après	lang=fr;kind=accent;src=cross
+ac-0082	Ta	tete	tête	lang=fr;kind=accent;src=cross
+ac-0083	Ces ados n’en font qu’à leur	tete	tête	lang=fr;kind=accent;boundary=.;src=cross
+ac-0084	Tu as une	tete	tête	lang=fr;kind=accent;src=cross
+ac-0085	Elle s'est pris la	tete	tête	lang=fr;kind=accent;src=cross
+ac-0086	Je suis allée piquer une	tete	tête	lang=fr;kind=accent;boundary=.;src=cross
+ac-0087	De nombreuses personnes ont	ete	été	lang=fr;kind=accent;src=cross
+ac-0088	J'ai	ete	été	lang=fr;kind=accent;src=cross
+ac-0089	Le musée a	ete	été	lang=fr;kind=accent;src=cross
+ac-0090	Vous n'avez jamais	ete	été	lang=fr;kind=accent;src=cross
+ac-0091	J'ai l'impression d'avoir	ete	été	lang=fr;kind=accent;src=cross
+ac-0092	Nous voulons prolonger le	reve	rêve	lang=fr;kind=accent;boundary=.;src=cross
+ac-0093	Je ne	reve	rêve	lang=fr;kind=accent;src=cross
+ac-0094	Ça a été mon	reve	rêve	lang=fr;kind=accent;src=cross
+ac-0095	Mon	reve	rêve	lang=fr;kind=accent;src=cross
+ac-0096	Mon	reve	rêve	lang=fr;kind=accent;src=cross
+ac-0097	C'est une	eleve	élève	lang=fr;kind=accent;src=cross
+ac-0098	Dans sa ferme, il pratique l'agriculture et	eleve	élève	lang=fr;kind=accent;src=cross
+ac-0099	Il	eleve	élève	lang=fr;kind=accent;src=cross
+ac-0100	Il fut mon	eleve	élève	lang=fr;kind=accent;boundary=.;src=cross
+ac-0101	Il est très loin d’être un	eleve	élève	lang=fr;kind=accent;src=cross
+ac-0102	On va bientôt revoir la momie Christine Lagarde refaire sa réapparition dans le paysage politique	francais	français	lang=fr;kind=accent;boundary=.;src=cross
+ac-0103	Il parle le	francais	français	lang=fr;kind=accent;src=cross
+ac-0104	Le drapeau	francais	français	lang=fr;kind=accent;src=cross
+ac-0105	Ils avaient une bonne maîtrise du	francais	français	lang=fr;kind=accent;boundary=.;src=cross
+ac-0106	Nous avons commencé à parler	francais	français	lang=fr;kind=accent;boundary=.;src=cross
+ac-0107	Oh, il ne s'agit que d'une affaire sans	interet	intérêt	lang=fr;kind=accent;src=cross
+ac-0108	C'est ton	interet	intérêt	lang=fr;kind=accent;boundary=,;src=cross
+ac-0109	Elles sont sans	interet	intérêt	lang=fr;kind=accent;boundary=.;src=cross
+ac-0110	C'est une discussion sans	interet	intérêt	lang=fr;kind=accent;boundary=.;src=cross
+ac-0111	Il neigea sans	arret	arrêt	lang=fr;kind=accent;boundary=.;src=cross
+ac-0112	Thomas pense sans	arret	arrêt	lang=fr;kind=accent;src=cross
+ac-0113	Quel est le prochain	arret	arrêt	lang=fr;kind=accent;src=cross
+ac-0114	Il m'a téléphoné sans	arret	arrêt	lang=fr;kind=accent;boundary=.;src=cross
+ac-0115	Il se bat sans	arret	arrêt	lang=fr;kind=accent;src=cross
+ac-0116	Elles ont ouvert une	fenetre	fenêtre	lang=fr;kind=accent;boundary=.;src=cross
+ac-0117	Il a sauté par une	fenetre	fenêtre	lang=fr;kind=accent;src=cross
+ac-0118	Depuis la	fenetre	fenêtre	lang=fr;kind=accent;boundary=,;src=cross
+ac-0119	Elle a laissé la	fenetre	fenêtre	lang=fr;kind=accent;src=cross
+ac-0120	Lorsque la pauvreté entre par la porte, l’amour s’envole par la	fenetre	fenêtre	lang=fr;kind=accent;boundary=.;src=cross
+ac-0121	Nous commencerons le travail	bientot	bientôt	lang=fr;kind=accent;boundary=.;src=cross
+ac-0122	Je suis certain qu'elle va	bientot	bientôt	lang=fr;kind=accent;src=cross
+ac-0123	J'espère que vous serez	bientot	bientôt	lang=fr;kind=accent;src=cross
+ac-0124	Tu comprendras très	bientot	bientôt	lang=fr;kind=accent;boundary=.;src=cross
+ac-0125	C’est	bientot	bientôt	lang=fr;kind=accent;src=cross
+ac-0126	Les cacahuètes ne sont pas du tout semblables aux noix, mais	plutot	plutôt	lang=fr;kind=accent;src=cross
+ac-0127	Bien que ma voiture soit	plutot	plutôt	lang=fr;kind=accent;src=cross
+ac-0128	Cette année a été	plutot	plutôt	lang=fr;kind=accent;src=cross
+ac-0129	Nous sommes	plutot	plutôt	lang=fr;kind=accent;src=cross
+ac-0130	Ce n'est pas pour dire du mal, mais tes vêtements sont	plutot	plutôt	lang=fr;kind=accent;src=cross
+ac-0131	Des jumeaux ont les	memes	mêmes	lang=fr;kind=accent;src=cross
+ac-0132	Les horaires d'ouverture sont les	memes	mêmes	lang=fr;kind=accent;src=cross
+ac-0133	Les Juifs et les musulmans partagent les	memes	mêmes	lang=fr;kind=accent;src=cross
+ac-0134	Nous n'avons pas les	memes	mêmes	lang=fr;kind=accent;src=cross
+ac-0135	Le prodige et le monstre ont les	memes	mêmes	lang=fr;kind=accent;src=cross
+ac-0136	Attends un peu jusqu'à ce que je sois	pret	prêt	lang=fr;kind=accent;boundary=.;src=cross
+ac-0137	Êtes-vous sûr d'y être	pret	prêt	lang=fr;kind=accent;src=cross
+ac-0138	Il disait qu'il n'était pas encore	pret	prêt	lang=fr;kind=accent;boundary=.;src=cross
+ac-0139	Es-tu	pret	prêt	lang=fr;kind=accent;src=cross
+ac-0140	Le repas n'est pas encore	pret	prêt	lang=fr;kind=accent;boundary=.;src=cross
+ac-0141	Je suis née dans cet	hopital	hôpital	lang=fr;kind=accent;boundary=.;src=cross
+ac-0142	Il a exercé comme médecin nucléaire dans un	hopital	hôpital	lang=fr;kind=accent;src=cross
+ac-0143	Les Turcs ont colonisé l'Algérie pendant trois siècles, sans jamais y construire un	hopital	hôpital	lang=fr;kind=accent;src=cross
+ac-0144	Mes parents travaillent dans un	hopital	hôpital	lang=fr;kind=accent;boundary=.;src=cross
+ac-0145	Des bombes américaines ont détruit le dernier	hopital	hôpital	lang=fr;kind=accent;src=cross
+ac-0146	The church dates from	ca	ca	lang=en;kind=clean;boundary=.;src=cross
+ac-0147	It was built	ca	ca	lang=en;kind=clean;boundary=.;src=cross
+ac-0148	Pottery from	ca	ca	lang=en;kind=clean;boundary=.;src=cross
+ac-0149	I saw that	meme	meme	lang=en;kind=clean;src=cross
+ac-0150	That	meme	meme	lang=en;kind=clean;src=cross
+ac-0151	The	meme	meme	lang=en;kind=clean;src=cross
+ac-0152	Send me the	meme	meme	lang=en;kind=clean;boundary=.;src=cross
+ac-0153	We ordered the	tres	tres	lang=en;kind=clean;src=cross
+ac-0154	Grandma's	tres	tres	lang=en;kind=clean;src=cross
+ac-0155	A slice of	tres	tres	lang=en;kind=clean;src=cross
+ac-0156	We watched	la	la	lang=en;kind=clean;src=cross
+ac-0157	She kept singing	la	la	lang=en;kind=clean;src=cross
+ac-0158	Ooh	la	la	lang=en;kind=clean;src=cross
+ac-0159	Shangri	la	la	lang=en;kind=clean;src=cross
+ac-0160	I think	the	the	lang=en;kind=clean;src=cross
+ac-0161	Pass me	the	the	lang=en;kind=clean;src=cross
+ac-0162	Let's grab a coffee at the	cafe	cafe	lang=en;kind=clean;boundary=.;src=cross
+ac-0163	The	cafe	cafe	lang=en;kind=clean;src=cross
+ac-0164	A small	cafe	cafe	lang=en;kind=clean;src=cross
+ac-0165	She played a key	role	role	lang=en;kind=clean;src=cross
+ac-0166	His	role	role	lang=en;kind=clean;src=cross
+ac-0167	The lead	role	role	lang=en;kind=clean;src=cross
+ac-0168	We booked a	hotel	hotel	lang=en;kind=clean;src=cross
+ac-0169	The	hotel	hotel	lang=en;kind=clean;src=cross
+ac-0170	Our	hotel	hotel	lang=en;kind=clean;src=cross
+ac-0171	He died at the	age	age	lang=en;kind=clean;src=cross
+ac-0172	What	age	age	lang=en;kind=clean;src=cross
+ac-0173	In this day and	age	age	lang=en;kind=clean;boundary=,;src=cross
+ac-0174	Spread the	pate	pate	lang=en;kind=clean;src=cross
+ac-0175	A jar of	pate	pate	lang=en;kind=clean;src=cross
+ac-0176	The village	fete	fete	lang=en;kind=clean;src=cross
+ac-0177	Our summer	fete	fete	lang=en;kind=clean;src=cross
+ac-0178	He is a	pres	pres	lang=en;kind=clean;boundary=.;src=cross
+ac-0179	Vice	pres	pres	lang=en;kind=clean;boundary=.;src=cross
+ac-0180	The	pres	pres	lang=en;kind=clean;boundary=.;src=cross
+ac-0181	And	voila	voila	lang=en;kind=clean;boundary=,;src=cross
+ac-0182	Then	voila	voila	lang=en;kind=clean;boundary=,;src=cross
+ac-0183	The	elite	elite	lang=en;kind=clean;src=cross
+ac-0184	Her	fiance	fiance	lang=en;kind=clean;src=cross
+ac-0185	My	resume	resume	lang=en;kind=clean;src=cross
+ac-0186	A	cliche	cliche	lang=en;kind=clean;src=cross
+ac-0187	Fancy	decor	decor	lang=en;kind=clean;src=cross
+ac-0188	The	premiere	premiere	lang=en;kind=clean;src=cross
+ac-0189	Best	wishes	wishes	lang=en;kind=clean;src=cross
+ac-0190	Rene	Descartes	Descartes	lang=en;kind=clean;src=cross
+ac-0191	Cancer is	the	the	lang=en;kind=clean;src=cross
+ac-0192	Focus on	the	the	lang=en;kind=clean;src=cross
+ac-0193	This is	the	the	lang=en;kind=clean;src=cross
+ac-0194	The more we have	the	the	lang=en;kind=clean;src=cross
+ac-0195	The car has been outside, baking under	the	the	lang=en;kind=clean;src=cross
+ac-0196	You can turn off	the	the	lang=en;kind=clean;src=cross
+ac-0197	This will be ready by	the	the	lang=en;kind=clean;src=cross
+ac-0198	The family members sat around	the	the	lang=en;kind=clean;src=cross
+ac-0199	He lives near	the	the	lang=en;kind=clean;src=cross
+ac-0200	The Aztec Empire wasn't destroyed by	the	the	lang=en;kind=clean;src=cross
+ac-0201	She left the	cafe	cafe	lang=en;kind=clean;boundary=.;src=cross
+ac-0202	The breakfast	cafe	cafe	lang=en;kind=clean;src=cross
+ac-0203	This person always plays the	role	role	lang=en;kind=clean;src=cross
+ac-0204	He's a good	role	role	lang=en;kind=clean;src=cross
+ac-0205	Karim has a significant	role	role	lang=en;kind=clean;src=cross
+ac-0206	Who's got the starring	role	role	lang=en;kind=clean;boundary=?;src=cross
+ac-0207	An actor should never abandon a	role	role	lang=en;kind=clean;src=cross
+ac-0208	Male hormones play a crucial	role	role	lang=en;kind=clean;src=cross
+ac-0209	The computer plays a crucial	role	role	lang=en;kind=clean;src=cross
+ac-0210	What	role	role	lang=en;kind=clean;src=cross
+ac-0211	The	hotel	hotel	lang=en;kind=clean;src=cross
+ac-0212	The	hotel	hotel	lang=en;kind=clean;src=cross
+ac-0213	Are there still available rooms in your	hotel	hotel	lang=en;kind=clean;boundary=?;src=cross
+ac-0214	We skimped on the	hotel	hotel	lang=en;kind=clean;src=cross
+ac-0215	The rock band thrashed the	hotel	hotel	lang=en;kind=clean;src=cross
+ac-0216	She stayed back at the	hotel	hotel	lang=en;kind=clean;boundary=.;src=cross
+ac-0217	I'm staying at a	hotel	hotel	lang=en;kind=clean;src=cross
+ac-0218	Before you go to bed in a	hotel	hotel	lang=en;kind=clean;boundary=,;src=cross
+ac-0219	She does not surpass you in	age	age	lang=en;kind=clean;boundary=.;src=cross
+ac-0220	Tanina, your daughter, is the	age	age	lang=en;kind=clean;src=cross
+ac-0221	She entered religion at the	age	age	lang=en;kind=clean;src=cross
+ac-0222	At what	age	age	lang=en;kind=clean;src=cross
+ac-0223	Legal	age	age	lang=en;kind=clean;src=cross
+ac-0224	At your	age	age	lang=en;kind=clean;src=cross
+ac-0225	Your	age	age	lang=en;kind=clean;src=cross
+ac-0226	Wine becomes better with	age	age	lang=en;kind=clean;boundary=.;src=cross
+ac-0227	This is an ancient	meme	meme	lang=en;kind=clean;boundary=.;src=cross
+ac-0228	Okay so that's exactly	ca	ça	lang=mix;kind=accent;src=cross
+ac-0229	He just said	ca	ça	lang=mix;kind=accent;src=cross
+ac-0230	That was	tres	très	lang=mix;kind=accent;src=cross
+ac-0231	The movie was	tres	très	lang=mix;kind=accent;src=cross
+ac-0232	I'll call you later,	meme	même	lang=mix;kind=accent;src=cross
+ac-0233	We can do it tonight,	meme	même	lang=mix;kind=accent;src=cross
+ac-0234	We're	deja	déjà	lang=mix;kind=accent;src=cross
+ac-0235	I have	deja	déjà	lang=mix;kind=accent;src=cross
+ac-0236	Just try to	etre	être	lang=mix;kind=accent;src=cross
+ac-0237	You need to	etre	être	lang=mix;kind=accent;src=cross
+ac-0238	Drop the kids at the	ecole	école	lang=mix;kind=accent;src=cross
+ac-0239	Grab a	the	thé	lang=mix;kind=accent;src=cross
+ac-0240	Meet me at the	cafe	café	lang=mix;kind=accent;src=cross
+ac-0241	She played the	role	rôle	lang=mix;kind=accent;src=cross
+ac-0242	What is your	age	âge	lang=mix;kind=accent;src=cross
+ac-0243	See you	apres	après	lang=mix;kind=accent;src=cross
+ac-0244	My	tete	tête	lang=mix;kind=accent;src=cross
+ac-0245	It's	plutot	plutôt	lang=mix;kind=accent;src=cross
+ac-0246	I'll be there	bientot	bientôt	lang=mix;kind=accent;boundary=,;src=cross
+ac-0247	The kids are at the	ecole	école	lang=mix;kind=accent;src=cross
+ac-0248	This song always makes me dance,	meme	même	lang=mix;kind=accent;src=cross
+ac-0249	We played cards	apres	après	lang=mix;kind=accent;src=cross
+ac-0250	I found a quiet	cafe	café	lang=mix;kind=accent;boundary=,;src=cross
+ac-0251	This playlist feels perfect,	meme	même	lang=mix;kind=accent;src=cross
+ac-0252	Tu veux regarder un film, or should we play cards	apres	après	lang=mix;kind=accent;src=cross
+ac-0253	I made soup ce soir, mais the kitchen smells	deja	déjà	lang=mix;kind=accent;src=cross
+ac-0254	I’m exhausted	apres	après	lang=mix;kind=accent;src=cross
+ac-0255	Ce week-end, on pourrait rester tranquilles, then maybe grab coffee	pres	près	lang=mix;kind=accent;src=cross
+ac-0256	The puppy finally settled down,	apres	après	lang=mix;kind=accent;src=cross
+ac-0257	J’ai perdu ma partie hier, but I’ll try again	apres	après	lang=mix;kind=accent;src=cross
+ac-0258	The presentation went well,	meme	même	lang=mix;kind=accent;src=cross
+ac-0259	This coffee tastes surprisingly good,	meme	même	lang=mix;kind=accent;src=cross
+ac-0260	Le boulot était tranquille ce matin, but my inbox is	deja	déjà	lang=mix;kind=accent;src=cross
+ac-0261	The meeting went surprisingly smoothly,	meme	même	lang=mix;kind=accent;src=cross
+ac-0262	I feel much better today,	meme	même	lang=mix;kind=accent;src=cross
+ac-0263	Tu as révisé tes notes, or should we study together	apres	après	lang=mix;kind=accent;src=cross
+ac-0264	I found a cozy	cafe	café	lang=mix;kind=accent;src=cross
+ac-0265	Au bureau, je termine ce dossier, then we can grab coffee	pres	près	lang=mix;kind=accent;src=cross
+ac-0266	I finally finished my essay,	apres	après	lang=mix;kind=accent;src=cross
+ac-0267	I’m feeling much better,	meme	même	lang=mix;kind=accent;src=cross
+ac-0268	We won le dernier set,	meme	même	lang=mix;kind=accent;src=cross
+ac-0269	J'ai relancé le jeu hier, and the controls feel smoother	apres	après	lang=mix;kind=accent;src=cross
+ac-0270	We found a tiny	cafe	café	lang=mix;kind=accent;boundary=,;src=cross
+ac-0271	We should leave	bientot	bientôt	lang=mix;kind=accent;boundary=,;src=cross
+ac-0272	The rain should stop	bientot	bientôt	lang=mix;kind=accent;boundary=,;src=cross
+ac-0273	On pourrait jouer au tennis demain, if the court stays dry	apres	après	lang=mix;kind=accent;src=cross
+ac-0274	Le métro était bondé, but I still found a seat	pres	près	lang=mix;kind=accent;src=cross

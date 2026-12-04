@@ -1,0 +1,428 @@
+id	context_before	typed	expected	tags
+cp-0001		you're	You're	lang=en;kind=caps;src=sentence-start
+cp-0002	This happened just a few months ago.	it	It	lang=en;kind=caps;src=sentence-start
+cp-0003	Please show me some pictures.	let's	Let's	lang=en;kind=caps;src=sentence-start
+cp-0004	If it's raining tomorrow, I won't go to the beach?	stress	Stress	lang=en;kind=caps;src=sentence-start
+cp-0005		she	She	lang=en;kind=caps;src=sentence-start
+cp-0006	You have to give us more than that.	what	What	lang=en;kind=caps;src=sentence-start
+cp-0007	Can you recommend a good book for me to read!	the	The	lang=en;kind=caps;src=sentence-start
+cp-0008	I can't abide such a person.	they	They	lang=en;kind=caps;src=sentence-start
+cp-0009		winter	Winter	lang=en;kind=caps;src=sentence-start
+cp-0010	The shop windows display the latest fashion!	study	Study	lang=en;kind=caps;src=sentence-start
+cp-0011	My kids have been kidnapped.	there's	There's	lang=en;kind=caps;src=sentence-start
+cp-0012	My passion for you ignited long ago.	are	Are	lang=en;kind=caps;src=sentence-start
+cp-0013		he	He	lang=en;kind=caps;src=sentence-start
+cp-0014	We laughed at their opposition.	his	His	lang=en;kind=caps;src=sentence-start
+cp-0015	William could have passed the test with his eyes closed.	she's	She's	lang=en;kind=caps;src=sentence-start
+cp-0016	He isn't coming, is he?	he	He	lang=en;kind=caps;src=sentence-start
+cp-0017		have	Have	lang=en;kind=caps;src=sentence-start
+cp-0018	I wish I were there with you.	happy	Happy	lang=en;kind=caps;src=sentence-start
+cp-0019	They told me that they don't know what they have to do!	they'll	They'll	lang=en;kind=caps;src=sentence-start
+cp-0020	It spread its wings.	his	His	lang=en;kind=caps;src=sentence-start
+cp-0021		he	He	lang=en;kind=caps;src=sentence-start
+cp-0022	I felt kind of awestruck?	if	If	lang=en;kind=caps;src=sentence-start
+cp-0023	She spends much money on dresses.	he	He	lang=en;kind=caps;src=sentence-start
+cp-0024	Where have I arrived at?	when	When	lang=en;kind=caps;src=sentence-start
+cp-0025		the	The	lang=en;kind=caps;src=sentence-start
+cp-0026	Is that what it was?	the	The	lang=en;kind=caps;src=sentence-start
+cp-0027	We eat while sitting down.	have	Have	lang=en;kind=caps;src=sentence-start
+cp-0028	I didn't think we should be doing that?	don't	Don't	lang=en;kind=caps;src=sentence-start
+cp-0029		my	My	lang=en;kind=caps;src=sentence-start
+cp-0030	He makes it a rule to read aloud every day.	that's	That's	lang=en;kind=caps;src=sentence-start
+cp-0031	A promise doesn't mean a marriage?	do	Do	lang=en;kind=caps;src=sentence-start
+cp-0032	I am more famous.	it's	It's	lang=en;kind=caps;src=sentence-start
+cp-0033		that	That	lang=en;kind=caps;src=sentence-start
+cp-0034	When I was younger, I always travelled as a hitchhiker!	maybe	Maybe	lang=en;kind=caps;src=sentence-start
+cp-0035	Well, that changes things, doesn't it?	there	There	lang=en;kind=caps;src=sentence-start
+cp-0036	We were afraid we might hurt him.	king	King	lang=en;kind=caps;src=sentence-start
+cp-0037		how	How	lang=en;kind=caps;src=sentence-start
+cp-0038	What could I have promised her? I lied to her.	let’s	Let’s	lang=en;kind=caps;src=sentence-start
+cp-0039	I agree with them that we should try again.	it	It	lang=en;kind=caps;src=sentence-start
+cp-0040	You will need a lawyer!	how	How	lang=en;kind=caps;src=sentence-start
+cp-0041		the	The	lang=en;kind=caps;src=sentence-start
+cp-0042	What a kind girl she is!	the	The	lang=en;kind=caps;src=sentence-start
+cp-0043	Sugar dissolves in water!	since	Since	lang=en;kind=caps;src=sentence-start
+cp-0044	I have seen that film long ago.	this	This	lang=en;kind=caps;src=sentence-start
+cp-0045		he	He	lang=en;kind=caps;src=sentence-start
+cp-0046	Pass it over to me?	she	She	lang=en;kind=caps;src=sentence-start
+cp-0047	We have ample funds in hand.	this	This	lang=en;kind=caps;src=sentence-start
+cp-0048	I'd never seen you that scared before.	she	She	lang=en;kind=caps;src=sentence-start
+cp-0049		he	He	lang=en;kind=caps;src=sentence-start
+cp-0050	The destruction of the al-Aqsa Mosque could have extremely serious and unpredictable political and even military consequences.	you're	You're	lang=en;kind=caps;src=sentence-start
+cp-0051	Why have you opened the box?	damiano	Damiano	lang=en;kind=caps;src=sentence-start
+cp-0052	It is impossible to conceive of many without one?	the	The	lang=en;kind=caps;src=sentence-start
+cp-0053		oh	Oh	lang=en;kind=caps;src=sentence-start
+cp-0054	I'm sure there's another way into the castle.	could	Could	lang=en;kind=caps;src=sentence-start
+cp-0055	Igor took Anna's phone away to prevent her from contacting anyone!	odds	Odds	lang=en;kind=caps;src=sentence-start
+cp-0056	She wanted to wear the hijab.	don't	Don't	lang=en;kind=caps;src=sentence-start
+cp-0057		algeria	Algeria	lang=en;kind=caps;src=sentence-start
+cp-0058	The real name of Obamacare is the Patient Protection and Affordable Care Act!	what's	What's	lang=en;kind=caps;src=sentence-start
+cp-0059	What language, if any, will displace English as the world's lingua franca?	our	Our	lang=en;kind=caps;src=sentence-start
+cp-0060	I'm a child, I need love!	ido	Ido	lang=en;kind=caps;src=sentence-start
+cp-0061		THe	The	lang=en;kind=caps;src=shift-held
+cp-0062		COuld	Could	lang=en;kind=caps;src=shift-held
+cp-0063		IGor	Igor	lang=en;kind=caps;src=shift-held
+cp-0064		ODds	Odds	lang=en;kind=caps;src=shift-held
+cp-0065		SHe	She	lang=en;kind=caps;src=shift-held
+cp-0066		ALgeria	Algeria	lang=en;kind=caps;src=shift-held
+cp-0067		THe	The	lang=en;kind=caps;src=shift-held
+cp-0068		EDucation	Education	lang=en;kind=caps;src=shift-held
+cp-0069		WHat	What	lang=en;kind=caps;src=shift-held
+cp-0070		OUr	Our	lang=en;kind=caps;src=shift-held
+cp-0071		IDo	Ido	lang=en;kind=caps;src=shift-held
+cp-0072		THe	The	lang=en;kind=caps;src=shift-held
+cp-0073		SHe	She	lang=en;kind=caps;src=shift-held
+cp-0074		BUt	But	lang=en;kind=caps;src=shift-held
+cp-0075		YOu	You	lang=en;kind=caps;src=shift-held
+cp-0076		YEsterday	Yesterday	lang=en;kind=caps;boundary=,;src=shift-held
+cp-0077		SHe	She	lang=en;kind=caps;src=shift-held
+cp-0078		THe	The	lang=en;kind=caps;src=shift-held
+cp-0079		YOu	You	lang=en;kind=caps;src=shift-held
+cp-0080		WHy	Why	lang=en;kind=caps;src=shift-held
+cp-0081	I'm a man of	action	action	lang=en;kind=caps;boundary=.;src=mid-sentence
+cp-0082	There	are	are	lang=en;kind=caps;src=mid-sentence
+cp-0083	Who's the woman in	the	the	lang=en;kind=caps;src=mid-sentence
+cp-0084	I wasn't	effective	effective	lang=en;kind=caps;src=mid-sentence
+cp-0085	Is there anything else you	want	want	lang=en;kind=caps;src=mid-sentence
+cp-0086	It	makes	makes	lang=en;kind=caps;src=mid-sentence
+cp-0087	Mum is	bathing	bathing	lang=en;kind=caps;src=mid-sentence
+cp-0088	I can't hold on much	longer	longer	lang=en;kind=caps;boundary=.;src=mid-sentence
+cp-0089	Elves	have	have	lang=en;kind=caps;src=mid-sentence
+cp-0090	Algeria's economic	growth	growth	lang=en;kind=caps;src=mid-sentence
+cp-0091	He speaks French, and so	does	does	lang=en;kind=caps;src=mid-sentence
+cp-0092	The	letters	letters	lang=en;kind=caps;src=mid-sentence
+cp-0093	I	have	have	lang=en;kind=caps;src=mid-sentence
+cp-0094	Algeria needs to stabilize its	economy	economy	lang=en;kind=caps;boundary=.;src=mid-sentence
+cp-0095	Have	you	you	lang=en;kind=caps;src=mid-sentence
+cp-0096	These	are	are	lang=en;kind=caps;src=mid-sentence
+cp-0097	He looks at himself all day in the	mirror	mirror	lang=en;kind=caps;boundary=.;src=mid-sentence
+cp-0098	The risk associated with advanced age childbirth has	been	been	lang=en;kind=caps;src=mid-sentence
+cp-0099	Are you on	your	your	lang=en;kind=caps;src=mid-sentence
+cp-0100	I	had	had	lang=en;kind=caps;src=mid-sentence
+cp-0101	I like citrus fruit, e.g.	they	they	lang=en;kind=caps;src=abbreviation
+cp-0102	Use the proper tool, i.e.	what	what	lang=en;kind=caps;src=abbreviation
+cp-0103	We bought apples, pears, etc.	this	this	lang=en;kind=caps;src=abbreviation
+cp-0104	Please call Dr.	what	what	lang=en;kind=caps;src=abbreviation
+cp-0105	It was Mr.	could	could	lang=en;kind=caps;src=abbreviation
+cp-0106	See p.	languages	languages	lang=en;kind=caps;src=abbreviation
+cp-0107	They compared it vs.	thanks	thanks	lang=en;kind=caps;src=abbreviation
+cp-0108	The meeting is at approx.	algeria	algeria	lang=en;kind=caps;src=abbreviation
+cp-0109	Here is the list:	this	this	lang=en;kind=caps;src=abbreviation
+cp-0110	Then he added:	they	they	lang=en;kind=caps;src=abbreviation
+cp-0111	I like citrus fruit, e.g.	aisling	aisling	lang=en;kind=caps;src=abbreviation
+cp-0112	Use the proper tool, i.e.	john	john	lang=en;kind=caps;src=abbreviation
+cp-0113	We bought apples, pears, etc.	they	they	lang=en;kind=caps;src=abbreviation
+cp-0114	Please call Dr.	what	what	lang=en;kind=caps;src=abbreviation
+cp-0115	It was Mr.	they	they	lang=en;kind=caps;src=abbreviation
+cp-0116	See p.	they	they	lang=en;kind=caps;src=abbreviation
+cp-0117	They compared it vs.	when	when	lang=en;kind=caps;src=abbreviation
+cp-0118	The meeting is at approx.	everyone	everyone	lang=en;kind=caps;src=abbreviation
+cp-0119	Here is the list:	they	they	lang=en;kind=caps;src=abbreviation
+cp-0120	Then he added:	what	what	lang=en;kind=caps;src=abbreviation
+cp-0121	I read about it on the	NASA	NASA	lang=en;kind=caps;src=allcaps
+cp-0122	The	HTML	HTML	lang=en;kind=caps;src=allcaps
+cp-0123		API	API	lang=en;kind=caps;src=allcaps
+cp-0124	I read about it on the	USB	USB	lang=en;kind=caps;src=allcaps
+cp-0125	The	PDF	PDF	lang=en;kind=caps;src=allcaps
+cp-0126		GPU	GPU	lang=en;kind=caps;src=allcaps
+cp-0127	I read about it on the	CPU	CPU	lang=en;kind=caps;src=allcaps
+cp-0128	The	SNCF	SNCF	lang=en;kind=caps;src=allcaps
+cp-0129		ONU	ONU	lang=en;kind=caps;src=allcaps
+cp-0130	I read about it on the	RATP	RATP	lang=en;kind=caps;src=allcaps
+cp-0131	We flew to	Paris	Paris	lang=en;kind=caps;src=keep-capital
+cp-0132	I think	London	London	lang=en;kind=caps;src=keep-capital
+cp-0133	Ask	Marie	Marie	lang=en;kind=caps;src=keep-capital
+cp-0134	We flew to	Thomas	Thomas	lang=en;kind=caps;src=keep-capital
+cp-0135	I think	Canada	Canada	lang=en;kind=caps;src=keep-capital
+cp-0136	Ask	Europe	Europe	lang=en;kind=caps;src=keep-capital
+cp-0137	We flew to	Google	Google	lang=en;kind=caps;src=keep-capital
+cp-0138	I think	Windows	Windows	lang=en;kind=caps;src=keep-capital
+cp-0139		est-ce	Est-ce	lang=fr;kind=caps;src=sentence-start
+cp-0140	Je ne vais pas émigrer au Canada.	je	Je	lang=fr;kind=caps;src=sentence-start
+cp-0141	Il a dit qu'il avait acheté une voiture d'occasion.	pourquoi	Pourquoi	lang=fr;kind=caps;src=sentence-start
+cp-0142	Merci pour le temps que vous avez passé avec moi durant mon séjour à Atlanta!	bruno	Bruno	lang=fr;kind=caps;src=sentence-start
+cp-0143		je	Je	lang=fr;kind=caps;src=sentence-start
+cp-0144	Tu tentes de blémir.	tu	Tu	lang=fr;kind=caps;src=sentence-start
+cp-0145	Qui vous a invité à la fête ?	j'ai	J'ai	lang=fr;kind=caps;src=sentence-start
+cp-0146	Savez-vous jouer d'un instrument ?	les	Les	lang=fr;kind=caps;src=sentence-start
+cp-0147		le	Le	lang=fr;kind=caps;src=sentence-start
+cp-0148	Il ne veut pas nous suivre!	il	Il	lang=fr;kind=caps;src=sentence-start
+cp-0149	Je suis familier de cette partie de la ville.	je	Je	lang=fr;kind=caps;src=sentence-start
+cp-0150	Ces lumières s'éteignirent subitement.	mon	Mon	lang=fr;kind=caps;src=sentence-start
+cp-0151		elle	Elle	lang=fr;kind=caps;src=sentence-start
+cp-0152	On n'est jamais entièrement vêtu que lorsque l'on s'est paré d'un sourire.	les	Les	lang=fr;kind=caps;src=sentence-start
+cp-0153	Ces photos rappellent de mauvais souvenirs.	j'ai	J'ai	lang=fr;kind=caps;src=sentence-start
+cp-0154	C'est un programmeur qu'il leur faut pour ce travail!	mon	Mon	lang=fr;kind=caps;src=sentence-start
+cp-0155		j'ai	J'ai	lang=fr;kind=caps;src=sentence-start
+cp-0156	Mon oncle tient un hôtel.	certains	Certains	lang=fr;kind=caps;src=sentence-start
+cp-0157	Elle a pu ouvrir la boîte!	il	Il	lang=fr;kind=caps;src=sentence-start
+cp-0158	Je n'ai pas trouvé le film très amusant.	vous	Vous	lang=fr;kind=caps;src=sentence-start
+cp-0159		rien	Rien	lang=fr;kind=caps;src=sentence-start
+cp-0160	Le chien a regardé l'eau?	je	Je	lang=fr;kind=caps;src=sentence-start
+cp-0161	La politique divise plus qu'elle ne réunit les gens.	je	Je	lang=fr;kind=caps;src=sentence-start
+cp-0162	Tout cet argent n'a pas pu s'évaporer comme ça !	nous	Nous	lang=fr;kind=caps;src=sentence-start
+cp-0163		je	Je	lang=fr;kind=caps;src=sentence-start
+cp-0164	La conversation téléphonique fut enregistrée.	le	Le	lang=fr;kind=caps;src=sentence-start
+cp-0165	Notre bonheur, on ne peut jamais le trouver qu'entre la plante des pieds et le cervelet.	les	Les	lang=fr;kind=caps;src=sentence-start
+cp-0166	Il me faut le gérer toute seule!	ces	Ces	lang=fr;kind=caps;src=sentence-start
+cp-0167		il	Il	lang=fr;kind=caps;src=sentence-start
+cp-0168	Le médecin a donné un avis favorable pour la reprise de son travail.	je	Je	lang=fr;kind=caps;src=sentence-start
+cp-0169	Il n'arriva qu'une fois que je l'avais appelé!	n'en	N'en	lang=fr;kind=caps;src=sentence-start
+cp-0170	Je n'ai pas encore assez dormi.	le	Le	lang=fr;kind=caps;src=sentence-start
+cp-0171		la	La	lang=fr;kind=caps;src=sentence-start
+cp-0172	J'ai vu quelques très jolis endroits?	elle	Elle	lang=fr;kind=caps;src=sentence-start
+cp-0173	La neige recouvre le sol d'un manteau blanc immaculé.	ma	Ma	lang=fr;kind=caps;src=sentence-start
+cp-0174	C'est une histoire à laquelle je repense de temps en temps.	tu	Tu	lang=fr;kind=caps;src=sentence-start
+cp-0175		ils	Ils	lang=fr;kind=caps;src=sentence-start
+cp-0176	Cela a été beaucoup plus facile que je ne l'avais imaginé.	je	Je	lang=fr;kind=caps;src=sentence-start
+cp-0177	Quelle est la première lettre de l'alphabet ?	en	En	lang=fr;kind=caps;src=sentence-start
+cp-0178	Ce sont eux qui les leur avaient préparés?	nous	Nous	lang=fr;kind=caps;src=sentence-start
+cp-0179		il	Il	lang=fr;kind=caps;src=sentence-start
+cp-0180	On va y aller.	personne	Personne	lang=fr;kind=caps;src=sentence-start
+cp-0181	Je suis un être humain et je considère toute l'humanité comme une seule famille?	il	Il	lang=fr;kind=caps;src=sentence-start
+cp-0182	La morsure n'est pas très profonde.	pourquoi	Pourquoi	lang=fr;kind=caps;boundary=,;src=sentence-start
+cp-0183		la	La	lang=fr;kind=caps;src=sentence-start
+cp-0184	Prendra-t-il le bon chemin ?	elle	Elle	lang=fr;kind=caps;src=sentence-start
+cp-0185	Ses blessures sont toutes superficielles.	c'est	C'est	lang=fr;kind=caps;src=sentence-start
+cp-0186	Si au moins tu étais restée avec lui.	il	Il	lang=fr;kind=caps;src=sentence-start
+cp-0187		nous	Nous	lang=fr;kind=caps;src=sentence-start
+cp-0188	Notre nom est traîné dans la boue.	selon	Selon	lang=fr;kind=caps;src=sentence-start
+cp-0189	Je n'ai jamais plus entendu parler d'eux.	kaci	Kaci	lang=fr;kind=caps;src=sentence-start
+cp-0190	Il a soulevé la main pour demander la parole?	malheur	Malheur	lang=fr;kind=caps;src=sentence-start
+cp-0191		il	Il	lang=fr;kind=caps;src=sentence-start
+cp-0192	Au début c'est difficile.	pourquoi	Pourquoi	lang=fr;kind=caps;src=sentence-start
+cp-0193	Les mammouths ont disparu?	je	Je	lang=fr;kind=caps;src=sentence-start
+cp-0194	Tu ne feras rien de spécial à Noël ?	il	Il	lang=fr;kind=caps;src=sentence-start
+cp-0195		le	Le	lang=fr;kind=caps;src=sentence-start
+cp-0196	Il a la baraka!	je	Je	lang=fr;kind=caps;src=sentence-start
+cp-0197	Il ne faudrait pas prendre les enfants du bon Dieu pour des canards sauvages !	vous	Vous	lang=fr;kind=caps;src=sentence-start
+cp-0198	C'était une fête bruyante hier soir.	les	Les	lang=fr;kind=caps;src=sentence-start
+cp-0199		VOus	Vous	lang=fr;kind=caps;src=shift-held
+cp-0200		LEs	Les	lang=fr;kind=caps;src=shift-held
+cp-0201		NOus	Nous	lang=fr;kind=caps;src=shift-held
+cp-0202		DAnser	Danser	lang=fr;kind=caps;boundary=,;src=shift-held
+cp-0203		ELles	Elles	lang=fr;kind=caps;src=shift-held
+cp-0204		NOus	Nous	lang=fr;kind=caps;src=shift-held
+cp-0205		LOrsque	Lorsque	lang=fr;kind=caps;src=shift-held
+cp-0206		NOus	Nous	lang=fr;kind=caps;src=shift-held
+cp-0207		ELle	Elle	lang=fr;kind=caps;src=shift-held
+cp-0208		HEureux	Heureux	lang=fr;kind=caps;src=shift-held
+cp-0209		LEs	Les	lang=fr;kind=caps;src=shift-held
+cp-0210		QUe	Que	lang=fr;kind=caps;src=shift-held
+cp-0211		LEs	Les	lang=fr;kind=caps;src=shift-held
+cp-0212		VEuillez	Veuillez	lang=fr;kind=caps;src=shift-held
+cp-0213		REgarde	Regarde	lang=fr;kind=caps;src=shift-held
+cp-0214		QUelque	Quelque	lang=fr;kind=caps;src=shift-held
+cp-0215		VOus	Vous	lang=fr;kind=caps;src=shift-held
+cp-0216		NOus	Nous	lang=fr;kind=caps;src=shift-held
+cp-0217		AVant	Avant	lang=fr;kind=caps;src=shift-held
+cp-0218		VOus	Vous	lang=fr;kind=caps;src=shift-held
+cp-0219	Peu de gens vivent	sur	sur	lang=fr;kind=caps;src=mid-sentence
+cp-0220	Elle s'arrêta	soudain	soudain	lang=fr;kind=caps;src=mid-sentence
+cp-0221	Il ne faut pas se fier à ses	données	données	lang=fr;kind=caps;boundary=.;src=mid-sentence
+cp-0222	C'était juste	comme	comme	lang=fr;kind=caps;src=mid-sentence
+cp-0223	Notre communauté musulmane est	formidable	formidable	lang=fr;kind=caps;boundary=.;src=mid-sentence
+cp-0224	J'ai	une	une	lang=fr;kind=caps;src=mid-sentence
+cp-0225	Ne fais pas le	con	con	lang=fr;kind=caps;src=mid-sentence
+cp-0226	Le prêt	entre	entre	lang=fr;kind=caps;src=mid-sentence
+cp-0227	Les fleurs sont	dans	dans	lang=fr;kind=caps;src=mid-sentence
+cp-0228	Dites-lui de	venir	venir	lang=fr;kind=caps;src=mid-sentence
+cp-0229	Je ne	peux	peux	lang=fr;kind=caps;src=mid-sentence
+cp-0230	Je dois acheter	des	des	lang=fr;kind=caps;src=mid-sentence
+cp-0231	Je vais seulement courir	jusque	jusque	lang=fr;kind=caps;src=mid-sentence
+cp-0232	Ne jamais	rien	rien	lang=fr;kind=caps;src=mid-sentence
+cp-0233	J'ai pris par	une	une	lang=fr;kind=caps;src=mid-sentence
+cp-0234	Quel est le but central de ce	plan	plan	lang=fr;kind=caps;src=mid-sentence
+cp-0235	Mais comment	faire	faire	lang=fr;kind=caps;src=mid-sentence
+cp-0236	Tu n'as	donc	donc	lang=fr;kind=caps;src=mid-sentence
+cp-0237	Vous mangerez	mon	mon	lang=fr;kind=caps;src=mid-sentence
+cp-0238	Espérons que cette année soit nettement plus favorable	pour	pour	lang=fr;kind=caps;src=mid-sentence
+cp-0239	J'aime les agrumes, p. ex.	elle	elle	lang=fr;kind=caps;src=abbreviation
+cp-0240	Demandez à M.	elles	elles	lang=fr;kind=caps;src=abbreviation
+cp-0241	Il faut prévoir des fruits, des légumes, etc.	nous	nous	lang=fr;kind=caps;src=abbreviation
+cp-0242	Voir p.	john	john	lang=fr;kind=caps;src=abbreviation
+cp-0243	Le budget est d'env.	pour	pour	lang=fr;kind=caps;src=abbreviation
+cp-0244	Voici la liste :	elle	elle	lang=fr;kind=caps;src=abbreviation
+cp-0245	Puis il a ajouté :	cette	cette	lang=fr;kind=caps;src=abbreviation
+cp-0246	Adressez-vous à Mme	vous	vous	lang=fr;kind=caps;src=abbreviation
+cp-0247	J'aime les agrumes, p. ex.	cunégonde	cunégonde	lang=fr;kind=caps;src=abbreviation
+cp-0248	Demandez à M.	vous	vous	lang=fr;kind=caps;src=abbreviation
+cp-0249	Il faut prévoir des fruits, des légumes, etc.	loin	loin	lang=fr;kind=caps;src=abbreviation
+cp-0250	Voir p.	arrêtez	arrêtez	lang=fr;kind=caps;src=abbreviation
+cp-0251	Le budget est d'env.	chypre	chypre	lang=fr;kind=caps;src=abbreviation
+cp-0252	Voici la liste :	avec	avec	lang=fr;kind=caps;src=abbreviation
+cp-0253	Puis il a ajouté :	elle	elle	lang=fr;kind=caps;src=abbreviation
+cp-0254	Adressez-vous à Mme	toujours	toujours	lang=fr;kind=caps;src=abbreviation
+cp-0255	J'ai lu un article sur le site de la	TGV	TGV	lang=fr;kind=caps;src=allcaps
+cp-0256	Le rapport	JSON	JSON	lang=fr;kind=caps;src=allcaps
+cp-0257		WOW	WOW	lang=fr;kind=caps;src=allcaps
+cp-0258	J'ai lu un article sur le site de la	RAM	RAM	lang=fr;kind=caps;src=allcaps
+cp-0259	Le rapport	OK	OK	lang=fr;kind=caps;src=allcaps
+cp-0260		URL	URL	lang=fr;kind=caps;src=allcaps
+cp-0261	J'ai lu un article sur le site de la	FAQ	FAQ	lang=fr;kind=caps;src=allcaps
+cp-0262	Le rapport	UNESCO	UNESCO	lang=fr;kind=caps;src=allcaps
+cp-0263		BBC	BBC	lang=fr;kind=caps;src=allcaps
+cp-0264	J'ai lu un article sur le site de la	CNRS	CNRS	lang=fr;kind=caps;src=allcaps
+cp-0265	Nous sommes allés à	Paris	Paris	lang=fr;kind=caps;src=keep-capital
+cp-0266	Je pense que	Londres	Londres	lang=fr;kind=caps;src=keep-capital
+cp-0267	Demande à	Marie	Marie	lang=fr;kind=caps;src=keep-capital
+cp-0268	Nous sommes allés à	Thomas	Thomas	lang=fr;kind=caps;src=keep-capital
+cp-0269	Je pense que	Canada	Canada	lang=fr;kind=caps;src=keep-capital
+cp-0270	Demande à	Europe	Europe	lang=fr;kind=caps;src=keep-capital
+cp-0271	Nous sommes allés à	Lundi	Lundi	lang=fr;kind=caps;src=keep-capital
+cp-0272	Je pense que	Janvier	Janvier	lang=fr;kind=caps;src=keep-capital
+cp-0273		i	I	lang=en;kind=caps;src=english-i
+cp-0274		i	I	lang=en;kind=caps;src=english-i
+cp-0275	If you ever touch on her again,	i'll	I'll	lang=en;kind=caps;src=english-i
+cp-0276		i	I	lang=en;kind=caps;src=english-i
+cp-0277		i'm	I'm	lang=en;kind=caps;src=english-i
+cp-0278		i	I	lang=en;kind=caps;src=english-i
+cp-0279		i	I	lang=en;kind=caps;src=english-i
+cp-0280		i'm	I'm	lang=en;kind=caps;src=english-i
+cp-0281		i	I	lang=en;kind=caps;src=english-i
+cp-0282		i	I	lang=en;kind=caps;src=english-i
+cp-0283		i	I	lang=en;kind=caps;src=english-i
+cp-0284		i	I	lang=en;kind=caps;src=english-i
+cp-0285		i	I	lang=en;kind=caps;src=english-i
+cp-0286		i'm	I'm	lang=en;kind=caps;src=english-i
+cp-0287		i'm	I'm	lang=en;kind=caps;src=english-i
+cp-0288		i	I	lang=en;kind=caps;src=english-i
+cp-0289		i	I	lang=en;kind=caps;src=english-i
+cp-0290	What should	i	I	lang=en;kind=caps;src=english-i
+cp-0291		i'm	I'm	lang=en;kind=caps;src=english-i
+cp-0292		i'd	I'd	lang=en;kind=caps;src=english-i
+cp-0293		i	I	lang=en;kind=caps;src=english-i
+cp-0294		i	I	lang=en;kind=caps;src=english-i
+cp-0295		i	I	lang=en;kind=caps;src=english-i
+cp-0296		i've	I've	lang=en;kind=caps;src=english-i
+cp-0297		i'm	I'm	lang=en;kind=caps;src=english-i
+cp-0298		i	I	lang=en;kind=caps;src=english-i
+cp-0299		i	I	lang=en;kind=caps;src=english-i
+cp-0300		i	I	lang=en;kind=caps;src=english-i
+cp-0301		i	I	lang=en;kind=caps;src=english-i
+cp-0302		i'll	I'll	lang=en;kind=caps;src=english-i
+cp-0303	Don't push me.	i'll	I'll	lang=en;kind=caps;src=english-i
+cp-0304		i've	I've	lang=en;kind=caps;src=english-i
+cp-0305		i'll	I'll	lang=en;kind=caps;src=english-i
+cp-0306		i've	I've	lang=en;kind=caps;src=english-i
+cp-0307		i'll	I'll	lang=en;kind=caps;src=english-i
+cp-0308		i'll	I'll	lang=en;kind=caps;src=english-i
+cp-0309		i'd	I'd	lang=en;kind=caps;src=english-i
+cp-0310		i've	I've	lang=en;kind=caps;src=english-i
+cp-0311		i've	I've	lang=en;kind=caps;src=english-i
+cp-0312		i'd	I'd	lang=en;kind=caps;src=english-i
+cp-0313		i'd	I'd	lang=en;kind=caps;src=english-i
+cp-0314		i've	I've	lang=en;kind=caps;src=english-i
+cp-0315		i'd	I'd	lang=en;kind=caps;src=english-i
+cp-0316	If you could do that for me,	i'd	I'd	lang=en;kind=caps;src=english-i
+cp-0317	Pour quelle raison étudies-tu le	français	français	lang=fr;kind=caps;src=fr_lower
+cp-0318	Je ne parle qu'un peu de	français	français	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0319	Ce n'était pas si simple d'écrire une lettre en	anglais	anglais	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0320	Il peut parler	japonais	japonais	lang=fr;kind=caps;src=fr_lower
+cp-0321	Il peut parler japonais et	anglais	anglais	lang=fr;kind=caps;src=fr_lower
+cp-0322	La fête de la mi-automne tombe un	lundi	lundi	lang=fr;kind=caps;src=fr_lower
+cp-0323	À la fin du mois de	novembre	novembre	lang=fr;kind=caps;boundary=,;src=fr_lower
+cp-0324	Le	russe	russe	lang=fr;kind=caps;src=fr_lower
+cp-0325	Parvenez-vous à vous faire comprendre en	japonais	japonais	lang=fr;kind=caps;src=fr_lower
+cp-0326	Elle aime beaucoup lire les livres	chinois	chinois	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0327	J'apprends le	chinois	chinois	lang=fr;kind=caps;src=fr_lower
+cp-0328	Il se trouve que j'étais libre	dimanche	dimanche	lang=fr;kind=caps;src=fr_lower
+cp-0329	Elle est née en	février	février	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0330	Je compte sur toi pour m'aider	mardi	mardi	lang=fr;kind=caps;src=fr_lower
+cp-0331	Êtes-vous libre le	mercredi	mercredi	lang=fr;kind=caps;src=fr_lower
+cp-0332	Vous viendrez	jeudi	jeudi	lang=fr;kind=caps;src=fr_lower
+cp-0333	Donald Trump sera-t-il réélu le trois	novembre	novembre	lang=fr;kind=caps;src=fr_lower
+cp-0334	Que dites-vous d'un barbecue	dimanche	dimanche	lang=fr;kind=caps;src=fr_lower
+cp-0335	Il est revenu de la prière du	vendredi	vendredi	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0336	Nous avons appris le	russe	russe	lang=fr;kind=caps;src=fr_lower
+cp-0337	Ils savent parler	allemand	allemand	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0338	J’ai rêvé du rêve	américain	américain	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0339	Fin	juin	juin	lang=fr;kind=caps;boundary=,;src=fr_lower
+cp-0340	Où étais-tu le onze	septembre	septembre	lang=fr;kind=caps;src=fr_lower
+cp-0341	L'année débute en	janvier	janvier	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0342	Quel est le plat	allemand	allemand	lang=fr;kind=caps;src=fr_lower
+cp-0343	Il a terminé l'école en	mars	mars	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0344	Les troupes israéliennes ont mené un raid contre la Mosquée al-Aqsa ce	vendredi	vendredi	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0345	L'anniversaire d'Amy est en	octobre	octobre	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0346	George W. Bush est un terroriste et criminel de guerre	américain	américain	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0347	Il n'est pas	italien	italien	lang=fr;kind=caps;src=fr_lower
+cp-0348	En	avril	avril	lang=fr;kind=caps;src=fr_lower
+cp-0349	Parlerons-nous	suisse	suisse	lang=fr;kind=caps;src=fr_lower
+cp-0350	Je ne comprends pas le	portugais	portugais	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0351	Sais-tu aussi compter en	italien	italien	lang=fr;kind=caps;src=fr_lower
+cp-0352	Nous aimons parler	espagnol	espagnol	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0353	Aujourd'hui, c'est	samedi	samedi	lang=fr;kind=caps;src=fr_lower
+cp-0354	En	décembre	décembre	lang=fr;kind=caps;boundary=,;src=fr_lower
+cp-0355	La saison des pluies commence vers fin	juin	juin	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0356	Youba a quitté l'équipe en	octobre	octobre	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0357	Le	jeudi	jeudi	lang=fr;kind=caps;boundary=,;src=fr_lower
+cp-0358	Je crains que nous ne puissions aller	lundi	lundi	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0359	Le supermarché est ouvert du lundi au	samedi	samedi	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0360	Le mois de	mai	mai	lang=fr;kind=caps;src=fr_lower
+cp-0361	Le bonheur de	mai	mai	lang=fr;kind=caps;src=fr_lower
+cp-0362	En	portugais	portugais	lang=fr;kind=caps;boundary=,;src=fr_lower
+cp-0363	Je le rencontrai en	janvier	janvier	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0364	Les enfants ouvriront leurs cadeaux de Noël le vingt-cinq	décembre	décembre	lang=fr;kind=caps;src=fr_lower
+cp-0365	J'ignorais que vous n'étiez pas	canadien	canadien	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0366	J'ai hâte de te voir en	avril	avril	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0367	Est-ce que votre ami est	canadien	canadien	lang=fr;kind=caps;src=fr_lower
+cp-0368	Est-ce que vous parlez italien, français,	espagnol	espagnol	lang=fr;kind=caps;src=fr_lower
+cp-0369	Je ne comprends pas le	suisse	suisse	lang=fr;kind=caps;src=fr_lower
+cp-0370	On se voit	lundi	lundi	lang=fr;kind=caps;src=fr_lower
+cp-0371	On se voit	Lundi	Lundi	lang=fr;kind=caps;src=fr_lower-keep-capital
+cp-0372	Elle parle très bien	mardi	mardi	lang=fr;kind=caps;src=fr_lower
+cp-0373	Le rendez-vous est prévu pour	mercredi	mercredi	lang=fr;kind=caps;src=fr_lower
+cp-0374	Mon voisin est	jeudi	jeudi	lang=fr;kind=caps;src=fr_lower
+cp-0375	Mon voisin est	Jeudi	Jeudi	lang=fr;kind=caps;src=fr_lower-keep-capital
+cp-0376	Je commence mon nouveau travail en	vendredi	vendredi	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0377	Nous partons le premier	samedi	samedi	lang=fr;kind=caps;src=fr_lower
+cp-0378	C'est un film	dimanche	dimanche	lang=fr;kind=caps;src=fr_lower
+cp-0379	C'est un film	Dimanche	Dimanche	lang=fr;kind=caps;src=fr_lower-keep-capital
+cp-0380	Il apprend le	janvier	janvier	lang=fr;kind=caps;src=fr_lower
+cp-0381	La réunion de	février	février	lang=fr;kind=caps;src=fr_lower
+cp-0382	Chaque	mars	mars	lang=fr;kind=caps;src=fr_lower
+cp-0383	Chaque	Mars	Mars	lang=fr;kind=caps;src=fr_lower-keep-capital
+cp-0384	On se voit	avril	avril	lang=fr;kind=caps;src=fr_lower
+cp-0385	Elle parle très bien	mai	mai	lang=fr;kind=caps;src=fr_lower
+cp-0386	Le rendez-vous est prévu pour	juin	juin	lang=fr;kind=caps;src=fr_lower
+cp-0387	Le rendez-vous est prévu pour	Juin	Juin	lang=fr;kind=caps;src=fr_lower-keep-capital
+cp-0388	Mon voisin est	juillet	juillet	lang=fr;kind=caps;src=fr_lower
+cp-0389	Je commence mon nouveau travail en	août	août	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0390	Nous partons le premier	septembre	septembre	lang=fr;kind=caps;src=fr_lower
+cp-0391	Nous partons le premier	Septembre	Septembre	lang=fr;kind=caps;src=fr_lower-keep-capital
+cp-0392	C'est un film	octobre	octobre	lang=fr;kind=caps;src=fr_lower
+cp-0393	Il apprend le	novembre	novembre	lang=fr;kind=caps;src=fr_lower
+cp-0394	La réunion de	décembre	décembre	lang=fr;kind=caps;src=fr_lower
+cp-0395	La réunion de	Décembre	Décembre	lang=fr;kind=caps;src=fr_lower-keep-capital
+cp-0396	Chaque	français	français	lang=fr;kind=caps;src=fr_lower
+cp-0397	On se voit	anglais	anglais	lang=fr;kind=caps;src=fr_lower
+cp-0398	Elle parle très bien	américain	américain	lang=fr;kind=caps;src=fr_lower
+cp-0399	Elle parle très bien	Américain	Américain	lang=fr;kind=caps;src=fr_lower-keep-capital
+cp-0400	Le rendez-vous est prévu pour	canadien	canadien	lang=fr;kind=caps;src=fr_lower
+cp-0401	Mon voisin est	québécois	québécois	lang=fr;kind=caps;src=fr_lower
+cp-0402	Je commence mon nouveau travail en	allemand	allemand	lang=fr;kind=caps;boundary=.;src=fr_lower
+cp-0403	Je commence mon nouveau travail en	Allemand	Allemand	lang=fr;kind=caps;boundary=.;src=fr_lower-keep-capital
+cp-0404	Nous partons le premier	espagnol	espagnol	lang=fr;kind=caps;src=fr_lower
+cp-0405	C'est un film	italien	italien	lang=fr;kind=caps;src=fr_lower
+cp-0406	Il apprend le	chinois	chinois	lang=fr;kind=caps;src=fr_lower
+cp-0407	Il apprend le	Chinois	Chinois	lang=fr;kind=caps;src=fr_lower-keep-capital
+cp-0408	La réunion de	japonais	japonais	lang=fr;kind=caps;src=fr_lower
+cp-0409	Chaque	russe	russe	lang=fr;kind=caps;src=fr_lower
+cp-0410	On se voit	portugais	portugais	lang=fr;kind=caps;src=fr_lower
+cp-0411	On se voit	Portugais	Portugais	lang=fr;kind=caps;src=fr_lower-keep-capital
+cp-0412	Elle parle très bien	belge	belge	lang=fr;kind=caps;src=fr_lower
+cp-0413	Le rendez-vous est prévu pour	suisse	suisse	lang=fr;kind=caps;src=fr_lower
+cp-0414	We can meet on	monday	Monday	lang=en;kind=caps;src=en-proper-adjective
+cp-0415	The report is due in	tuesday	Tuesday	lang=en;kind=caps;src=en-proper-adjective
+cp-0416	She speaks	friday	Friday	lang=en;kind=caps;src=en-proper-adjective
+cp-0417	My	sunday	Sunday	lang=en;kind=caps;src=en-proper-adjective
+cp-0418	Every	january	January	lang=en;kind=caps;src=en-proper-adjective
+cp-0419	We can meet on	march	March	lang=en;kind=caps;src=en-proper-adjective
+cp-0420	The report is due in	july	July	lang=en;kind=caps;src=en-proper-adjective
+cp-0421	She speaks	october	October	lang=en;kind=caps;src=en-proper-adjective
+cp-0422	My	december	December	lang=en;kind=caps;src=en-proper-adjective
+cp-0423	Every	french	French	lang=en;kind=caps;src=en-proper-adjective
+cp-0424	We can meet on	english	English	lang=en;kind=caps;src=en-proper-adjective
+cp-0425	The report is due in	canadian	Canadian	lang=en;kind=caps;src=en-proper-adjective
+cp-0426	She speaks	german	German	lang=en;kind=caps;src=en-proper-adjective
+cp-0427	My	spanish	Spanish	lang=en;kind=caps;src=en-proper-adjective

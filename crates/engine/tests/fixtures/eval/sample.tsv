@@ -1,0 +1,28 @@
+id	context_before	typed	expected	tags
+en-0001	I went to	teh	the	lang=en;kind=typo
+en-0002		Teh	The	lang=en;kind=typo
+en-0003	I	beleive	believe	lang=en;kind=typo
+en-0004	I	recieve	receive	lang=en;kind=typo
+en-0005	say	helo	hello	lang=en;kind=typo
+en-0006	I went to the	schol	school	lang=en;kind=typo
+fr-0042	Je vais à l'	ecole	école	lang=fr;kind=accent
+fr-0043	je suis	deja	déjà	lang=fr;kind=accent
+fr-0044	il a	ete	été	lang=fr;kind=accent
+fr-0045	il faut	etre	être	lang=fr;kind=accent
+fr-0046	mon	coeur	cœur	lang=fr;kind=accent
+cp-0001	Done.	hello	Hello	lang=en;kind=caps
+cp-0002	I think	i	I	lang=en;kind=caps
+cp-0003	I saw	THe	The	lang=en;kind=caps
+nm-0007	Then	Thrallmar	Thrallmar	lang=en;kind=name;first=yes
+nm-0008	We met in Thrallmar, and	Thrallmar	Thrallmar	lang=en;kind=name;window=Thrallmar|Hellfire
+nm-0009	Then	Kael'thas	Kael'thas	lang=en;kind=name;first=yes
+nm-0010	I met	Veyrith	Veyrith	lang=en;kind=name;first=yes
+nm-0011	I saw	Thorne	Thorne	lang=en;kind=name;first=yes
+nm-0012		Thorne	Thorne	lang=en;kind=name
+nm-0013	We use	BridgeControl	BridgeControl	lang=en;kind=name;first=yes
+nm-0014	the	MKO	MKO	lang=en;kind=name;first=yes
+cl-0100	je pense que	that's	that's	lang=mix;kind=clean
+cl-0101	I have a	pain	pain	lang=mix;kind=clean
+cl-0102	le	chat	chat	lang=fr;kind=clean
+cl-0103	I went to the	throne	throne	lang=en;kind=clean
+cl-0104	on se voit	lundi	lundi	lang=fr;kind=clean

@@ -1,0 +1,1169 @@
+id	context_before	typed	expected	tags
+fr-0001	Je lis le	resume	résumé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0002	Africa est une déesse	berbere	berbère	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0003	La	preterition	prétérition	lang=fr;kind=accent;src=accent-tatoeba
+fr-0004	Une bagarre	eclata	éclata	lang=fr;kind=accent;src=accent-tatoeba
+fr-0005	Python est facile	a	à	lang=fr;kind=realword;src=accent-tatoeba
+fr-0006	Les Martin nous ont invités	a	à	lang=fr;kind=realword;src=accent-tatoeba
+fr-0007	J'ai cassé ma	cafetiere	cafetière	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0008	C'est	la	là	lang=fr;kind=realword;src=accent-tatoeba
+fr-0009	Leurs	declarations	déclarations	lang=fr;kind=accent;src=accent-tatoeba
+fr-0010	Qui veut apprendre le	berbere	berbère	lang=fr;kind=accent;src=accent-tatoeba
+fr-0011	Comment se	presente	présente	lang=fr;kind=accent;src=accent-tatoeba
+fr-0012	Quand je suis arrivé, il n'y avait plus de	gateau	gâteau	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0013	Même Satan vous	blame	blâme	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0014	Elle éprouvait un	melange	mélange	lang=fr;kind=accent;src=accent-tatoeba
+fr-0015	Il a emporté les ordinateurs	a	à	lang=fr;kind=realword;src=accent-tatoeba
+fr-0016	Je suis	desole	désolé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0017	Qu'est-ce qui a causé le	probleme	problème	lang=fr;kind=accent;src=accent-tatoeba
+fr-0018	Oh, tu dois	etre	être	lang=fr;kind=accent;src=accent-tatoeba
+fr-0019	Le vent	etait	était	lang=fr;kind=accent;src=accent-tatoeba
+fr-0020	Tu dois bien	etudier	étudier	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0021	Le vent souffle violemment et le feu	detruit	détruit	lang=fr;kind=accent;src=accent-tatoeba
+fr-0022	Il a	echange	échangé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0023	Je te dois tout mon	succes	succès	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0024	Les	donnees	données	lang=fr;kind=accent;src=accent-tatoeba
+fr-0025		Ou	Où	lang=fr;kind=realword;src=accent-tatoeba
+fr-0026	Malgré toute sa richesse, il n'est pas	tres	très	lang=fr;kind=accent;src=accent-tatoeba
+fr-0027	Nous sommes en	securite	sécurité	lang=fr;kind=accent;src=accent-tatoeba
+fr-0028	Le doute est	entierement	entièrement	lang=fr;kind=accent;src=accent-tatoeba
+fr-0029	Ses derniers travaux	relevent	relèvent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0030	Il sait bien enseigner aux gens, du coup ses enfants sont très	obeissants	obéissants	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0031	La ville fut	detruite	détruite	lang=fr;kind=accent;src=accent-tatoeba
+fr-0032	Elle est faible parce qu'elle a	arrete	arrêté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0033	Demande-lui s'il va venir à la	reunion	réunion	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0034	Vous	etes	êtes	lang=fr;kind=accent;src=accent-tatoeba
+fr-0035	J'ai	ete	été	lang=fr;kind=accent;src=accent-tatoeba
+fr-0036	La campagne publicitaire est	axee	axée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0037	Je	deteste	déteste	lang=fr;kind=accent;src=accent-tatoeba
+fr-0038	Merci pour le	dejeuner	déjeuner	lang=fr;kind=accent;src=accent-tatoeba
+fr-0039	J'espère que tu t'es bien	amusee	amusée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0040	Je vais partir	bientot	bientôt	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0041	La nouvelle de sa mort soudaine arriva comme un	eclair	éclair	lang=fr;kind=accent;src=accent-tatoeba
+fr-0042	Je l'aime, peut-être aussi pour ses	defauts	défauts	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0043	Il a	echappe	échappé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0044	Le ton désinvolte de l'article sape sa	credibilite	crédibilité	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0045	Ils ont changé certaines	regles	règles	lang=fr;kind=accent;src=accent-tatoeba
+fr-0046	Elle	declara	déclara	lang=fr;kind=accent;src=accent-tatoeba
+fr-0047	Il a un alibi	irrefutable	irréfutable	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0048	Les travailleurs	formerent	formèrent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0049	Est-ce les miens ou les	votres	vôtres	lang=fr;kind=accent;src=accent-tatoeba
+fr-0050	Personne n'a	ete	été	lang=fr;kind=accent;src=accent-tatoeba
+fr-0051	Nous	chantames	chantâmes	lang=fr;kind=accent;src=accent-tatoeba
+fr-0052	Vous	etes	êtes	lang=fr;kind=accent;src=accent-tatoeba
+fr-0053	Qui a	ete	été	lang=fr;kind=accent;src=accent-tatoeba
+fr-0054	Je regrette énormément de ne pas avoir été	la	là	lang=fr;kind=realword;boundary=.;src=accent-tatoeba
+fr-0055	L'amour est comme la rougeole, plus on l'attrape tard, plus le mal est	serieux	sérieux	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0056	Je suis un	lache	lâche	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0057	Arrête. C'est pas	drole	drôle	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0058	Ça te sera	tres	très	lang=fr;kind=accent;src=accent-tatoeba
+fr-0059	Gérer une entreprise est	different	différent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0060	Est-ce qu'il y a quelqu'un qui parle	francais	français	lang=fr;kind=accent;src=accent-tatoeba
+fr-0061	Il a été	eleve	élevé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0062	Il est	precisement	précisément	lang=fr;kind=accent;src=accent-tatoeba
+fr-0063	Leur dirais-je la	verite	vérité	lang=fr;kind=accent;src=accent-tatoeba
+fr-0064		Noel	Noël	lang=fr;kind=accent;src=accent-tatoeba
+fr-0065	Ils m'ont causé beaucoup de	problemes	problèmes	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0066	Ma	tete	tête	lang=fr;kind=accent;src=accent-tatoeba
+fr-0067	Il a	reussi	réussi	lang=fr;kind=accent;src=accent-tatoeba
+fr-0068	Rien ne peut valoir plus cher qu'une bonne	sante	santé	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0069	En cas de	deces	décès	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0070	Tu as fait porter la caisse au premier	etage	étage	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0071	Je souhaiterais vraiment pouvoir y	etre	être	lang=fr;kind=accent;src=accent-tatoeba
+fr-0072	Tu dois peindre toute la maison toute seule ? Tu es sûrement	nee	née	lang=fr;kind=accent;src=accent-tatoeba
+fr-0073	Le dimanche je me	detends	détends	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0074	J’ai un	ecoulement	écoulement	lang=fr;kind=accent;src=accent-tatoeba
+fr-0075	J'aurais	du	dû	lang=fr;kind=realword;src=accent-tatoeba
+fr-0076	Je n'ai pas envisagé de ne pas me rendre à la	reunion	réunion	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0077	C'est quand même fort de	cafe	café	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0078	Tout va se	decider	décider	lang=fr;kind=accent;src=accent-tatoeba
+fr-0079	Laissez-moi	reflechir	réfléchir	lang=fr;kind=accent;src=accent-tatoeba
+fr-0080	J’aurais	du	dû	lang=fr;kind=realword;src=accent-tatoeba
+fr-0081	Je t'avais dit que ça allait	etre	être	lang=fr;kind=accent;src=accent-tatoeba
+fr-0082	Je parie que vous	etes	êtes	lang=fr;kind=accent;src=accent-tatoeba
+fr-0083	Aimerais-tu parler à un prestataire de services de	sante	santé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0084	Elle m'a dit qu'elle avait	apprecie	apprécié	lang=fr;kind=accent;src=accent-tatoeba
+fr-0085	La réponse est	arrivee	arrivée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0086	Nous allons	preparer	préparer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0087	Les Palestiniens ont-ils le droit de demander la	reunification	réunification	lang=fr;kind=accent;src=accent-tatoeba
+fr-0088	Il ne faut pas	exagerer	exagérer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0089	Il est	frequent	fréquent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0090	Elles sont	allees	allées	lang=fr;kind=accent;src=accent-tatoeba
+fr-0091	Ton anglais s'est sensiblement	ameliore	amélioré	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0092	Ton premier saut	etait	était	lang=fr;kind=accent;src=accent-tatoeba
+fr-0093	Je n'ai pas pu dormir la nuit	derniere	dernière	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0094	Il a plu à	Seville	Séville	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0095	J'allais	regulierement	régulièrement	lang=fr;kind=accent;src=accent-tatoeba
+fr-0096	C'était une peur	injustifiee	injustifiée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0097	Nous avons	deja	déjà	lang=fr;kind=accent;src=accent-tatoeba
+fr-0098	Marie est la plus grande de la	piece	pièce	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0099	Ils demandent	apres	après	lang=fr;kind=accent;src=accent-tatoeba
+fr-0100	Je crois que ma cousine deviendra	obese	obèse	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0101	C'est	evident	évident	lang=fr;kind=accent;src=accent-tatoeba
+fr-0102	Je ne sais pas quoi te	repondre	répondre	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0103	Je suis fatiguée car j'ai	du	dû	lang=fr;kind=realword;boundary=,;src=accent-tatoeba
+fr-0104	Les filles n'étaient pas	effrayees	effrayées	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0105	Il	decida	décida	lang=fr;kind=accent;src=accent-tatoeba
+fr-0106	La traduction d’un texte juridique demande une connaissance précise du système	legal	légal	lang=fr;kind=accent;src=accent-tatoeba
+fr-0107	Mon ordonnance est	prete	prête	lang=fr;kind=accent;src=accent-tatoeba
+fr-0108	Je lui	acheterai	achèterai	lang=fr;kind=accent;src=accent-tatoeba
+fr-0109	En	general	général	lang=fr;kind=accent;src=accent-tatoeba
+fr-0110	Pour apprendre une langue, il est	imperatif	impératif	lang=fr;kind=accent;src=accent-tatoeba
+fr-0111	Je te	deteste	déteste	lang=fr;kind=accent;src=accent-tatoeba
+fr-0112	La	journee	journée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0113	Il faut que vous	arretiez	arrêtiez	lang=fr;kind=accent;src=accent-tatoeba
+fr-0114	Le racisme est commun dans de nombreuses	societes	sociétés	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0115	Je resterais chez moi	plutot	plutôt	lang=fr;kind=accent;src=accent-tatoeba
+fr-0116	J'ai besoin que tu	verifies	vérifies	lang=fr;kind=accent;src=accent-tatoeba
+fr-0117	Ne soyez pas trop	categoriques	catégoriques	lang=fr;kind=accent;src=accent-tatoeba
+fr-0118	Il répète toujours la	meme	même	lang=fr;kind=accent;src=accent-tatoeba
+fr-0119	C'est tellement simple que	meme	même	lang=fr;kind=accent;src=accent-tatoeba
+fr-0120	Tu t'es	agrippee	agrippée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0121	Nous avons peur de la mort alors que nous sommes	deja	déjà	lang=fr;kind=accent;src=accent-tatoeba
+fr-0122	Combien de fois dois-je	refuter	réfuter	lang=fr;kind=accent;src=accent-tatoeba
+fr-0123	Il s'arrêtait toujours au bar	apres	après	lang=fr;kind=accent;src=accent-tatoeba
+fr-0124	À mon avis, fumer est un acte ridicule et détestable, en plus d'être très nocif pour la	sante	santé	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0125	Finalement, ils ont su la	verite	vérité	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0126	Il suit actuellement un traitement	medical	médical	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0127	Elles se sont	dirigees	dirigées	lang=fr;kind=accent;src=accent-tatoeba
+fr-0128	L'entrée du	metro	métro	lang=fr;kind=accent;src=accent-tatoeba
+fr-0129	Elle préfère le thé au	cafe	café	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0130	Merci de m'avoir dit la	verite	vérité	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0131	Aucune personne ne t'a	prete	prêté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0132	Nous ne voulons pas perdre notre	credibilite	crédibilité	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0133	Elle leur apprend la	litterature	littérature	lang=fr;kind=accent;src=accent-tatoeba
+fr-0134	C'est quoi le	probleme	problème	lang=fr;kind=accent;src=accent-tatoeba
+fr-0135		He	Hé	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0136	Elle ne fut pas	prevoyante	prévoyante	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0137	Je crois que nous nous sommes	egares	égarés	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0138	Les dossiers anciens	etaient	étaient	lang=fr;kind=accent;src=accent-tatoeba
+fr-0139		Ou	Où	lang=fr;kind=realword;src=accent-tatoeba
+fr-0140	Il nous l'a	preparee	préparée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0141	Ça avait l'air	drole	drôle	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0142	Les zombies avaient	completement	complètement	lang=fr;kind=accent;src=accent-tatoeba
+fr-0143	J'ai	debattu	débattu	lang=fr;kind=accent;src=accent-tatoeba
+fr-0144	Tu ne devrais pas abuser de ton	autorite	autorité	lang=fr;kind=accent;src=accent-tatoeba
+fr-0145	La mort du	president	président	lang=fr;kind=accent;src=accent-tatoeba
+fr-0146	Nous avons longtemps attendu ta	reponse	réponse	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0147	Y a-t-il une	ecole	école	lang=fr;kind=accent;src=accent-tatoeba
+fr-0148	Ils	etaient	étaient	lang=fr;kind=accent;src=accent-tatoeba
+fr-0149	L'économie ukrainienne s'est	effondree	effondrée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0150	J'ai subi une	amere	amère	lang=fr;kind=accent;src=accent-tatoeba
+fr-0151	Les Palestiniens ont-ils le droit de	denoncer	dénoncer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0152	Si son	pere	père	lang=fr;kind=accent;src=accent-tatoeba
+fr-0153	Le gel a causé beaucoup de dommages aux	recoltes	récoltes	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0154	Ils nous	donnerent	donnèrent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0155	Ils ont attrapé le	meme	même	lang=fr;kind=accent;src=accent-tatoeba
+fr-0156	Nous discuterons des	details	détails	lang=fr;kind=accent;src=accent-tatoeba
+fr-0157	Ils ont été encore plus	interesses	intéressés	lang=fr;kind=accent;src=accent-tatoeba
+fr-0158	Je	reve	rêve	lang=fr;kind=accent;src=accent-tatoeba
+fr-0159	Vous avez senti les	cacahuetes	cacahuètes	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0160	Les Palestiniens ont-ils le droit de	reclamer	réclamer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0161	Je pense que tu ferais mieux de prendre un parapluie, au cas	ou	où	lang=fr;kind=realword;src=accent-tatoeba
+fr-0162	Vous êtes-vous	deja	déjà	lang=fr;kind=accent;src=accent-tatoeba
+fr-0163	J'étais déjà bien	reveille	réveillé	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0164	Mon père m'interdit de	frequenter	fréquenter	lang=fr;kind=accent;src=accent-tatoeba
+fr-0165	Le prisonnier s'est	echappe	échappé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0166	Je suis	tres	très	lang=fr;kind=accent;src=accent-tatoeba
+fr-0167	Pourriez-vous me prendre une autre	biere	bière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0168	Est-ce que vous	preferez	préférez	lang=fr;kind=accent;src=accent-tatoeba
+fr-0169	On n'est pas	la	là	lang=fr;kind=realword;src=accent-tatoeba
+fr-0170	Ils ne sont pas	ecrits	écrits	lang=fr;kind=accent;src=accent-tatoeba
+fr-0171	Tu es	plutot	plutôt	lang=fr;kind=accent;src=accent-tatoeba
+fr-0172	C'est l’hôpital qui se fout de la	charite	charité	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0173	Mon cœur a sursauté lorsque ma femme m'a dit qu'elle	etait	était	lang=fr;kind=accent;src=accent-tatoeba
+fr-0174	Je ne sais plus, il faut que je	reflechisse	réfléchisse	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0175	Si tu	etais	étais	lang=fr;kind=accent;src=accent-tatoeba
+fr-0176	Il sortit de la	riviere	rivière	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0177	Elles créent des œuvres	litteraires	littéraires	lang=fr;kind=accent;src=accent-tatoeba
+fr-0178	C'est son	velo	vélo	lang=fr;kind=accent;src=accent-tatoeba
+fr-0179	Il est sorti par la	fenetre	fenêtre	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0180	Non, cette phrase ne peut pas être dite en	francais	français	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0181	Il se trouve qu'il nous les a déjà	payees	payées	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0182	Jean a obtenu son	baccalaureat	baccalauréat	lang=fr;kind=accent;src=accent-tatoeba
+fr-0183	Tu as	etouffe	étouffé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0184	Le choix des mots en traduction peut radicalement changer le message	percu	perçu	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0185	Le froid va s'estomper	des	dès	lang=fr;kind=realword;src=accent-tatoeba
+fr-0186	La guerre se	deroule	déroule	lang=fr;kind=accent;src=accent-tatoeba
+fr-0187	C'est mieux de réchauffer la nourriture sur la	cuisiniere	cuisinière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0188	À soixante-dix ans, mon	pere	père	lang=fr;kind=accent;src=accent-tatoeba
+fr-0189	Il n'y avait pas de	decision	décision	lang=fr;kind=accent;src=accent-tatoeba
+fr-0190	J’ai augmenté le son de la	television	télévision	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0191		Ecrire	Écrire	lang=fr;kind=accent;src=accent-tatoeba
+fr-0192	Il est entré dans cette	ecole	école	lang=fr;kind=accent;src=accent-tatoeba
+fr-0193	Il a horreur des	araignees	araignées	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0194	Souffle toutes les bougies du	gateau	gâteau	lang=fr;kind=accent;src=accent-tatoeba
+fr-0195	Elles ne seront pas	pretes	prêtes	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0196	J’ai	ecrase	écrasé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0197	Son visage ressemble celui de sa	mere	mère	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0198	Le clair-obscur est une technique de peinture qui joue sur les contrastes entre	lumiere	lumière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0199	Vous êtes la seule personne que je connaisse qui soit	qualifiee	qualifiée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0200	La	premiere	première	lang=fr;kind=accent;src=accent-tatoeba
+fr-0201	Est-ce que tu collectionnes les	pieces	pièces	lang=fr;kind=accent;src=accent-tatoeba
+fr-0202	Il nous a	envoye	envoyé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0203	Je me sens mal de ne pas vous avoir encore	payees	payées	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0204	Je ne veux pas rentrer dans les	details	détails	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0205	La	liberte	liberté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0206	Pensez-vous que l'exposition est	appropriee	appropriée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0207	Le	garcon	garçon	lang=fr;kind=accent;src=accent-tatoeba
+fr-0208	La	peche	pêche	lang=fr;kind=accent;src=accent-tatoeba
+fr-0209	Un chasseur chassait des	lievres	lièvres	lang=fr;kind=accent;src=accent-tatoeba
+fr-0210	Le	garcon	garçon	lang=fr;kind=accent;src=accent-tatoeba
+fr-0211	Une	majorite	majorité	lang=fr;kind=accent;src=accent-tatoeba
+fr-0212	Plus la cervelle est	reduite	réduite	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0213	Mon	garcon	garçon	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0214	Aux prochaines élections	presidentielles	présidentielles	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0215	J'ai un peu la	tete	tête	lang=fr;kind=accent;src=accent-tatoeba
+fr-0216		Creer	Créer	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0217	L'idée de Dieu serait plus	interessante	intéressante	lang=fr;kind=accent;src=accent-tatoeba
+fr-0218	Je l'ai	resolue	résolue	lang=fr;kind=accent;src=accent-tatoeba
+fr-0219	Il me les a	prepares	préparés	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0220	Les bâtiments à ossature bois sont de plus en plus populaires pour leur impact environnemental	reduit	réduit	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0221	Ils l'ont	harcele	harcelé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0222	Vous vous trompez de	numero	numéro	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0223	Tu vas fatiguer tes yeux à essayer de lire dans cette	lumiere	lumière	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0224	Vous me l'avez bêché l'année	passee	passée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0225	J'ai longuement réfléchi si je devais appeler ou pas, et j'ai finalement	decide	décidé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0226	L'imprimante	moleculaire	moléculaire	lang=fr;kind=accent;src=accent-tatoeba
+fr-0227	Elles ne sont pas	retournees	retournées	lang=fr;kind=accent;src=accent-tatoeba
+fr-0228	Il regarda tendrement sa femme, et son bras trembla en entourant sa taille	legere	légère	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0229	Ma	mere	mère	lang=fr;kind=accent;src=accent-tatoeba
+fr-0230	Demain, nous	acheterons	achèterons	lang=fr;kind=accent;src=accent-tatoeba
+fr-0231	Il les a	ramassees	ramassées	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0232	Tes	vetements	vêtements	lang=fr;kind=accent;src=accent-tatoeba
+fr-0233	Nous nous sommes presque faits	ecraser	écraser	lang=fr;kind=accent;src=accent-tatoeba
+fr-0234	Soignez votre orthographe, ça vous sera	benefique	bénéfique	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0235	Cette eau est pleine de	sediments	sédiments	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0236	On peut voir de nombreuses	etoiles	étoiles	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0237	Je n'arrive pas à	decrire	décrire	lang=fr;kind=accent;src=accent-tatoeba
+fr-0238	Je me sens comme un	etranger	étranger	lang=fr;kind=accent;src=accent-tatoeba
+fr-0239	Thomas s'est	reconcilie	réconcilié	lang=fr;kind=accent;src=accent-tatoeba
+fr-0240	Je vais te	reveler	révéler	lang=fr;kind=accent;src=accent-tatoeba
+fr-0241	Un verre de café calme mon mal de	tete	tête	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0242	Est-ce que vous saviez que Colonia Agrippina	possede	possède	lang=fr;kind=accent;src=accent-tatoeba
+fr-0243	Une histoire d'amour incroyable a été	racontee	racontée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0244	Le parti au pouvoir	mene	mène	lang=fr;kind=accent;src=accent-tatoeba
+fr-0245	Lui as-tu prêté le	medicament	médicament	lang=fr;kind=accent;src=accent-tatoeba
+fr-0246	Elle fait des recherches sur les frères Grimm, parce qu'elle est	etudiante	étudiante	lang=fr;kind=accent;src=accent-tatoeba
+fr-0247	J'ai ruiné mes	vetements	vêtements	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0248	Notre ville est	apres	après	lang=fr;kind=accent;src=accent-tatoeba
+fr-0249	Les tapis antiques sont particulièrement	precieux	précieux	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0250	Elles	etaient	étaient	lang=fr;kind=accent;src=accent-tatoeba
+fr-0251	Ils ne parvenaient pas à garder leur	equilibre	équilibre	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0252	Elle acheta un cadeau de	Noel	Noël	lang=fr;kind=accent;src=accent-tatoeba
+fr-0253	Il est un fin	stratege	stratège	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0254	Je parie qu'il n'est même pas capable de	decrocher	décrocher	lang=fr;kind=accent;src=accent-tatoeba
+fr-0255	Cela a	eveille	éveillé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0256	Que je sache,	Frederique	Frédérique	lang=fr;kind=accent;src=accent-tatoeba
+fr-0257	Nous	dependons	dépendons	lang=fr;kind=accent;src=accent-tatoeba
+fr-0258	La fine ligne entre la	lucidite	lucidité	lang=fr;kind=accent;src=accent-tatoeba
+fr-0259	Tu es très	pretentieux	prétentieux	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0260	Elle est toujours	fauchee	fauchée	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0261	C'est une entreprise bien	geree	gérée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0262	Toute ma vie, je me suis	felicite	félicité	lang=fr;kind=accent;src=accent-tatoeba
+fr-0263	Les mauvaises langues disent que les français sont mauvais en langues	etrangeres	étrangères	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0264	Ne mangez pas les	pepins	pépins	lang=fr;kind=accent;src=accent-tatoeba
+fr-0265	Vous devez prendre une	decision	décision	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0266	Elle est	allee	allée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0267	Que nous soyons	benies	bénies	lang=fr;kind=accent;src=accent-tatoeba
+fr-0268	Ils ne te l'ont pas	montree	montrée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0269	Cette cravate est trop	chere	chère	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0270	Mon	pere	père	lang=fr;kind=accent;src=accent-tatoeba
+fr-0271	Il l'a	obei	obéi	lang=fr;kind=accent;src=accent-tatoeba
+fr-0272	Elle a l'air d'une vraie	aventuriere	aventurière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0273	Cela te dérangerait-il si je changeais de	siege	siège	lang=fr;kind=accent;src=accent-tatoeba
+fr-0274	Il a promis de revenir	bientot	bientôt	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0275	Il nous faut une	strategie	stratégie	lang=fr;kind=accent;src=accent-tatoeba
+fr-0276	Je ne suis pas du tout	interesse	intéressé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0277	L'une des filles fut	laissee	laissée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0278	Comment arrives-tu à tout	gerer	gérer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0279	La vie est un	mystere	mystère	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0280	Où êtes-vous	alle	allé	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0281	Je t'ai parlé de ça la semaine	derniere	dernière	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0282	La classe a été	divisee	divisée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0283	Ça a été mon	reve	rêve	lang=fr;kind=accent;src=accent-tatoeba
+fr-0284	Elle seule est encore	epanouie	épanouie	lang=fr;kind=accent;src=accent-tatoeba
+fr-0285	Nous avons	sejourne	séjourné	lang=fr;kind=accent;src=accent-tatoeba
+fr-0286	Il est le	defenseur	défenseur	lang=fr;kind=accent;src=accent-tatoeba
+fr-0287	Je	commencais	commençais	lang=fr;kind=accent;src=accent-tatoeba
+fr-0288	C'est la personne qui va mener la prochaine	generation	génération	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0289	Puisque la	dechirure	déchirure	lang=fr;kind=accent;src=accent-tatoeba
+fr-0290	Le principe de diligence raisonnable engage la responsabilité des	Etats	États	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0291	Mais si le pont est franchi, l’armée est perdue, elle sera	coupee	coupée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0292	T'es	garee	garée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0293	Les enfants passent trop de temps sur les	reseaux	réseaux	lang=fr;kind=accent;src=accent-tatoeba
+fr-0294	Lorsque la voiture est	embourbee	embourbée	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0295	Nous prions les élèves de bien vouloir déposer leurs chèques pour le paiement de la cantine au	secretariat	secrétariat	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0296	Le dîner est	pret	prêt	lang=fr;kind=accent;src=accent-tatoeba
+fr-0297	Je l'ai souvent	ecoute	écouté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0298	Nous sommes toutes	pretes	prêtes	lang=fr;kind=accent;src=accent-tatoeba
+fr-0299	Chaque année en novembre, les	Americains	Américains	lang=fr;kind=accent;src=accent-tatoeba
+fr-0300	Son	etat	état	lang=fr;kind=accent;src=accent-tatoeba
+fr-0301	Tous les tableaux de la	piece	pièce	lang=fr;kind=accent;src=accent-tatoeba
+fr-0302	Je veux que vous sachiez ce qui a	reellement	réellement	lang=fr;kind=accent;src=accent-tatoeba
+fr-0303	Cela va	bientot	bientôt	lang=fr;kind=accent;src=accent-tatoeba
+fr-0304	Le premier ministre britannique Neville Chamberlain a été forcé de	demissionner	démissionner	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0305	Reprenons là où nous en	etions	étions	lang=fr;kind=accent;src=accent-tatoeba
+fr-0306	C'est la	derniere	dernière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0307	Des gens	mechants	méchants	lang=fr;kind=accent;src=accent-tatoeba
+fr-0308	Il est plus	entete	entêté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0309	J'ai entendu dire que tu étais	echoue	échoué	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0310	Veux-tu entendre ma	theorie	théorie	lang=fr;kind=accent;src=accent-tatoeba
+fr-0311	La dame	habillee	habillée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0312	Il n'y a pas de	veritable	véritable	lang=fr;kind=accent;src=accent-tatoeba
+fr-0313	C'est de toute	evidence	évidence	lang=fr;kind=accent;src=accent-tatoeba
+fr-0314	J'attends un coup de	telephone	téléphone	lang=fr;kind=accent;src=accent-tatoeba
+fr-0315	Pourrions-nous	definir	définir	lang=fr;kind=accent;src=accent-tatoeba
+fr-0316	Elle est	allee	allée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0317	Ma	mere	mère	lang=fr;kind=accent;src=accent-tatoeba
+fr-0318	Ils l'ont	laissee	laissée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0319	En France, ne vous comportez pas comme un	Americain	Américain	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0320	Il a retiré sa cravate pendant qu'il conduisait et l'a	jetee	jetée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0321	À cet égard, tu t'es	trompee	trompée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0322	Nous avons d'autres choses à faire que de nous	preoccuper	préoccuper	lang=fr;kind=accent;src=accent-tatoeba
+fr-0323	Max a	achete	acheté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0324	Je	merite	mérite	lang=fr;kind=accent;src=accent-tatoeba
+fr-0325	Heureux celui qui peut	penetrer	pénétrer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0326	Il a été choisi pour	representer	représenter	lang=fr;kind=accent;src=accent-tatoeba
+fr-0327	Le droit international humanitaire est-il adapté aux conflits	asymetriques	asymétriques	lang=fr;kind=accent;src=accent-tatoeba
+fr-0328	Un ami à moi est	decede	décédé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0329	Nous n'avons plus eu de nouvelles de cette personne depuis qu'elle est partie en	Amerique	Amérique	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0330	Elle a	gueri	guéri	lang=fr;kind=accent;src=accent-tatoeba
+fr-0331	Il doit encore avoir une panne de	reveil	réveil	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0332	Je vous prie de vous	detendre	détendre	lang=fr;kind=accent;src=accent-tatoeba
+fr-0333	Comment l'eau est-elle	arrivee	arrivée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0334	Plus nous vieillissons, plus notre	memoire	mémoire	lang=fr;kind=accent;src=accent-tatoeba
+fr-0335	Un mensonge, dit par un homme	sense	sensé	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0336	Vous	etiez	étiez	lang=fr;kind=accent;src=accent-tatoeba
+fr-0337	Elle a peut-être laissé les	cles	clés	lang=fr;kind=accent;src=accent-tatoeba
+fr-0338	Il a hâte de voir le	resultat	résultat	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0339	Je n'arrive pas à croire que tu aies fait ça	derriere	derrière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0340	Le sénateur a affirmé sa	devotion	dévotion	lang=fr;kind=accent;src=accent-tatoeba
+fr-0341	Je ne les	apprecie	apprécie	lang=fr;kind=accent;src=accent-tatoeba
+fr-0342	Le	resultat	résultat	lang=fr;kind=accent;src=accent-tatoeba
+fr-0343	Peux-tu m’aider à	deplacer	déplacer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0344	S'il te plait, déplace le poste de	television	télévision	lang=fr;kind=accent;src=accent-tatoeba
+fr-0345	La	fleche	flèche	lang=fr;kind=accent;src=accent-tatoeba
+fr-0346	Ce plan, qui avait l'air bien sur le papier, se révéla être un	desastre	désastre	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0347	Les résultats de l'expérience nous ont beaucoup	decus	déçus	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0348	Êtes-vous déjà	alle	allé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0349	Ne vous	inquietez	inquiétez	lang=fr;kind=accent;src=accent-tatoeba
+fr-0350	Nous	preparons	préparons	lang=fr;kind=accent;src=accent-tatoeba
+fr-0351	Il est assis dans une	geole	geôle	lang=fr;kind=accent;src=accent-tatoeba
+fr-0352	La montre est	fabriquee	fabriquée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0353	Le mois d'août a été plus chaud que celui de juillet cette	annee	année	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0354	Il se pourrait que ce ne soit pas une si bonne	idee	idée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0355	Je	desespere	désespère	lang=fr;kind=accent;src=accent-tatoeba
+fr-0356	Ce pays	merite	mérite	lang=fr;kind=accent;src=accent-tatoeba
+fr-0357	Elle parle anglais de	maniere	manière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0358	Quand on parle pognon, à partir d’un certain chiffre, tout le monde	ecoute	écoute	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0359	Cette maison a été construite	recemment	récemment	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0360	Peu importe si tu	echoues	échoues	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0361	Pouvez-vous m'indiquer où trouver un bon	hotel	hôtel	lang=fr;kind=accent;src=accent-tatoeba
+fr-0362	J'ai	prete	prêté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0363	Une	bolee	bolée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0364	Elle ne pense pas de	maniere	manière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0365	Ne fais pas autant de bruit dans la	piece	pièce	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0366	Trouvez-vous agaçant que les personnes de votre entourage se plaignent de leurs	problemes	problèmes	lang=fr;kind=accent;src=accent-tatoeba
+fr-0367	As-tu des	difficultes	difficultés	lang=fr;kind=accent;src=accent-tatoeba
+fr-0368	Nombreux sont ceux qui ont	arrete	arrêté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0369	Il fit grise mine et	ecouta	écouta	lang=fr;kind=accent;src=accent-tatoeba
+fr-0370	En Kabylie, l’éthique de la réciprocité guide les relations sociales et	economiques	économiques	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0371	Vous ne ressemblez pas à un	medecin	médecin	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0372	Êtes-vous	sur	sûr	lang=fr;kind=realword;src=accent-tatoeba
+fr-0373	Nous	etions	étions	lang=fr;kind=accent;src=accent-tatoeba
+fr-0374	Les choses se sont bien	deroulees	déroulées	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0375	Nous apprenons l'anglais, qui est de nos jours une	matiere	matière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0376	Il nous faut davantage de	medecins	médecins	lang=fr;kind=accent;src=accent-tatoeba
+fr-0377	La	presidence	présidence	lang=fr;kind=accent;src=accent-tatoeba
+fr-0378	Je	telecharge	télécharge	lang=fr;kind=accent;src=accent-tatoeba
+fr-0379	Ils	esperent	espèrent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0380	Il me faut le	gerer	gérer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0381	Un adversaire politique n'est pas un ennemi ; c'est un partenaire du	debat	débat	lang=fr;kind=accent;src=accent-tatoeba
+fr-0382	On devrait peut-être se	separer	séparer	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0383	Es-tu	sur	sûr	lang=fr;kind=realword;src=accent-tatoeba
+fr-0384	L'eau est-elle assez chaude pour faire du	the	thé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0385	Notre	siecle	siècle	lang=fr;kind=accent;src=accent-tatoeba
+fr-0386	Je me suis	habituee	habituée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0387	Perceval fit attention à ne pas trahir les	regles	règles	lang=fr;kind=accent;src=accent-tatoeba
+fr-0388	La cloche retentit, et le train	commenca	commença	lang=fr;kind=accent;src=accent-tatoeba
+fr-0389	Je suis resté	eveille	éveillé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0390	Il est occupé à	ecrire	écrire	lang=fr;kind=accent;src=accent-tatoeba
+fr-0391		Desolee	Désolée	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0392	La somme qui lui avait été promise n'était pas, selon lui, une	recompense	récompense	lang=fr;kind=accent;src=accent-tatoeba
+fr-0393	Les garçons jouaient près du	chateau	château	lang=fr;kind=accent;src=accent-tatoeba
+fr-0394	C'est un	probleme	problème	lang=fr;kind=accent;src=accent-tatoeba
+fr-0395	Je souhaite que vous veniez le plus	tot	tôt	lang=fr;kind=accent;src=accent-tatoeba
+fr-0396	J'ai	demarre	démarré	lang=fr;kind=accent;src=accent-tatoeba
+fr-0397	Nous	ecrivions	écrivions	lang=fr;kind=accent;src=accent-tatoeba
+fr-0398	Le préparateur de commande	prepare	prépare	lang=fr;kind=accent;src=accent-tatoeba
+fr-0399	Elle s'est	blessee	blessée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0400	Elles se sont	approchees	approchées	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0401	La police pense que la maison a été	incendiee	incendiée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0402	J'ai acheté une échelle l'année	passee	passée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0403	Ce qu'il a dit nous a mis en	colere	colère	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0404	Elles veulent partir à la	fete	fête	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0405	Ils te les ont	ajoutees	ajoutées	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0406	Le chien a	aboye	aboyé	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0407	Les	peches	pêches	lang=fr;kind=accent;src=accent-tatoeba
+fr-0408	Il en va tout autrement, si la	realisation	réalisation	lang=fr;kind=accent;src=accent-tatoeba
+fr-0409	Je ne veux pas la mettre en	colere	colère	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0410	Nous	passames	passâmes	lang=fr;kind=accent;src=accent-tatoeba
+fr-0411	L'horloge devait être	remontee	remontée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0412	J'ai bon espoir, mais je ne suis pas encore	sur	sûr	lang=fr;kind=realword;boundary=.;src=accent-tatoeba
+fr-0413	Elle	accelerait	accélérait	lang=fr;kind=accent;src=accent-tatoeba
+fr-0414	Je pouvais	repondre	répondre	lang=fr;kind=accent;src=accent-tatoeba
+fr-0415	Nous fuirons au	Bresil	Brésil	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0416	Mon	frere	frère	lang=fr;kind=accent;src=accent-tatoeba
+fr-0417	La mécanique quantique utilise des matrices pour décrire l’évolution des	systemes	systèmes	lang=fr;kind=accent;src=accent-tatoeba
+fr-0418	Quelle est la raison de notre	reunion	réunion	lang=fr;kind=accent;src=accent-tatoeba
+fr-0419	Ne me	blame	blâme	lang=fr;kind=accent;src=accent-tatoeba
+fr-0420	Je ne fais pas de	difference	différence	lang=fr;kind=accent;src=accent-tatoeba
+fr-0421	Son	frere	frère	lang=fr;kind=accent;src=accent-tatoeba
+fr-0422	Allez-vous	echanger	échanger	lang=fr;kind=accent;src=accent-tatoeba
+fr-0423	Les	donnees	données	lang=fr;kind=accent;src=accent-tatoeba
+fr-0424	On n'a pas	emmene	emmené	lang=fr;kind=accent;src=accent-tatoeba
+fr-0425	Il a été répété tous ses secrets à droite à gauche	derriere	derrière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0426	Je sais que la mise sur le marché d'un nouveau produit	presente	présente	lang=fr;kind=accent;src=accent-tatoeba
+fr-0427	Encore quelques minutes et je suis	pret	prêt	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0428	Les gens ne prennent pas de photos dans la	mosquee	mosquée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0429	Je n'y ai pas	reflechi	réfléchi	lang=fr;kind=accent;src=accent-tatoeba
+fr-0430	La chemise	trempee	trempée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0431	Nous nous sommes promenés le long de la	riviere	rivière	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0432	Laisse-moi y	reflechir	réfléchir	lang=fr;kind=accent;src=accent-tatoeba
+fr-0433	Est-ce que vous	etudiez	étudiez	lang=fr;kind=accent;src=accent-tatoeba
+fr-0434	Ces	garcons	garçons	lang=fr;kind=accent;src=accent-tatoeba
+fr-0435	On pourrait gagner un temps fou si l'on mettait en place une classification	methodique	méthodique	lang=fr;kind=accent;src=accent-tatoeba
+fr-0436	Ce serait vraiment	genial	génial	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0437	Cette eau est polluée par du	petrole	pétrole	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0438	Quelle est la	probabilite	probabilité	lang=fr;kind=accent;src=accent-tatoeba
+fr-0439	Tu chantes à	present	présent	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0440	Tous les partis agissent de concert pour	eviter	éviter	lang=fr;kind=accent;src=accent-tatoeba
+fr-0441	Rien de cela n'est	reel	réel	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0442	Elle a presque été	heurtee	heurtée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0443	N'ont-ils pas encore	achete	acheté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0444	Il ne	deroge	déroge	lang=fr;kind=accent;src=accent-tatoeba
+fr-0445	Je te l'ai pourtant	repete	répété	lang=fr;kind=accent;src=accent-tatoeba
+fr-0446	Le participe	present	présent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0447	Cette fille a des pouvoirs	speciaux	spéciaux	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0448		Desole	Désolé	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0449	Il ne	menera	mènera	lang=fr;kind=accent;src=accent-tatoeba
+fr-0450	Tant que vous faites votre devoir, ne vous	inquietez	inquiétez	lang=fr;kind=accent;src=accent-tatoeba
+fr-0451	Ma mère et aussi mon père sont	nes	nés	lang=fr;kind=accent;src=accent-tatoeba
+fr-0452	Ils n’osent pas voir la	realite	réalité	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0453	L'enfant	ecrit	écrit	lang=fr;kind=accent;src=accent-tatoeba
+fr-0454	Pourquoi ne me dis-tu pas ce que tu veux pour	Noel	Noël	lang=fr;kind=accent;src=accent-tatoeba
+fr-0455	Une centaine d'années est	appelee	appelée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0456	Tes paroles m'ont	profondement	profondément	lang=fr;kind=accent;src=accent-tatoeba
+fr-0457	Il venait	tot	tôt	lang=fr;kind=accent;src=accent-tatoeba
+fr-0458	Nous sommes	alles	allés	lang=fr;kind=accent;src=accent-tatoeba
+fr-0459	Nous nous	liberons	libérons	lang=fr;kind=accent;src=accent-tatoeba
+fr-0460	Ils leur	ecrivent	écrivent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0461	Les	eleves	élèves	lang=fr;kind=accent;src=accent-tatoeba
+fr-0462	Mr. Bingley avait	herite	hérité	lang=fr;kind=accent;src=accent-tatoeba
+fr-0463	Je me	rejouis	réjouis	lang=fr;kind=accent;src=accent-tatoeba
+fr-0464	Elle a	decide	décidé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0465	Je voulais juste te	rechauffer	réchauffer	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0466	Donnez-moi du	cafe	café	lang=fr;kind=accent;src=accent-tatoeba
+fr-0467	La famille se réunit pour la	fete	fête	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0468	Bien qu'elle ne soit pas longue, cette phrase est	ambigue	ambiguë	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0469	On pourrait se retrouver pour discuter des différents types de	desinfectants	désinfectants	lang=fr;kind=accent;src=accent-tatoeba
+fr-0470	Dieu	benit	bénit	lang=fr;kind=accent;src=accent-tatoeba
+fr-0471	T'es-tu regardée dans un miroir	dernierement	dernièrement	lang=fr;kind=accent;src=accent-tatoeba
+fr-0472	Je savais que c'était un	reve	rêve	lang=fr;kind=accent;src=accent-tatoeba
+fr-0473	Marie parle deux langues	etrangeres	étrangères	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0474	C'est dans cette	eglise	église	lang=fr;kind=accent;src=accent-tatoeba
+fr-0475	Il est devenu complètement	senile	sénile	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0476	Je	demenage	déménage	lang=fr;kind=accent;src=accent-tatoeba
+fr-0477	C’est bien la	premiere	première	lang=fr;kind=accent;src=accent-tatoeba
+fr-0478	Elle veut	etendre	étendre	lang=fr;kind=accent;src=accent-tatoeba
+fr-0479	Tu	arretais	arrêtais	lang=fr;kind=accent;src=accent-tatoeba
+fr-0480	La	cooperation	coopération	lang=fr;kind=accent;src=accent-tatoeba
+fr-0481	Un	elephant	éléphant	lang=fr;kind=accent;src=accent-tatoeba
+fr-0482	Je ne	prevois	prévois	lang=fr;kind=accent;src=accent-tatoeba
+fr-0483	Il a la cinquantaine bien	tassee	tassée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0484	Bob tient de son	frere	frère	lang=fr;kind=accent;src=accent-tatoeba
+fr-0485	Elle ne va pas tarder à voir le	fantome	fantôme	lang=fr;kind=accent;src=accent-tatoeba
+fr-0486	S'il vous plait, gardez ma place dans cette	rangee	rangée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0487	J'ai	achete	acheté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0488	La chaise n'est pas près de la	fenetre	fenêtre	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0489	Stefan et Amelia ont joué à tous les jeux	videos	vidéos	lang=fr;kind=accent;src=accent-tatoeba
+fr-0490	Ma boîte aux lettres est pleine de	publicites	publicités	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0491	Le professeur	pretendait	prétendait	lang=fr;kind=accent;src=accent-tatoeba
+fr-0492	Laissez-moi tout vous expliquer depuis le	debut	début	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0493	Comment saviez-vous que nous	etions	étions	lang=fr;kind=accent;src=accent-tatoeba
+fr-0494	Elle a	arrete	arrêté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0495	Un flot de gens est sorti du	theatre	théâtre	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0496	Il	neglige	néglige	lang=fr;kind=accent;src=accent-tatoeba
+fr-0497	Elle a subi une	deconvenue	déconvenue	lang=fr;kind=accent;src=accent-tatoeba
+fr-0498	Elle est	allee	allée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0499	Il les a	oubliees	oubliées	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0500	L'animal s'est	demene	démené	lang=fr;kind=accent;src=accent-tatoeba
+fr-0501	À quelle	frequence	fréquence	lang=fr;kind=accent;src=accent-tatoeba
+fr-0502	Le choix repose	entierement	entièrement	lang=fr;kind=accent;src=accent-tatoeba
+fr-0503	Ils savent qu'ils doivent parler	francais	français	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0504	L'émail des dents est la	matiere	matière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0505	Je ne suis pas	entete	entêté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0506	Vous n'êtes pas	obligees	obligées	lang=fr;kind=accent;src=accent-tatoeba
+fr-0507	J'ai oublié mon adresse de courrier	electronique	électronique	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0508	Avec quoi t'ont-ils	frappee	frappée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0509	N'oublie pas le	recu	reçu	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0510	La fleur illustre la	beaute	beauté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0511	Tu m'as fait peur ! Ne te faufile donc pas ainsi par	derriere	derrière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0512	Je te conduis à la	frontiere	frontière	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0513	Elle n’a pas été aussi heureuse depuis des	annees	années	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0514	Je l'ai	achetee	achetée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0515	Je nourris mon	bebe	bébé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0516	Elle a	decide	décidé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0517	J'ai laissé mes	cles	clés	lang=fr;kind=accent;src=accent-tatoeba
+fr-0518	Elles furent	envoyees	envoyées	lang=fr;kind=accent;src=accent-tatoeba
+fr-0519	Elle est allée à	Bejaia	Béjaïa	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0520	Je ne peux me	resoudre	résoudre	lang=fr;kind=accent;src=accent-tatoeba
+fr-0521	Nous avions la	nausee	nausée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0522	Je vais	ecrire	écrire	lang=fr;kind=accent;src=accent-tatoeba
+fr-0523	Ne soyez pas si humbles, vous n'êtes pas si	renommees	renommées	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0524	On ne peut pas	detester	détester	lang=fr;kind=accent;src=accent-tatoeba
+fr-0525	Tu es trop	decontracte	décontracté	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0526	Trois semaines avant le jour du	depart	départ	lang=fr;kind=accent;src=accent-tatoeba
+fr-0527	C'est	inoui	inouï	lang=fr;kind=accent;src=accent-tatoeba
+fr-0528	Sa vie professionnelle ne fut pas un succès	immediat	immédiat	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0529	L'Algérie a besoin de	developper	développer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0530		Egoiste	Egoïste	lang=fr;kind=accent;src=accent-tatoeba
+fr-0531	Elle l'a	empechee	empêchée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0532	Joyeuses	fetes	fêtes	lang=fr;kind=accent;src=accent-tatoeba
+fr-0533	Que la terre leur soit	legere	légère	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0534	Je vous apporte l'addition	immediatement	immédiatement	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0535	C'est votre	reponse	réponse	lang=fr;kind=accent;src=accent-tatoeba
+fr-0536	Il s'excusa auprès de l'entreprise pour les mauvais	resultats	résultats	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0537	Le passé de cet homme est exceptionnel ; il a vraiment beaucoup	vecu	vécu	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0538	Pensez-vous	serieusement	sérieusement	lang=fr;kind=accent;src=accent-tatoeba
+fr-0539	Cette requête ne trouve aucun	resultat	résultat	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0540	Les Berbères	adopterent	adoptèrent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0541	Nous sommes aussi rapides qu'un	leopard	léopard	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0542	Cela pourrait	creer	créer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0543	Donnez-moi plus de	precisions	précisions	lang=fr;kind=accent;src=accent-tatoeba
+fr-0544	Tu ne le lui as pas	envoye	envoyé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0545	Il était capable de	resoudre	résoudre	lang=fr;kind=accent;src=accent-tatoeba
+fr-0546	J'ai acheté les chaussures les moins	cheres	chères	lang=fr;kind=accent;src=accent-tatoeba
+fr-0547	Une fois qu'une mauvaise habitude s'est installée, il est dur de s'en	debarrasser	débarrasser	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0548	Oh petit,	desole	désolé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0549	Où as-tu	emmene	emmené	lang=fr;kind=accent;src=accent-tatoeba
+fr-0550	Nous vous les avons	deformes	déformés	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0551	Les invités	arriverent	arrivèrent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0552	Youba a	enleve	enlevé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0553	Je te	ramenerai	ramènerai	lang=fr;kind=accent;src=accent-tatoeba
+fr-0554	Max ne retournera pas en	Thailande	Thaïlande	lang=fr;kind=accent;src=accent-tatoeba
+fr-0555	Personne ne les a	appeles	appelés	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0556	Ils ont commencé à	developper	développer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0557	Je lave toujours mes	vetements	vêtements	lang=fr;kind=accent;src=accent-tatoeba
+fr-0558	Le spectacle	presentait	présentait	lang=fr;kind=accent;src=accent-tatoeba
+fr-0559	Comment est-ce que je peux obtenir une carte de	bibliotheque	bibliothèque	lang=fr;kind=accent;src=accent-tatoeba
+fr-0560	Le droit à l'effacement	numerique	numérique	lang=fr;kind=accent;src=accent-tatoeba
+fr-0561	Venez ! Je vous	emmene	emmène	lang=fr;kind=accent;src=accent-tatoeba
+fr-0562	Il paraît qu’un bon	patissier	pâtissier	lang=fr;kind=accent;src=accent-tatoeba
+fr-0563	Elle fait la	poussiere	poussière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0564	Didier partira en vacances	des	dès	lang=fr;kind=realword;src=accent-tatoeba
+fr-0565	L'usine a été construite en	beton	béton	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0566	J'ai	peche	pêché	lang=fr;kind=accent;src=accent-tatoeba
+fr-0567	Le seul secret que les femmes	reussissent	réussissent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0568	Une belle femme était assise une	rangee	rangée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0569	Je les ai	appeles	appelés	lang=fr;kind=accent;src=accent-tatoeba
+fr-0570	Le Pérou est le troisième plus grand pays d'Amérique du Sud après le	Bresil	Brésil	lang=fr;kind=accent;src=accent-tatoeba
+fr-0571	Je m'y suis rendu à	velo	vélo	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0572	Je	prefererais	préfèrerais	lang=fr;kind=accent;src=accent-tatoeba
+fr-0573	La glace, c'est de l'eau	gelee	gelée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0574	La société moderne a beaucoup de	problemes	problèmes	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0575	Je leur enverrai un message avec mon	telephone	téléphone	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0576	Ton micro est	eteint	éteint	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0577	Notre famille ne	fete	fête	lang=fr;kind=accent;src=accent-tatoeba
+fr-0578	Veuillez	deposer	déposer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0579	Ils l'ont bien	gere	géré	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0580	Je n'ai même pas	recu	reçu	lang=fr;kind=accent;src=accent-tatoeba
+fr-0581	Tous mes	reglages	réglages	lang=fr;kind=accent;src=accent-tatoeba
+fr-0582	Les vingt premières	annees	années	lang=fr;kind=accent;src=accent-tatoeba
+fr-0583	Je n'ai aucune	idee	idée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0584	L'eau de la	riviere	rivière	lang=fr;kind=accent;src=accent-tatoeba
+fr-0585	Lequel est le	numero	numéro	lang=fr;kind=accent;src=accent-tatoeba
+fr-0586	Ils	chanterent	chantèrent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0587	Les grands navires sont tous	equipes	équipés	lang=fr;kind=accent;src=accent-tatoeba
+fr-0588	J'ai	recu	reçu	lang=fr;kind=accent;src=accent-tatoeba
+fr-0589	Je veux que vous	arretiez	arrêtiez	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0590	Facebook a finalement supprimé la publicité	mensongere	mensongère	lang=fr;kind=accent;src=accent-tatoeba
+fr-0591	Je ne suis pas encore	pret	prêt	lang=fr;kind=accent;src=accent-tatoeba
+fr-0592	Ne pas prendre une	decision	décision	lang=fr;kind=accent;src=accent-tatoeba
+fr-0593	Je suis	alle	allé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0594	C'est embêtant de perdre ses	cles	clés	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0595	Peux-tu nous jouer un air de piano, ma	cherie	chérie	lang=fr;kind=accent;src=accent-tatoeba
+fr-0596	Les mots m'ont	echappe	échappé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0597	Il y a toujours une	premiere	première	lang=fr;kind=accent;src=accent-tatoeba
+fr-0598	La traduction était	fidele	fidèle	lang=fr;kind=accent;src=accent-tatoeba
+fr-0599	Je suis ici pour faire démarrer le	generateur	générateur	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0600	Je n'ai pas	repondu	répondu	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0601	Je te	presenterai	présenterai	lang=fr;kind=accent;src=accent-tatoeba
+fr-0602	Je disposais d'une liste de	controle	contrôle	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0603	Si la science progresse, nous serons en mesure de	resoudre	résoudre	lang=fr;kind=accent;src=accent-tatoeba
+fr-0604	Elle a utilisé sa	cle	clé	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0605	Vous avez la même	reponse	réponse	lang=fr;kind=accent;src=accent-tatoeba
+fr-0606	Tu ferais mieux de mettre ton casque	integral	intégral	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0607	Les compagnons et le marié rivalisent pour féliciter la	mariee	mariée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0608	Il n'a eu que ce qu'il	meritait	méritait	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0609	Cette	pensee	pensée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0610	Certains mots sont difficiles à	definir	définir	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0611	Je suppose que vous êtes	pressee	pressée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0612	Elle est	retournee	retournée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0613	Elle aime enseigner les mathématiques à ses	eleves	élèves	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0614	Les chats sont très	droles	drôles	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0615	J'ai une ambition	debordante	débordante	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0616	Je lui ai juste	envoye	envoyé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0617	Quand es-tu	rentree	rentrée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0618	Il n'y a rien qui soit plus	interessant	intéressant	lang=fr;kind=accent;src=accent-tatoeba
+fr-0619	Ça fait du bien d'entendre ta voix. Je me demandais si tu	etais	étais	lang=fr;kind=accent;src=accent-tatoeba
+fr-0620	Je	deteste	déteste	lang=fr;kind=accent;src=accent-tatoeba
+fr-0621	Il	eleve	élève	lang=fr;kind=accent;src=accent-tatoeba
+fr-0622	Pourquoi ne pas simplement	demissionner	démissionner	lang=fr;kind=accent;src=accent-tatoeba
+fr-0623	Jusqu'où êtes-vous	prets	prêts	lang=fr;kind=accent;src=accent-tatoeba
+fr-0624	Vous écrivez de la	poesie	poésie	lang=fr;kind=accent;src=accent-tatoeba
+fr-0625	Le bureau de poste se trouve	egalement	également	lang=fr;kind=accent;src=accent-tatoeba
+fr-0626	Elle	placa	plaça	lang=fr;kind=accent;src=accent-tatoeba
+fr-0627	C’était	epouvantable	épouvantable	lang=fr;kind=accent;src=accent-tatoeba
+fr-0628	Tony entendit sa voix et	arreta	arrêta	lang=fr;kind=accent;src=accent-tatoeba
+fr-0629	Tu es trop	naive	naïve	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0630	Tu	exageres	exagères	lang=fr;kind=accent;src=accent-tatoeba
+fr-0631	Je préfère conduire une voiture à boîte manuelle, tandis que mon frère en	prefere	préfère	lang=fr;kind=accent;src=accent-tatoeba
+fr-0632	Les autres	garcons	garçons	lang=fr;kind=accent;src=accent-tatoeba
+fr-0633	Combien de fois ont-ils accueilli les Jeux olympiques au Japon jusqu'à	present	présent	lang=fr;kind=accent;src=accent-tatoeba
+fr-0634	Vous n'avez aucune	experience	expérience	lang=fr;kind=accent;src=accent-tatoeba
+fr-0635	Il y a lieu de	separer	séparer	lang=fr;kind=accent;src=accent-tatoeba
+fr-0636	Thomas a dit à Marie qu'il était en	securite	sécurité	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0637	Je	desire	désire	lang=fr;kind=accent;src=accent-tatoeba
+fr-0638	Nous sommes	allees	allées	lang=fr;kind=accent;src=accent-tatoeba
+fr-0639	Je suis désolé si je vous ai	effrayee	effrayée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0640	Cette fois nous	ramenerons	ramènerons	lang=fr;kind=accent;src=accent-tatoeba
+fr-0641	En	general	général	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0642	Elle a un air	dedaigneux	dédaigneux	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0643	Nous n'avons pas de	reservation	réservation	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0644	Je déteste les	araignees	araignées	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0645	Nous vivons dans un monde noirci par la jalousie et la	mechancete	méchanceté	lang=fr;kind=accent;src=accent-tatoeba
+fr-0646	Elles te les ont	pressees	pressées	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0647	Je pense que nous avons une bonne	equipe	équipe	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0648	La diplomatie préventive est souvent la	cle	clé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0649	Si nous finissons en moins de trente jours, nous pourrons faire du	benefice	bénéfice	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0650	Un grand merci pour cette attention non	meritee	méritée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0651	Votre	amitie	amitié	lang=fr;kind=accent;src=accent-tatoeba
+fr-0652	Le	medecin	médecin	lang=fr;kind=accent;src=accent-tatoeba
+fr-0653	Je suis obligé de	reussir	réussir	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0654	Je vais quand même pas t'apprendre les bonnes	manieres	manières	lang=fr;kind=accent;src=accent-tatoeba
+fr-0655	Une sauvegarde protège contre la perte de	donnees	données	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0656	Ils	acceleraient	accéléraient	lang=fr;kind=accent;src=accent-tatoeba
+fr-0657	Combien de temps êtes-vous	restees	restées	lang=fr;kind=accent;src=accent-tatoeba
+fr-0658	À mon grand	etonnement	étonnement	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0659	Je vais demander à tous les participants de monter sur	scene	scène	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0660	Je suis retourné à	Bouaidel	Bouaïdel	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0661	Arrête d'être si	pretentieux	prétentieux	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0662	Je suis	deborde	débordé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0663	Si tu veux pas finir	decoupe	découpé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0664	Ton avenir regorge de	possibilites	possibilités	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0665	Je n'aime absolument pas le fromage de	chevre	chèvre	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0666	Je me suis	noye	noyé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0667	Les femmes	francaises	françaises	lang=fr;kind=accent;src=accent-tatoeba
+fr-0668	J'ai eu beaucoup de	difficultes	difficultés	lang=fr;kind=accent;src=accent-tatoeba
+fr-0669	J'achète un livre sur les	telescopes	téléscopes	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0670	Je suis désolé de t'avoir	derange	dérangé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0671	Je ne me sens pas en	securite	sécurité	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0672	T'as vraiment pas l'ombre d'une	idee	idée	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0673	Beaucoup de mal est causé en	forcant	forçant	lang=fr;kind=accent;src=accent-tatoeba
+fr-0674	J’ai suivi une	conference	conférence	lang=fr;kind=accent;src=accent-tatoeba
+fr-0675		Desormais	Désormais	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0676	Il a finalement	devoile	dévoilé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0677	Je déteste être le fils d'un donneur de	lecons	leçons	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0678	La	criminalite	criminalité	lang=fr;kind=accent;src=accent-tatoeba
+fr-0679		Eteins	Éteins	lang=fr;kind=accent;src=accent-tatoeba
+fr-0680	On pourrait se retrouver pour discuter des traitements pour les maladies	hepatiques	hépatiques	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0681	Pendant mes jours de repos, je vais voir des films, je flemmarde dans des	cafes	cafés	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0682	Les élèves ont tendance à s'asseoir aux	memes	mêmes	lang=fr;kind=accent;src=accent-tatoeba
+fr-0683	La réunion s'est plutôt bien	passee	passée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0684	Elle nous les a	prepares	préparés	lang=fr;kind=accent;src=accent-tatoeba
+fr-0685	Dans un mois ou deux, tu ne te rappelleras pas de ce genre de petits	details	détails	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0686	Tu n'as pas	demenage	déménagé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0687	Elle n'a pas vu la	presidente	présidente	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0688	Quelle merveilleuse	matinee	matinée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0689	Il	prefererait	préférerait	lang=fr;kind=accent;src=accent-tatoeba
+fr-0690	Elle a	recemment	récemment	lang=fr;kind=accent;src=accent-tatoeba
+fr-0691	Les rivières ont	deborde	débordé	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0692	Je l'ai	emmene	emmené	lang=fr;kind=accent;src=accent-tatoeba
+fr-0693	Les oiseaux aux	memes	mêmes	lang=fr;kind=accent;src=accent-tatoeba
+fr-0694		Unite	Unité	lang=fr;kind=accent;boundary=,;src=accent-tatoeba
+fr-0695	Ça ne semble pas le	deranger	déranger	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0696	Combien de fois es-tu	restee	restée	lang=fr;kind=accent;src=accent-tatoeba
+fr-0697	Il essaie de	depenser	dépenser	lang=fr;kind=accent;src=accent-tatoeba
+fr-0698	Que cela te serve de	lecon	leçon	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0699	Quelle	difference	différence	lang=fr;kind=accent;src=accent-tatoeba
+fr-0700	Je voudrais	reserver	réserver	lang=fr;kind=accent;src=accent-tatoeba
+fr-0701	L'amiante est une substance	cancerigene	cancérigène	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0702	Tous les	etudiants	étudiants	lang=fr;kind=accent;src=accent-tatoeba
+fr-0703	Le chat dort sur le tapis près de la	cheminee	cheminée	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0704	Il est absorbé à lire des romans de	detectives	détectives	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0705	Il y a encore des	metiers	métiers	lang=fr;kind=accent;src=accent-tatoeba
+fr-0706	Vous avez	demenage	déménagé	lang=fr;kind=accent;src=accent-tatoeba
+fr-0707	Le sommeil est meilleur que les	medicaments	médicaments	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0708	Un grand merci à toi, ma	chere	chère	lang=fr;kind=accent;src=accent-tatoeba
+fr-0709	Si l'on fait attention à une erreur, on	neglige	néglige	lang=fr;kind=accent;src=accent-tatoeba
+fr-0710	Aujourd'hui, c'est samedi et mon	equipe	équipe	lang=fr;kind=accent;src=accent-tatoeba
+fr-0711	Depuis son départ, il ne m'a	ecrit	écrit	lang=fr;kind=accent;src=accent-tatoeba
+fr-0712	Tous les travaux ont été	executes	exécutés	lang=fr;kind=accent;src=accent-tatoeba
+fr-0713	Son rêve s'est enfin	realise	réalisé	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0714	Une semaine sur deux, nous allons au	theatre	théâtre	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0715	Sa	conference	conférence	lang=fr;kind=accent;src=accent-tatoeba
+fr-0716	Vous vous	promenerez	promènerez	lang=fr;kind=accent;src=accent-tatoeba
+fr-0717	Vous n'étiez pas	rassurees	rassurées	lang=fr;kind=accent;boundary=.;src=accent-tatoeba
+fr-0718		Des	Dès	lang=fr;kind=realword;src=accent-tatoeba
+fr-0719	C'est quoi, un	dozsier	dossier	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0720	Ils vous l'ont transportées à cet endroit	vtie	vite	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0721	Qui est l'auteur de	cdtte	cette	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0722	Ce	livree	livre	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0723	Ce mec est	costauud	costaud	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0724	Veux-tu y jouer	zavec	avec	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0725	Pour un déjeuner, on	pai	paie	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0726	J'aimerais	pouvoi	pouvoir	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0727	Elle lui a expliqué pourquoi	elel	elle	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0728	Nous regardions	vorre	votre	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0729	Ma	mapman	maman	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0730	Je	voulaais	voulais	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0731	Veuillez nous dire précisément ce que	vojs	vous	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0732	La connaissance des choses	pérkt	périt	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0733	La	cofde	corde	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0734	Qui était ton	przféré	préféré	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0735	Beaucoup d'animaux	sint	sont	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0736	Où est ma	casquete	casquette	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0737		Quuel	Quel	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0738		Commnet	Comment	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0739	Réfléchis quand est-ce qu'il est	apprpprié	approprié	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0740	Une	équiep	équipe	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0741	Ne le laisse pas	enntrer	entrer	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0742	Je te conseille de	faier	faire	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0743	Elles se sont mis d'accord	abec	avec	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0744	Ces années sont malheureusement vite	passéess	passées	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0745	Tu veux	parkelr	parler	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0746	C'est un peu mieux,	mlais	mais	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0747		Ellees	Elles	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0748	La	bouige	bougie	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0749	J'ai un parapluie	danns	dans	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0750	Merci de nous le	rfappeler	rappeler	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0751	Il est riche, mais il vit comme un	mendianr	mendiant	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0752	Dis-moi	encroe	encore	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0753	Il y a de la viande si tu	vuex	veux	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0754	Pensée d'avril - Ce qui fait la beauté d'un	rsoier	rosier	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0755	Il y a beaucoup de	chosqes	choses	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0756	Montre-moi comment le	faier	faire	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0757	Ça m'a beaucoup	innquiété	inquiété	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0758	Ce qu'elle a dit n'est pas	bienn	bien	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0759	Je vous expliquerai la chose plus	tatrd	tard	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0760	Discutes-tu avec ta	femem	femme	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0761	Depuis quand	vuos	vous	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0762	Je l'ai	déposzé	déposé	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0763	Il n'y a	àplus	plus	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0764	J'ai décidé de ne pas	faikre	faire	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0765	Le	ùùédecin	médecin	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0766	J'aimerais qu'elle cesse de	fuymer	fumer	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0767	Ils se	sentetn	sentent	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0768	Il s'est	rappproché	rapproché	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0769	Faites-moi un chèque de mille euros, s'il	voius	vous	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0770	C'est une	fefvente	fervente	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0771	Ce	werait	serait	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0772	Une grosse	vgaue	vague	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0773	J'ai commis plus d'une erreur	stupidee	stupide	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0774	Je me	sius	suis	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0775	Il vient déjeuner	qavec	avec	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0776	De	quoli	quoi	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0777	J'aimerais sortir	avex	avec	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0778	D'une	certaikne	certaine	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0779	Une	idér	idée	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0780	Je me	fichje	fiche	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0781	Elle a	jusyte	juste	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0782	Montre-moi le contenu de tes rayonnages de livres et je te	xirai	dirai	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0783	Je me sens	colmme	comme	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0784	Je meurs d'envie de	vokr	voir	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0785	Les soldats se sont	zaccharnés	acharnés	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0786	Ne crachez pas par	terer	terre	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0787	Tu n'es pas	cmme	comme	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0788	Les femmes	sonrt	sont	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0789		Mourquoi	Pourquoi	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0790	C'est le	déclencheurt	déclencheur	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0791	C'est	diffiicle	difficile	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0792	Tu	pexu	peux	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0793	On va de nouveau	vokr	voir	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0794	Marie ferma la porte	sabs	sans	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0795	En	pétiode	période	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0796	Venez ici, je vous	pprie	prie	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0797	Je vous	ddmande	demande	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0798		NNous	Nous	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0799	Douglas accepta enfin de	àparler	parler	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0800	Qui sait si vous la découvrirez à un autre	endfroit	endroit	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0801	Ils se	saont	sont	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0802	Est-ce que	vouzs	vous	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0803	Mon opinion diffère de la	vtôre	vôtre	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0804	L'abus de drogues	pzut	peut	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0805		Ellle	Elle	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0806	Ça va, tout le	moned	monde	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0807		Ellee	Elle	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0808	Elles ont eu des	nauséds	nausées	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0809	Je souhaite la voir	parji	parmi	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0810	Les	timres	timbres	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0811	Je	veu	veux	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0812	Ils ont construit une ville dans une	zonz	zone	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0813	Je ne	safais	savais	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0814	Il a	patidnté	patienté	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0815	Je ne me suis pas encore habitué à vivre dans un	aàaprtement	appartement	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0816	Tu vas lui	maqnuer	manquer	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0817	On a fait la queue pour obtenir des billets	poour	pour	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0818	L'Île de Nantes est en plein essor, avec ses projets urbains	innçovants	innovants	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0819	Le	mnde	monde	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0820	Lave-toi	biuen	bien	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0821	Tu y vas par avion ou par	rrain	train	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0822	En	généarl	général	lang=fr;kind=typo;boundary=,;layout=us-intl;src=synthetic-tatoeba
+fr-0823	Je veux des gardes postés ici et je les veux	maiktenant	maintenant	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0824	J'espère qu'il n'y a	rienn	rien	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0825	Quoi ?	Qudl	Quel	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0826	Une partie de l'histoire est	vriae	vraie	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0827	Il a	termién	terminé	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0828	Il n'y avait pas d'ordinateurs au	burauu	bureau	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0829	Ils ont senti le	ssandwich	sandwich	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0830	Des machines efficaces ont remplacé le	yravail	travail	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0831	C'est dur pour mon	ppère	père	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0832	Les	veishas	geishas	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0833		Jea	Jean	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0834	Est-ce que je	epux	peux	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0835	Ma sœur a eu plus de cadeaux de	NNoël	Noël	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0836	Le soleil se couche	toujuors	toujours	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0837	Ce	problmème	problème	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0838	La salle de	bbain	bain	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0839	Je le	afis	fais	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0840	La réunion d'aujourd'hui a fourni une puissante accélération à notre	affaiire	affaire	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0841	Les deux frères sont	encoree	encore	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0842	Quand il me venait à l'esprit d'aller chez mes grand-parents, je	devaks	devais	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0843		Vojs	Vous	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0844	J'ignore	totu	tout	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0845	La	ille	ville	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0846	Elle fait comme si	rlle	elle	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0847	L'arbre	ptojette	projette	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0848	Ce débat ne	mènrra	mènera	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0849	L'élève a	onae	onze	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0850	Où t'es-tu rendue,	xactement	exactement	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0851	Ils prirent ma politesse	poru	pour	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0852	J'ai comparé ma voiture avec la	isenne	sienne	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0853	Il a bu une rasade de	whiskyy	whisky	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0854		Hizr	Hier	lang=fr;kind=typo;boundary=,;layout=azerty;src=synthetic-tatoeba
+fr-0855		Xeci	Ceci	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0856	Pourquoi ne pas arrêter de parler français et	psasr	passer	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0857	Je	uis	suis	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0858	J'ai eu une	ifdée	idée	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0859		Fette	Cette	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0860	Je sais qu’il	aimr	aime	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0861	Il a le	piied	pied	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0862	Nous	zvons	avons	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0863		Méarie	Marie	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0864	Allons de ce	fôté	côté	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0865	Elle a de nombreuses	jupess	jupes	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0866	Nous sommes sûrs qu'ils ont oublié de	nnous	nous	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0867	Et si ce que nous appelons l'âme était en réalité un algorithme extrêmement	spohistiqué	sophistiqué	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0868	Pardon, quel	étqit	était	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0869		Noous	Nous	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0870	Il y a eu de la pluie, il est	doonc	donc	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0871	Elles ont	amdis	admis	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0872	J'ai engagé une	assidstante	assistante	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0873	Il	eseigne	enseigne	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0874	Elle lui donna son	premeir	premier	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0875	Marie a un	vériytable	véritable	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0876	Il les lui a	donnéees	données	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0877	À quel endroit êtes-vous	alés	allés	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0878	Je suis fasciné par l'art de la	uerre	guerre	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0879	Je	veuux	veux	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0880	Il lui restait un peu plus d’un mois à	vivte	vivre	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0881	Quand est-ce que ça se	termin	termine	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0882	Je sais que vous êtes	enseikgnant	enseignant	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0883	Elles	attndent	attendent	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0884	Cela me	manquqit	manquait	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0885		Mrrci	Merci	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0886	Je suis	contemnt	content	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0887	Le film retrace les grandes	étépes	étapes	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0888	Ma	sœjr	sœur	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0889	L'automne est	oour	pour	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0890	Il serait le	dettnier	dernier	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0891	Elle est très	boonne	bonne	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0892	En avez-vous un	autee	autre	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0893	Une politique de	rifgueur	rigueur	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0894	Elles sauront	quli	quoi	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0895	Alors, ils se	qont	sont	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0896	Ça ne semble pas trop	mauvvais	mauvais	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0897	Écoute ! Ne sois pas si	insooent	insolent	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0898	Je suis	contentt	content	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0899	Où	sontt	sont	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0900	Je pars	poyr	pour	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0901	Elle éclata en	pleusr	pleurs	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0902	Ce mec est tellement tordu qu'il doit pas arriver à se voir	dajns	dans	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0903	J'ai commencé à comprendre pourquoi il me	dégtestait	détestait	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0904	Arrête de m'en	dissyader	dissuader	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0905	Il s'est précipité	hord	hors	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0906	Je pense que ce que vous venez de me dire est un	mznsonge	mensonge	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0907	Nous ne	ssommes	sommes	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0908	Le vieil	hommw	homme	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0909	Chez les femmes rasées on peut voir clairement le mont de	Vébus	Vénus	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0910	Je la suis sur	Instaggram	Instagram	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0911	Il s'est passé beaucoup de choses	pebdant	pendant	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0912	C'est de	pirz	pire	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0913	Le terrain est	silkceux	siliceux	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0914	On apprend plus d'une partie	perduee	perdue	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0915	Maman	prépére	prépare	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0916	Il faut beaucoup de patience aux	parernts	parents	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0917	Ils	sdont	sont	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0918	J'ai	vzécu	vécu	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0919	Je ne suis pas	fetourné	retourné	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0920	Faites	attrntion	attention	lang=fr;kind=typo;boundary=,;layout=azerty;src=synthetic-tatoeba
+fr-0921	J'espère qu'il	reviiendraé	reviendra	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0922	C’est le contraire qu’il a	vfait	fait	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0923	Il n'est plus l'homme joyeux qu'il	téait	était	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0924		POour	Pour	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0925	Ne	voous	vous	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0926	On pourrait se retrouver pour discuter des défis liés à l’éducation des enfants dans une société	nujmérique	numérique	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0927	J'ai un problème	zvec	avec	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0928	Marie est restée	célibatairte	célibataire	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0929	Il a loupé son	epas	repas	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0930	Nous n'avons pas senti le temps	pawsé	passé	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0931	On n'est pas sur la	bonen	bonne	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0932	Est-ce que	vçus	vous	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0933	Je ne	parlee	parle	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0934	C'est la raison de son	écherc	échec	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0935	Il se	toruve	trouve	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0936	Aujourd'hui, je me suis rendu au marché pour acheter	deeux	deux	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0937	Il peut certainement faire quelque chose que tu ne peux pas	faird	faire	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0938	Nous devrions les	recevoiir	recevoir	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0939	Tu as les	jetonz	jetons	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0940	Nous n'allons pas	pouvoit	pouvoir	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0941	Portes-tu cette robe	opur	pour	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0942	J'ai trouvé ce que tu cherchais dans le coffre de ma	vokiture	voiture	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0943	Comment en es-tu venu à t'intéresser à l'étude des	lnagues	langues	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0944	Tu as	ttuové	trouvé	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0945	Ai-je l'air d'un policier, selon	vouw	vous	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0946	Réglons ce problème	enemble	ensemble	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0947	Le marché a été inondé de	prodduits	produits	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0948	J'arrête les	amlcools	alcools	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0949	On	qucre	sucre	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0950	L'argent est le	mpteur	moteur	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0951	Il suffirait d'une étincelle pour brûler une	rorêt	forêt	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0952	Elle a	mosé	posé	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0953	Il n'a pas anticipé ce	ccoup	coup	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0954	Si tu en as fini	aevc	avec	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0955		Qulele	Quelle	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0956	Mon imagination a	pfis	pris	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0957		EDlle	Elle	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0958	Je ne	usis	suis	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0959	Quel était ton premier	téléàhone	téléphone	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0960	Il ne cherche pas à se	cacgher	cacher	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0961	Peut-être aurait-elle pu	êtfe	être	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0962	Je te dois un	dînezr	dîner	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0963	Je ne t'ai	rirn	rien	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0964	Tu	rfedoutes	redoutes	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0965	Finalement	nousd	nous	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0966		Sueain	Soudain	lang=fr;kind=typo;boundary=,;layout=us-intl;src=synthetic-tatoeba
+fr-0967	Ils étaient très fatigués, affamés et	assooiffés	assoiffés	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0968	Je ne sais pas si j'ai le	twmps	temps	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0969		Czette	Cette	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0970	Il compte	comvien	combien	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0971	Noam Chomsky est un intellectuel juif de	renomée	renommée	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0972	Vous le lui	vaez	avez	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0973	Je pense que les chances sont	bonnnhes	bonnes	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0974	Elles	sotn	sont	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0975	Les livres	songt	sont	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0976	Allez, va	juoer	jouer	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0977	Est-ce que je pourrais avoir une pizza, s’il vous	plaî	plaît	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0978	La	ille	fille	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0979	Même le	dciel	ciel	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0980	Le poulet est	tyrop	trop	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0981	De	quuoi	quoi	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0982	Ça serait vraiment bien si	vbous	vous	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0983	C’était un	excelment	excellent	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0984	Si j'avais su ce que tu	éallaiis	allais	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0985	Il affecta de ne pas me remarquer lorsque je passai à	côtté	côté	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0986		Comlent	Comment	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0987	Nous	accompagnioms	accompagnions	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-0988	As-tu aperçu les	cachalotq	cachalots	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0989	Je mange une	chocçlatine	chocolatine	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0990		PÀiètee	Piètre	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0991	Tous ces livres ne sont pas	fforcémejt	forcément	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0992	Nous	avhons	avons	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0993	Mon mari est	pardsseux	paresseux	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0994	Je souhaite	recdoir	recevoir	lang=fr;kind=typo;boundary=,;layout=azerty;src=synthetic-tatoeba
+fr-0995	L'homme a le don de la	paorle	parole	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0996	À mon avis tu te	tromeps	trompes	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-0997	Cette route nous fait gagner beaucoup de	temops	temps	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-0998	Je	prnedra	prendrai	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-0999	Cet appartement se trouve à	dejx	deux	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1000	Les souffrances ont donné vie aux plus	grabdes	grandes	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1001	Mes parents n'ont toujours pas	rencgontré	rencontré	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1002	Jus d'orange ou	champqgne	champagne	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1003	Nous avons	beazucoup	beaucoup	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1004	Je suis	trèd	très	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1005	Comment allons-nous surmonter ces	ptoblèmes	problèmes	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1006		Aucuen	Aucune	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1007	Vous	aveé	avez	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1008	Leur heure n'a pas	encorr	encore	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1009		VVous	Vous	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1010	Ils	vednent	vendent	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1011	Emmène le	garon	garçon	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1012	Ce que tu m'as dit est-il	secreet	secret	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1013	Il se dit qu'il a	réusqi	réussi	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1014	Cela n'a pas	karché	marché	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1015	Ça ne sera pas possible	aveec	avec	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1016	Je ne	leyur	leur	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1017		NNous	Nous	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1018	Les miracles existent vraiment et nous	croyos	croyons	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1019	Êtes-vous la petite amie de mon	fims	fils	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1020	Depuis	notrw	notre	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1021	Je dois	qller	aller	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1022	J'accepte	otute	toute	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1023	Ses paroles	zemblent	semblent	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1024	Que se passe-t-il	pnzdant	pendant	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1025		Elled	Elle	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1026	Marie a mal aux	denrs	dents	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1027	J'étais un peu	ivr	ivre	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1028	La vraie valeur d'un homme n'est pas	visiblr	visible	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1029	Votre signature est	illoisible	illisible	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1030	J'ai essayé de	détuorner	détourner	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1031	Je devrais cesser de	toujors	toujours	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1032	Aurons-nous un été	haud	chaud	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1033	Pourquoi est-ce que les humains	eient	rient	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1034	Est-ce que tu as récemment eu des	palitations	palpitations	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1035	Allez donc	voçr	voir	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1036	Hier était une	bonnee	bonne	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1037		Maçs	Mais	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1038	Les livres sont des	abeillees	abeilles	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1039		Touy	Tout	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1040	C'est commun à	tgoètes	toutes	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1041	J'étais à bout de	sçuflfe	souffle	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1042	Cet	hmme	homme	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1043	Tu passes le	bonjojr	bonjour	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1044		Mercu	Merci	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1045		Garse	Garde	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1046	Il ne m'adresse pas la	parolre	parole	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1047	Il sera sans doute sorti	déjeunerr	déjeuner	lang=fr;kind=typo;boundary=,;layout=us-intl;src=synthetic-tatoeba
+fr-1048	Vous	vosu	vous	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1049	Les	rix	prix	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1050	Il plaça les skis sur le dessus de la	hvoiture	voiture	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1051	Par	qoui	quoi	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1052	On m'a ordonné de te	tjer	tuer	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1053	On ne m'avait jamais	emvrassé	embrassé	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1054	J'ai eu une mauvaise	noet	note	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1055	J'aime bien rédiger des	artiucles	articles	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1056	Pouvez-vous appeler	Marid	Marie	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1057	Ne lui donne pas plus d'argent que	nécessiare	nécessaire	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1058	À	dife	dire	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1059	Je ne leur fais pas de	piqûress	piqûres	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1060	Corrigez cette phrase, s'il	vius	vous	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1061	Il a	peintt	peint	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1062	Ça a été un succès	retentissnat	retentissant	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1063	Voyez-vous la	fummée	fumée	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1064	Parfois, des amis et la famille viennent	nouss	nous	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1065	Lorsqu'il eut fini de parler, le	silende	silence	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1066	Accoutume-toi à la	paytience	patience	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1067	Il n'y a personne au-dessus de	nouw	nous	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1068	Il a la	baraa	baraka	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1069	C'est fou que personne ne veuille se	reeposer	reposer	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1070	Pourquoi t’es si	intelliente	intelligente	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1071	Ce	cacul	calcul	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1072	Voulez-vous que je vienne au Japon	oour	pour	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1073	Je déteste l'humour	noi	noir	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1074		Coment	Comment	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1075	Une abeille l'a	piuqée	piquée	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1076	Je dérive en	Ilrande	Irlande	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1077	Tout cet	arent	argent	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1078	John n'a aucune	zmie	amie	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1079	Il a	lavéz	lavé	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1080	Mais où est	ppassé	passé	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1081	Je me frotte les	mmains	mains	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1082	Vous avez l'air	grçs	gros	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1083	Je vais être	trè	très	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1084	Allez, vous	pouve	pouvez	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1085	C'est presque impossible de le	réaluser	réaliser	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1086	J'aimerais vous demander	fconseil	conseil	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1087	Il m'a	reencotré	rencontré	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1088	Que vous ont-elles	faait	fait	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1089	Les garçons	jouuent	jouent	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1090	Nous	vlici	voici	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1091	La neige	fondd	fond	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1092	Mon chat	subvit	subit	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1093	Quel est votre auteur	favoriu	favori	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1094	Elle ressemble beaucoup à sa	mèrd	mère	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1095	Ne m’appelez pas	zinsi	ainsi	lang=fr;kind=typo;boundary=,;layout=us-intl;src=synthetic-tatoeba
+fr-1096	C'est ma meilleure	hypoçthèse	hypothèse	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1097	J'ai adoré ce film	loorsque	lorsque	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1098	Le café n'a pas de bière	fraîcche	fraîche	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1099	Je	croiqs	crois	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1100	Il	suffiait	suffisait	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1101	Enchanté de	ovus	vous	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1102	Je me suis	rejndu	rendu	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1103	Vous détestez les	oignonns	oignons	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1104	Nous avons cherché le chiot, mais ce fut en	vhain	vain	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1105	C'est juste un crétin	prétnetieuux	prétentieux	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1106	Ils ont couru	evrs	vers	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1107	Il y a	eauxcoup	beaucoup	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1108	Plusieurs étoiles brillaient	danss	dans	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1109	Ta tante est-elle plus	vieulle	vieille	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1110	L'exportation d'armes était	inbterdite	interdite	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1111	Les deux coureurs ont fini la course en même	emps	temps	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1112	Est-ce vraiment ce que	vouss	vous	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1113	Les	mainss	mains	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1114	Je l'aime, mais	dlle	elle	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1115	Elle a été	heurftée	heurtée	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1116	Je vais lui dégommer sa	caises	caisse	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1117	Je ne dors presque jamais	qans	sans	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1118	Ce n'est pas toujours	comlme	comme	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1119	Il a	faqit	fait	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1120	L'école ressemble à une	pfison	prison	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1121	Il	géarde	garde	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1122	Veuillez vous rendre à la	banqe	banque	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1123	Nous	svons	avons	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1124	Elle	pssse	passe	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1125	Il est très	cpmpréhensif	compréhensif	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1126	La police a inspecté	hcaque	chaque	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1127	Elle l'a attendu	lonhgtemps	longtemps	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1128	L'ambiance	dqns	dans	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1129	Il	prale	parle	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1130	Contredit par la justice, il voit désormais sa version	néie	niée	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1131	J'ai vu un oiseau	volder	voler	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1132	Je pense qu'il est	temùps	temps	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1133	Il s'est mis contre	nojs	nous	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1134	Elle a sorti un	sytylo	stylo	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1135	Je ne	saiws	sais	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1136	Je suis	gazré	garé	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1137	Elle a	faéit	fait	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1138	Ma	chattye	chatte	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1139	Il s'était	hcoisi	choisi	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1140	Il est	vneu	venu	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1141	Je m‘en allais	otus	tous	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1142	Peut-être auriez-vous préféré un plat	franjçais	français	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1143	Marie n'abîmera pas ses	vêêtements	vêtements	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1144	J'ai quelques questions faciles	pourt	pour	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1145	Tes lacets	sotn	sont	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1146	Le château est-il	ouevrt	ouvert	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1147	C'est ainsi qu'elles	penssent	pensent	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1148	Tu ne le	connias	connais	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1149	Montre-leur	cojment	comment	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1150		PPourquoi	Pourquoi	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1151	Ça te dirait d'aller faire une	promendae	promenade	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1152	Youba était	déàj	déjà	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1153	Je pense qu'il se pourrait que tu aies	vesoin	besoin	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1154	Ne trouves-tu pas étrange que tu doives démissionner en raison de sa	xaute	faute	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1155	Mes yeux	sànt	sont	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1156	Toutes les choses prennent leur source	xans	dans	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1157	Tu aurais dû brouiller les	pistds	pistes	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1158	Mes parents habitent à	Kyoti	Kyoto	lang=fr;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+fr-1159	Un esprit sain dans un	coprs	corps	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1160	De	quelld	quelle	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1161	Il a l'air en	formz	forme	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1162	Thomas essuya ses	mainzs	mains	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1163	On peut	tlujours	toujours	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba
+fr-1164	Il manque une	cofde	corde	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1165	Je n'aime pas son	fhapeau	chapeau	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1166	Je ne sais pas à qui je dois en	voylooir	vouloir	lang=fr;kind=typo;boundary=.;layout=azerty;src=synthetic-tatoeba
+fr-1167	J'ai pensé que ce	deerait	serait	lang=fr;kind=typo;layout=us-intl;src=synthetic-tatoeba
+fr-1168	C'est quand on est	jeuner	jeune	lang=fr;kind=typo;layout=azerty;src=synthetic-tatoeba

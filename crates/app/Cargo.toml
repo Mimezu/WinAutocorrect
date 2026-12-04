@@ -1,0 +1,71 @@
+[package]
+name = "winautocorrect"
+version = "0.1.0"
+edition = "2024"
+build = "build.rs"
+publish = false
+description = "WinAutocorrect: the resident tray app (hook, engine thread, injector, context thread, tray, settings window)"
+
+[lib]
+name = "winautocorrect"
+path = "src/lib.rs"
+
+[[bin]]
+name = "WinAutocorrect"
+path = "src/main.rs"
+
+[[bin]]
+name = "pack-data"
+path = "src/bin/pack-data.rs"
+
+[dependencies]
+engine = { path = "../engine" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zstd = "0.14"                                    # the data package's assets (Mosaic uses the same)
+# the settings window: the same UI stack as Mosaic and WowHelper (in the cargo cache, 05 §3.2)
+egui = { version = "0.36.2", default-features = false, features = ["default_fonts"] }
+
+[target.'cfg(windows)'.dependencies]
+egui-winit = { version = "0.36.2", default-features = false, features = ["clipboard", "links"] }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
+raw-window-handle = "0.6"
+
+[build-dependencies]
+embed-resource = "3"                             # the exe icon (assets/app.rc, generated)
+windows = { version = "0.62", features = ["Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D_Fxc"] }
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+  "Win32_Foundation",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_System_Performance",                    # QPC for the hook timing
+  "Win32_System_Registry",                       # the Run key (autostart)
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",             # hook, SendInput, hotkeys
+  "Win32_UI_Accessibility",                      # UI Automation and WinEvent hooks
+  "Win32_UI_Shell",                              # tray icon, ShellExecute
+  "Win32_Graphics_Gdi",                          # the tray icon bitmap, the WoW strip grab (sys/wowcap.rs)
+  "Win32_UI_HiDpi",                              # per-monitor DPI awareness: physical pixels for the grab
+  "Win32_System_Com",
+  "Win32_System_Ole",
+  "Win32_System_Variant",
+  "Win32_Storage_FileSystem",                    # version resource (product name)
+  "Win32_Security",                              # elevation check
+  "Win32_Security_Cryptography",                 # DPAPI for learned.dat
+  "Win32_System_Console",                        # attach the parent console for --help
+  "Win32_System_SystemInformation",              # local time for "pause until tomorrow"
+  "Win32_Networking_WinHttp",                    # the data download
+  # the settings window (ui/): D3D11 painter, dark title bar, DPI subclass, memory counters
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
+  "Win32_Graphics_Dwm",
+  "Win32_System_ProcessStatus",
+]
+
+[lints]
+workspace = true

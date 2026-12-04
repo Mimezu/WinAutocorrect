@@ -1,0 +1,36 @@
+# WinAutocorrect workspace. The engine crate is pure Rust (no Windows dependency); the
+# resident app (crates/app) drives it. Spikes are scratch binaries with their own manifests.
+[workspace]
+resolver = "3"
+members = ["crates/engine", "crates/app"]
+exclude = ["spikes"]
+
+# Lint policy, in one place (Mosaic's). `cargo clippy --release --all-targets` stays at zero warnings.
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+type_complexity = "allow"       # (nested generic types read fine with a comment)
+needless_range_loop = "allow"   # (index loops are clearer when two arrays move together)
+too_many_arguments = "allow"    # (pure functions over a context take what they need)
+large_enum_variant = "allow"    # (Decision carries a String only when it replaces)
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = false
+debug = "line-tables-only"
+
+# Fast iteration at near-release speed.
+[profile.iter]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+incremental = true
+
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3

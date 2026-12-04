@@ -1,0 +1,2 @@
+load_backend: loaded RPC backend from H:\MKOProjects\WinAutocorrect\spikes\bench\dl\llama-cpu-avx2\bin\ggml-rpc.dll
+load_backend: loaded CPU backend from H:\MKOProjects\WinAutocorrect\spikes\bench\dl\llama-cpu-avx2\bin\ggml-cpu-haswell.dll

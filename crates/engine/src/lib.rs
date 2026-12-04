@@ -1,0 +1,559 @@
+//! WinAutocorrect's correction engine: a pure crate, no Windows dependency. At each word
+//! boundary `Engine::decide` takes a `Context` (the text before the word, the word, the key that
+//! ended it, the layout, typing stats, the window's word hashes) and answers `Decision::Leave`
+//! or `Decision::Replace`. It fixes typos, missing French accents and capitals in English and
+//! French, and it never changes a known word's letters or touches anything that looks like a
+//! name (docs/SPEC.md §2, §5, §6; docs/research/02-correction-engine.md §10).
+//!
+//! Pipeline (docs/ENGINE.md §2): field gate → user rules → forced casing → explicit capital
+//! patterns → shape gates → context gates → lexicon gates → known word (casing only) →
+//! unknown word (candidates, score, protection, decision).
+//! Pure parts (tested): everything; the names of 02 §4.2 are in `tests/names.rs`.
+
+pub mod accent;
+pub mod caps;
+pub mod context;
+pub mod correct;
+pub mod data;
+pub mod dataset;
+pub mod eval;
+pub mod gates;
+pub mod keyboard;
+pub mod lang;
+pub mod lexicon;
+pub mod lid;
+pub mod lm;
+pub mod params;
+pub mod personal;
+pub mod symspell;
+pub mod token;
+
+use std::collections::HashSet;
+
+pub use context::{Context, Decision, FieldKind, Kind, Reason, TypingStats};
+pub use dataset::DataSet;
+pub use keyboard::Layout;
+pub use params::Params;
+pub use personal::{Personal, RevertOutcome, Source, TypedOutcome};
+pub use token::token_hash;
+
+use correct::{Cands, Scorer, Src, Verdict};
+use gates::Gate;
+use keyboard::KeyboardModel;
+use lexicon::{FLAG_CASED, FLAG_FR_LOWER};
+use token::{Casing, Chars, MAX_WORD, casing, lower};
+
+/// French elision prefixes: `l'ecole` is `l'` + `ecole` before any gate (docs/M1-DATA-CONTRACT.md).
+use lang::ELISIONS;
+
+/// The engine: read-only data, parameters, keyboard models and the personal model.
+pub struct Engine {
+    data: DataSet,
+    params: Params,
+    kb_us: KeyboardModel,
+    kb_azerty: KeyboardModel,
+    personal: Personal,
+    abbreviations: HashSet<String>,
+    /// Unix seconds, set by the app before learning calls (0 = unknown).
+    now: u64,
+}
+
+/// What `on_letter` precomputed, so the boundary is a lookup.
+#[derive(Clone, Debug)]
+pub struct Prepared {
+    key: u64,
+    decision: Decision,
+}
+
+impl Prepared {
+    pub fn decision(&self) -> &Decision {
+        &self.decision
+    }
+}
+
+/// Everything the engine looked at, for `eval --dump-errors` and the "why?" button.
+#[derive(Clone, Debug, Default, serde::Serialize)]
+pub struct Trace {
+    pub gate: Option<Gate>,
+    pub known: bool,
+    pub sentence_start: bool,
+    pub p_fr: f32,
+    pub protect: f32,
+    pub tau: f32,
+    pub verdict: Option<Verdict>,
+    pub signals: Option<correct::Signals>,
+    /// (candidate text, distance, gain, source)
+    pub candidates: Vec<(String, u8, f32, Src)>,
+}
+
+impl Engine {
+    pub fn new(data: DataSet, params: Params) -> Engine {
+        let kb_us = KeyboardModel::new(Layout::UsIntl, &params);
+        let kb_azerty = KeyboardModel::new(Layout::Azerty, &params);
+        Engine { data, params, kb_us, kb_azerty, personal: Personal::new(), abbreviations: lang::default_abbreviations(), now: 0 }
+    }
+
+    pub fn params(&self) -> &Params {
+        &self.params
+    }
+
+    /// Replace the parameters (rebuilds the keyboard cost tables).
+    pub fn set_params(&mut self, params: Params) {
+        self.kb_us = KeyboardModel::new(Layout::UsIntl, &params);
+        self.kb_azerty = KeyboardModel::new(Layout::Azerty, &params);
+        self.params = params;
+    }
+
+    pub fn data(&self) -> &DataSet {
+        &self.data
+    }
+
+    pub fn personal(&self) -> &Personal {
+        &self.personal
+    }
+
+    pub fn personal_mut(&mut self) -> &mut Personal {
+        &mut self.personal
+    }
+
+    /// Forget everything learned (the evaluation harness uses it so no run learns the test set).
+    pub fn reset_personal(&mut self) {
+        self.personal = Personal::new();
+    }
+
+    /// Add an abbreviation after which a period does not start a sentence ("env", "approx").
+    pub fn add_abbreviation(&mut self, abbr: &str) {
+        self.abbreviations.insert(abbr.trim_end_matches('.').chars().map(lower).collect());
+    }
+
+    /// Set the clock (unix seconds) used for decay and timestamps.
+    pub fn set_now(&mut self, now: u64) {
+        self.now = now;
+    }
+
+    fn kb(&self, layout: Layout) -> &KeyboardModel {
+        match layout {
+            Layout::Azerty => &self.kb_azerty,
+            Layout::Us | Layout::UsIntl => &self.kb_us,
+        }
+    }
+
+    // --- the app's learning calls ----------------------------------------------------------
+
+    pub fn on_session_start(&mut self) {
+        self.personal.on_session_start();
+    }
+
+    /// A correction stood (the user typed past the next boundary without undoing it).
+    pub fn on_correction(&mut self, typed: &str, corrected: &str) {
+        self.personal.on_correction(typed, corrected, self.now, &self.params);
+    }
+
+    /// The user undid a correction.
+    pub fn on_revert(&mut self, typed: &str, corrected: &str) -> RevertOutcome {
+        self.personal.on_revert(typed, corrected, self.now, &self.params)
+    }
+
+    /// A word was typed and left as is. Known words are ignored; unknown ones are counted toward
+    /// promotion (02 §3.6) and the app lexicon (02 §4.4).
+    pub fn on_word_typed(&mut self, word: &str, stats: Option<TypingStats>, app: Option<&str>) -> TypedOutcome {
+        let core = word.trim_matches(|c: char| !c.is_alphanumeric());
+        if core.is_empty() {
+            return TypedOutcome::Nothing;
+        }
+        let Some(chars) = Chars::new(core) else { return TypedOutcome::Nothing };
+        if gates::shape_gate(chars.as_slice()).is_some_and(|g| !matches!(g, Gate::InternalCapitals | Gate::AllCaps | Gate::InnerApostrophe)) {
+            return TypedOutcome::Nothing;
+        }
+        let mut buf = [0u8; MAX_WORD * 4];
+        if self.data.lexicon.lookup(chars.to_lower().utf8(&mut buf)).is_some() {
+            return TypedOutcome::Nothing;
+        }
+        let confident = stats.is_none_or(|s| s.confident());
+        self.personal.on_unknown_typed(core, confident, app, self.now, &self.params)
+    }
+
+    // --- the hot path ----------------------------------------------------------------------
+
+    /// Decide at a word boundary.
+    pub fn decide(&self, ctx: &Context) -> Decision {
+        self.run(ctx, None)
+    }
+
+    /// Decide and explain (allocates; for eval and the UI).
+    pub fn explain(&self, ctx: &Context) -> (Decision, Trace) {
+        let mut t = Trace::default();
+        let d = self.run(ctx, Some(&mut t));
+        (d, t)
+    }
+
+    /// Called after each letter with the word so far: computes the decision for the word as it
+    /// stands. If the boundary comes next, `at_boundary` returns it without recomputing.
+    pub fn on_letter(&self, ctx: &Context) -> Prepared {
+        Prepared { key: Self::key(ctx), decision: self.run(ctx, None) }
+    }
+
+    /// The boundary: a lookup when the word and context match what `on_letter` saw.
+    pub fn at_boundary(&self, prepared: &Prepared, ctx: &Context) -> Decision {
+        if prepared.key == Self::key(ctx) { prepared.decision.clone() } else { self.run(ctx, None) }
+    }
+
+    fn key(ctx: &Context) -> u64 {
+        let mut start = ctx.before.len().saturating_sub(300);
+        while start < ctx.before.len() && !ctx.before.is_char_boundary(start) {
+            start += 1;
+        }
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in ctx.before[start..].bytes().chain(b"\0".iter().copied()).chain(ctx.typed.bytes()) {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        h ^ ((ctx.caps_lock as u64) << 60) ^ ((ctx.layout as u64) << 56) ^ ((ctx.field as u64) << 52)
+    }
+
+    /// The cross-language accent rule: the typed word is known but not (or barely) French, the
+    /// context is strongly French, and one French word with the same skeleton is far more likely
+    /// there (ça, très, même, déjà after "c'est", "bien", "quand"). "ca. 1900", "that meme" and
+    /// "la la land" stay: English context, or the typed form is itself a frequent French word.
+    fn accent_cross(&self, id: u32, lower: &Chars, shape: Casing, before: &lang::Before) -> Option<(u32, f32)> {
+        let p = &self.params;
+        if !p.accent_cross || before.p_fr < p.accent_cross_min_p_fr {
+            return None;
+        }
+        // (a capital mid-sentence is a name: Resonance stays Resonance)
+        if !(shape == Casing::Lower || (shape == Casing::Capitalised && before.sentence_start)) {
+            return None;
+        }
+        let lx = &self.data.lexicon;
+        let mut sibs: smallvec::SmallVec<[u32; 8]> = smallvec::SmallVec::new();
+        self.data.accent.candidates(lx, lower.as_slice(), &mut sibs);
+        sibs.retain(|s| lx.flags(*s) & lexicon::FLAG_NOSUGGEST == 0 && lx.fpm_fr(*s) >= p.accent_cross_min_sibling_fpm);
+        if sibs.is_empty() {
+            return None;
+        }
+        // (judged inside French only: the English frequency of "the" says nothing about "thé"
+        // once the context is French; an unaccented form missing from French is as unlikely as
+        // any unknown word there)
+        let lp = |w: u32| correct::lm_logp(&self.data, p, w, before.prev1_id, 1.0);
+        let mut best = sibs[0];
+        let mut best_lp = lp(best);
+        let mut second_lp = f32::NEG_INFINITY;
+        for &s in &sibs[1..] {
+            let v = lp(s);
+            if v > best_lp {
+                second_lp = best_lp;
+                best_lp = v;
+                best = s;
+            } else if v > second_lp {
+                second_lp = v;
+            }
+        }
+        if second_lp.is_finite() && best_lp - second_lp < 2.3 {
+            return None;
+        }
+        let typed_fr = lx.fpm_fr(id);
+        if typed_fr > 0.0 && lx.fpm_fr(best) < p.accent_cross_sibling_ratio * typed_fr {
+            return None;
+        }
+        let odds = best_lp - lp(id);
+        if odds < p.accent_cross_min_odds {
+            return None;
+        }
+        // (a frequent English word in a French sentence may just be English: "said" stays unless
+        // the French bigram vouches for the sibling, "de thé")
+        if lx.fpm_en(id) >= p.accent_cross_bigram_above_fpm && !before.prev1_id.is_some_and(|w1| self.data.lm_fr.attested(w1, best)) {
+            return None;
+        }
+        Some((best, (1.0 - (-(odds - p.accent_cross_min_odds) / 3.0).exp()).clamp(0.05, 1.0)))
+    }
+
+    fn run(&self, ctx: &Context, trace: Option<&mut Trace>) -> Decision {
+        let mut elision_capital = false;
+        let d = self.run_inner(ctx, trace, &mut elision_capital);
+        if !elision_capital {
+            return d;
+        }
+        // an elision opening a sentence takes the capital: "c'est" -> "C'est", "l'école" -> "L'école"
+        let cap_first = |s: &str| -> String {
+            let mut out = String::with_capacity(s.len() + 2);
+            let mut done = false;
+            for ch in s.chars() {
+                if !done && ch.is_alphabetic() {
+                    out.extend(ch.to_uppercase());
+                    done = true;
+                } else {
+                    out.push(ch);
+                }
+            }
+            out
+        };
+        match d {
+            Decision::Leave => Decision::Replace { text: cap_first(ctx.typed), kind: Kind::Caps, confidence: 0.9, reason: Reason::SentenceStart },
+            Decision::Replace { text, kind, confidence, reason } => Decision::Replace { text: cap_first(&text), kind, confidence, reason },
+        }
+    }
+
+    fn run_inner(&self, ctx: &Context, mut trace: Option<&mut Trace>, elision_capital: &mut bool) -> Decision {
+        let p = &self.params;
+        if let Some(g) = gates::field_gate(ctx.field) {
+            if let Some(t) = trace.as_deref_mut() {
+                t.gate = Some(g);
+            }
+            return Decision::Leave;
+        }
+        // the word core: wrapping quotes, brackets and punctuation stay as they are
+        let raw = ctx.typed;
+        let start = raw.find(|c: char| c.is_alphanumeric()).unwrap_or(raw.len());
+        let end = raw.rfind(|c: char| c.is_alphanumeric()).map_or(start, |i| i + raw[i..].chars().next().map_or(1, |c| c.len_utf8()));
+        let (mut prefix, mut core, suffix) = (&raw[..start], &raw[start..end], &raw[end..]);
+        if core.is_empty() {
+            return Decision::Leave;
+        }
+        // a French elision (l'ecole, qu’il) is two tokens: the prefix stays, the rest is the word
+        let mut elision: Option<&str> = None;
+        if let Some(pos) = core.find(['\'', '’']) {
+            let head = &core[..pos];
+            let apos_len = core[pos..].chars().next().map_or(1, |c| c.len_utf8());
+            if pos + apos_len < core.len() && ELISIONS.iter().any(|e| e.eq_ignore_ascii_case(head)) {
+                elision = Some(&core[..pos + apos_len]);
+                prefix = &raw[..start + pos + apos_len];
+                core = &core[pos + apos_len..];
+            }
+        }
+        let Some(typed) = Chars::new(core) else {
+            if let Some(t) = trace.as_deref_mut() {
+                t.gate = Some(Gate::TooLong);
+            }
+            return Decision::Leave;
+        };
+        let typed_s = typed.as_slice();
+        let lower = typed.to_lower();
+        let mut lbuf = [0u8; MAX_WORD * 4];
+        let lower_bytes = lower.utf8(&mut lbuf);
+        // (the bytes are UTF-8 we just encoded)
+        let lower_str = std::str::from_utf8(lower_bytes).unwrap_or("");
+        let shape = casing(typed_s);
+        let wrap = |text: &str| -> String {
+            let mut s = String::with_capacity(prefix.len() + text.len() + suffix.len());
+            s.push_str(prefix);
+            s.push_str(text);
+            s.push_str(suffix);
+            s
+        };
+        let replace = |text: String, kind: Kind, confidence: f32, reason: Reason| Decision::Replace { text: wrap(&text), kind, confidence, reason };
+
+        let prior = ctx.p_fr_prior.unwrap_or(match ctx.layout {
+            Layout::Azerty => p.lang_prior_azerty,
+            _ => p.lang_prior_us,
+        });
+        let mut before = lang::analyse(ctx.before, &self.data.lexicon, p, prior, &self.abbreviations);
+        if let Some(el) = elision {
+            // (the elision is the previous word now: l' takes the sentence capital and the bigram slot)
+            let mut key = [0u8; 16];
+            let mut n = 0;
+            for ch in el.chars() {
+                let ch = if ch == '’' { '\'' } else { token::lower(ch) };
+                n += ch.encode_utf8(&mut key[n..]).len();
+            }
+            *elision_capital = before.sentence_start
+                && !before.after_colon
+                && !ctx.caps_lock
+                && !before.in_code
+                && !before.in_quote
+                && el.chars().next().is_some_and(|c| c.is_lowercase())
+                && !(p.caps_chat_continuation && lang::is_continuation(&before, el.trim_end_matches(['\u{27}', '’'])));
+            before.sentence_start = false;
+            before.after_newline = false;
+            before.prev_is_title = false;
+            before.prev_is_determiner = el.len() <= 3;
+            before.prev1_id = self.data.lexicon.lookup(&key[..n]);
+            before.p_fr = before.p_fr.max(0.6);
+        }
+        if let Some(t) = trace.as_deref_mut() {
+            t.sentence_start = before.sentence_start;
+            t.p_fr = before.p_fr;
+        }
+
+        // user rules first, exempt from every gate and threshold
+        if let Some(r) = self.personal.rule(lower_str) {
+            let capital = shape == Casing::Capitalised || (before.sentence_start && !before.after_colon);
+            let text = if capital && r.chars().next().is_some_and(|c| c.is_lowercase()) {
+                caps::capitalise(&r.chars().collect::<Vec<_>>())
+            } else {
+                r.to_string()
+            };
+            return replace(text, Kind::Rule, 1.0, Reason::UserRule);
+        }
+
+        // forced casing (iOS!) fires even for protected words
+        if let Some(fc) = self.personal.forced_casing(lower_str)
+            && let Some(text) = caps::apply_forced_casing(typed_s, fc)
+        {
+            return replace(text.to_string(), Kind::Caps, 1.0, Reason::ForcedCasing);
+        }
+
+        // explicit capital patterns that the shape gates would otherwise block
+        if !ctx.caps_lock {
+            if before.p_fr < p.english_i_max_p_fr
+                && let Some(fixed) = caps::english_i(core)
+                && !before.in_code
+            {
+                return replace(fixed.to_string(), Kind::Caps, 1.0, Reason::EnglishI);
+            }
+            if let Some(fixed) = caps::two_capitals(typed_s, &self.data.lexicon) {
+                return replace(fixed, Kind::Caps, 0.9, Reason::TwoCapitals);
+            }
+        } else if let Some(fixed) = caps::caps_lock_slip(typed_s, &self.data.lexicon) {
+            return replace(fixed, Kind::Caps, 0.9, Reason::CapsLock);
+        }
+
+        // hard gates
+        let wants_capital = before.sentence_start && !before.after_colon && !ctx.caps_lock && !(p.caps_chat_continuation && lang::is_continuation(&before, lower_str));
+        let shape_gate = gates::shape_gate(typed_s);
+        let short_accent_path = shape_gate == Some(Gate::Short) && typed_s.iter().all(|c| c.is_alphabetic()) && before.p_fr >= p.accent_short_min_p_fr;
+        if let Some(g) = shape_gate
+            && !short_accent_path
+        {
+            // (a short word or a contraction is never respelled, but "it" and "you're" still
+            // take their sentence capital when the lexicon knows them)
+            if matches!(g, Gate::Short | Gate::InnerApostrophe) && wants_capital && shape == Casing::Lower && !before.in_code && !before.in_quote && self.data.lexicon.lookup(lower_bytes).is_some() {
+                return replace(caps::capitalise(typed_s), Kind::Caps, 0.9, Reason::SentenceStart);
+            }
+            if let Some(t) = trace.as_deref_mut() {
+                t.gate = Some(g);
+            }
+            return Decision::Leave;
+        }
+        // a hyphenated compound whose parts are all words is a word (deux-là, well-known)
+        if core.contains('-') && core.split('-').all(|part| !part.is_empty() && self.data.lexicon.lookup_str(&part.chars().map(token::lower).collect::<String>()).is_some()) {
+            if let Some(t) = trace.as_deref_mut() {
+                t.known = true;
+            }
+            if wants_capital && shape == Casing::Lower {
+                return replace(caps::capitalise(typed_s), Kind::Caps, 0.9, Reason::SentenceStart);
+            }
+            return Decision::Leave;
+        }
+        if let Some(g) = gates::context_gate(&before) {
+            if let Some(t) = trace.as_deref_mut() {
+                t.gate = Some(g);
+            }
+            return Decision::Leave;
+        }
+        if let Some(g) = gates::lexicon_gate(lower.as_slice(), lower_str, ctx, &self.personal, ctx.window_words, p) {
+            if let Some(t) = trace.as_deref_mut() {
+                t.gate = Some(g);
+            }
+            return Decision::Leave;
+        }
+        if self.data.corpus.for_each(token::hash_chars(lower.as_slice()), |_| {}) > 0 {
+            if let Some(t) = trace.as_deref_mut() {
+                t.gate = Some(Gate::CorpusWord);
+            }
+            return Decision::Leave;
+        }
+
+        // known word: casing only
+        let known = self.data.lexicon.lookup(lower_bytes);
+        if let Some(t) = trace.as_deref_mut() {
+            t.known = known.is_some();
+        }
+        if let Some(id) = known {
+            // cross-language accent repair: "c'est ca" -> "ça" although "ca" is English
+            if shape != Casing::Upper
+                && let Some((sib, confidence)) = self.accent_cross(id, &lower, shape, &before)
+            {
+                let form = self.data.lexicon.form(sib);
+                let text = if shape == Casing::Capitalised || wants_capital { caps::capitalise(&form.chars().collect::<Vec<_>>()) } else { form.to_string() };
+                if let Some(t) = trace.as_deref_mut() {
+                    t.verdict = Some(Verdict::Applied);
+                }
+                return replace(text, Kind::Accent, confidence, Reason::AccentCross);
+            }
+            if ctx.caps_lock || shape != Casing::Lower {
+                return Decision::Leave;
+            }
+            if wants_capital {
+                return replace(caps::capitalise(typed_s), Kind::Caps, 0.9, Reason::SentenceStart);
+            }
+            let flags = self.data.lexicon.flags(id);
+            if p.recase_dictionary_proper
+                && flags & FLAG_CASED != 0
+                && flags & FLAG_FR_LOWER == 0
+                && self.data.lexicon.fpm(id) >= p.recase_min_fpm
+                && let Some(cased) = self.data.lexicon.cased_form(id)
+            {
+                return replace(cased.to_string(), Kind::Caps, 0.7, Reason::DictionaryCasing);
+            }
+            return Decision::Leave;
+        }
+
+        // unknown word
+        let session_seen = self.personal.session_sightings(lower_str);
+        if session_seen >= p.session_seen_gate {
+            if let Some(t) = trace.as_deref_mut() {
+                t.gate = Some(Gate::SessionWord);
+            }
+            return Decision::Leave;
+        }
+        let scorer = Scorer { data: &self.data, params: p, kb: self.kb(ctx.layout), personal: &self.personal, now: self.now };
+        let mut cands: Cands = Cands::new();
+        scorer.candidates(lower.as_slice(), lower_str, &before, !short_accent_path, shape == Casing::Lower, &mut cands);
+        let n_accent = cands.iter().filter(|c| c.src == Src::Accent).count();
+        let lid = self.data.lid.score(lower.as_slice());
+        let sig = correct::signals(p, typed_s, lower.as_slice(), shape, &before, ctx.stats.map(|s| s.confident()), session_seen, ctx.window_words, lid, &cands);
+        let protect = sig.protect(p);
+        let letters = typed_s.iter().filter(|c| c.is_alphabetic()).count();
+        let (verdict, chosen) = correct::decide(p, &self.data, &self.personal, lower_str, letters, shape == Casing::Capitalised, &before, &cands, protect, n_accent);
+        if let Some(t) = trace {
+            t.protect = protect;
+            t.tau = p.tau_base + p.k_protect * protect;
+            t.verdict = Some(verdict);
+            t.signals = Some(sig);
+            t.candidates = cands
+                .iter()
+                .map(|c| {
+                    let mut s = self.data.lexicon.form(c.id).to_string();
+                    if let Some(b) = c.id2 {
+                        s.push(' ');
+                        s.push_str(self.data.lexicon.form(b));
+                    }
+                    (s, c.dist, c.gain, c.src)
+                })
+                .collect();
+        }
+        if let Some((i, confidence)) = chosen {
+            let c = &cands[i];
+            let mut text = String::with_capacity(core.len() + 8);
+            let fixed_lower = self.data.lexicon.form(c.id);
+            let (kind, reason) = match c.src {
+                Src::Split => (Kind::Split, Reason::MissingSpace),
+                Src::Accent => (Kind::Accent, Reason::AccentSkeleton),
+                Src::Doubled => (Kind::Typo, Reason::DoubledLetter),
+                Src::SymSpell if c.align.accents_only => (Kind::Accent, Reason::AccentSkeleton),
+                Src::SymSpell if c.dist >= 2 => (Kind::Typo, Reason::Distance2),
+                Src::SymSpell => (Kind::Typo, Reason::Distance1),
+            };
+            // casing: the user's forced casing, the dictionary casing, else the typed shape
+            if let Some(fc) = self.personal.forced_casing(fixed_lower) {
+                text.push_str(fc);
+            } else if let Some(cased) = self.data.lexicon.cased_form(c.id) {
+                text.push_str(cased);
+            } else if shape == Casing::Capitalised || wants_capital {
+                text.push_str(&caps::capitalise(&fixed_lower.chars().collect::<Vec<_>>()));
+            } else {
+                text.push_str(fixed_lower);
+            }
+            if let Some(b) = c.id2 {
+                text.push(' ');
+                text.push_str(self.data.lexicon.form(b));
+            }
+            return replace(text, kind, confidence, reason);
+        }
+        // no correction: an unknown lowercase word still gets its sentence capital
+        if wants_capital && shape == Casing::Lower && p.caps_unknown_at_sentence_start && typed_s.iter().all(|c| c.is_alphabetic()) {
+            return replace(caps::capitalise(typed_s), Kind::Caps, 0.6, Reason::SentenceStart);
+        }
+        Decision::Leave
+    }
+}

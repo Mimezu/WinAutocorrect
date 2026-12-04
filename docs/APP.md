@@ -1,0 +1,338 @@
+# APP: the resident tray app
+
+What it is: `crates/app`, package `winautocorrect`, the always-running program of SPEC §1. A
+low-level keyboard hook sees every key, the engine thread runs a small state machine over the
+decoded keys and asks the correction engine (`crates/engine`, docs/ENGINE.md) after each letter,
+and at the word boundary one `SendInput` replaces the word while the hook holds the keys that
+arrive meanwhile. A context thread (UI Automation) says what field has the focus. A tray icon is
+the control, and a settings window (§10) the place for every option. Built in M2
+(docs/M2-PLAN.md): step 1 the app, step 2 the window.
+
+Status: `[built]` everything below except what "Not done yet" lists. Nothing was run on the
+desktop while building: every test is headless.
+
+## 1. Threads
+
+| Thread | File | What it does | Why its own thread |
+|---|---|---|---|
+| hook (`ll-hook`, above normal priority) | `sys/hook.rs` | `WH_KEYBOARD_LL` + `WH_MOUSE_LL`. Per key: ignore our marked events, track modifiers, hold real keys while a correction is in flight, pass shortcuts, `ToUnicodeEx` flag `0x4` with the foreground thread's layout, decide with `typing::hook_verdict`, push a 48-byte `Ev`. Mouse: button-downs only | Windows waits for this thread on every keystroke system-wide. Target < 50 µs; measured in M0 p50 2–12 µs |
+| engine (`engine`) | `core.rs` | Owns `Engine`, `typing::Machine`, the composer, the injector, the learning saves, the hook's install state, the health rule, the probe. One channel of `Msg::Key` and `Msg::Cmd` | The hook must not wait for the engine; the engine must not block the tray |
+| context (`context`, COM MTA) | `sys/context.rs`, `sys/uia.rs`, `sys/wowcap.rs` | `SetWinEventHook` (out of context) for foreground and focus changes, coalesced over 30 ms. Publishes a `Snapshot`: process identity first (product name from the version resource, else exe, else class; elevation), then the per-app rule, then, only if the rule allows, the UIA tier and password check. Also the verify step (UIA for tier 1, the WoW strip grab for tier 3, §11) | UIA calls take 1–50 ms (M0-context); never on the key path |
+| hotkey (`hotkey`) | `sys/hotkey.rs` | `RegisterHotKey` for the toggle shortcut (Mosaic's thread); a failure is reported to the tray tooltip | WM_HOTKEY arrives on the registering thread |
+| writer (`writer`) | `settings.rs` | Writes `settings.json`, `words.txt`, `learned.dat` atomically, newest bytes per path win | A flush never holds up the engine thread |
+| layout (`layout`, transient) | `sys/layout.rs` | Learns a new layout's dead keys with `ToUnicodeEx` flag 0 (6–10 ms) | Flag 0 writes the kernel's dead-key state, shared with the app in front; never in the hook |
+| download (`download`, transient) | `sys/download.rs` | Fetches the engine data (§5) | Network is slow and blocking |
+| ui (`ui`, started at the first open, parked between opens) | `ui/mod.rs` | The settings window: the one winit event loop, egui, the D3D11 painter (§10) | A window needs a message loop of its own; the tray thread must never wait on a frame |
+| wow-scan (transient) | `ui/pages.rs` | Reads the WoW SavedVariables for the name import | Tens of MB of Lua text |
+| main | `tray.rs` | The tray window and its message loop | A tray needs a window |
+
+## 2. The keystroke path
+
+Proven in M0 (`spikes/keys`), the numbers and rules kept (SPEC §4.2, §4.3, M0-keys).
+
+1. **Hook.** A real key-down is decoded (`ToUnicodeEx`, flag `0x4`, the foreground thread's
+   HKL read per key: ~1 µs, and a layout switch is seen at once). `hook_verdict` (pure, in
+   `typing.rs`) swallows only: the boundary key (Space, Enter, `. , ; : ! ? ) ] } » "`) when
+   `ARMED_SEQ == LAST_CHAR_SEQ`, i.e. the engine armed on the very last decoded key; Backspace
+   while undo is armed and less than 5 s old; every key while HOLDING. Any other key-down
+   disarms. Shortcuts (Ctrl, left Alt, Win; AltGr is text) pass and reset. Modifier keys and
+   key-ups are not even pushed.
+2. **Engine thread.** `Ev` → `compose::Composer` (dead keys) → `typing::KeyIn` →
+   `Machine::key`. After each letter the machine runs `Engine::decide` on the word so far
+   (`before` = the last 300 characters typed in this field, memory only). A `Replace` arms the
+   hook with the letter's sequence number. If the engine ever falls behind, the boundary is not
+   swallowed and the word is simply left alone (fail-safe).
+3. **Correction.** `Action::Correct { backspaces, insert, boundary }`: one `SendInput` of
+   Backspace × (differing tail) + the new tail as `KEYEVENTF_UNICODE` + the boundary. Space and
+   Enter are replayed as the real key (vk + scan, so Enter still sends); punctuation is typed as
+   Unicode inside the same call (exact whatever happened to Shift meanwhile). The hold spans the
+   whole call; the hook aborts a hold after 40 ms (`hold_abort_ms`). Held keys are drained under
+   the hold lock and replayed with `MARK_REPLAY` (real typing, never held again). Everything we
+   inject carries `MARK_OURS`, which the hook never decodes, holds or counts.
+4. **Backspace undo.** After a correction with no held keys, the very next Backspace within 5 s
+   restores exactly what was typed plus the boundary; `Engine::on_revert`; the "Learned" toast
+   when the outcome says it became permanent. No undo after Enter: the line may be gone.
+5. **Retype revert.** The machine remembers where the corrected word sat. A word ended at that
+   same position that equals the original typed word counts as a revert (no correction).
+6. **Learning.** `on_correction` once the next word starts with no undo (or the field changes);
+   `on_word_typed` with `TypingStats` (backspaces, longest pause) for each word left alone;
+   `on_session_start` once at app start and after a `words.txt` reload. Saves are debounced (5 s
+   quiet, 60 s at most) to the writer thread, and done synchronously at Quit. Incognito: the
+   machine emits no learning at all.
+7. **Resets.** Focus change, mouse button down, navigation keys (arrows, Home/End, PgUp/PgDn,
+   Tab, Esc, Delete, Insert), shortcuts, IME (`VK_PROCESSKEY`), a layout change, and a composer
+   out of step with the kernel. A reset clears the word and marks the context unknown: the engine
+   then sees `", "` before the word, so it neither capitalises nor reads a previous word. (A
+   3-letter typo right after a click is therefore left alone: the engine wants an attested bigram
+   for short words. A longer typo is still fixed.)
+
+**Verify (Tier 1).** When the engine arms, the engine thread asks the context thread for the 200
+characters before the caret (`CtxCmd::Verify`), read 15 ms later so the app has inserted the
+letter. If the answer is back at the boundary and the text does not end with the word (or with a
+prefix of it), no correction; the machine follows the field. Not back in time: Tier 1 still
+corrects on the machine's own text (M0: 0.2–3.6 ms warm) and `verify_late` counts it.
+
+**Verify (Tier 3, the WoW link).** In World of Warcraft under "Correct via link" (§11) the
+engine thread sends `CtxCmd::VerifyLink` instead: the 12-bit hash of the machine's own last
+token (the text since the last space, tab or newline in `before`, word included; never the
+text) and the field's length when the model has followed it since empty. The context thread
+waits 35 ms, grabs the addon's strip and answers through the same `Shared::verify` slot. Strict:
+only a valid strip showing a chat or text box, cursor at the end, no `/command`, the same hash
+(and length) lets the correction go; anything else, including no answer in time, skips it.
+
+**Dead keys.** `compose.rs` is the composer of M0-keys §2.1 over the layout's own table: the
+kernel's state is shared with the app and flag `0x4` reads it, so the hook sometimes sees the
+already-composed letter and sometimes the plain base key (a burst). Both are accepted; dead +
+dead gives both characters; dead + Space the spacing accent; dead + a non-composing letter both
+characters at once (the separate-process run of 2026-12-04 caught `~`+t being flushed one key
+late). Anything the model cannot follow (a longer flush, no character while a dead key was
+pending) sets `desynced`, and the engine thread resets the word: no correction when in doubt.
+Until a layout's table is learned, an accented letter after a dead key counts as composed.
+
+## 3. Control
+
+- **Tray** (`tray.rs`, `icon.rs`): icon states on (purple check), off (grey), paused (dim),
+  incognito (hollow), problem (red dot). Left click: toggle (the `tray_click` setting: toggle,
+  pause 1 h, settings). Middle click: pause 1 h. Menu: status line · Turn on/off · Pause 15 min /
+  1 h / Until tomorrow (or Resume) · Off in *app* · Incognito · Recent corrections (last 10,
+  click = revert, in memory only) · Download data… (only while data is missing) · Settings (the
+  window, §10) · Open log · Quit. `TaskbarCreated` re-adds the icon. No timers: the pause
+  expiry is a one-shot `SetTimer` only while paused.
+- **Hotkey** Ctrl+Shift+Alt+K toggles. A registration failure is in the tooltip ("Shortcut: already
+  used by another app").
+- **On/Off** is saved (`enabled`), so the app comes back as it was left. A game in front under an
+  Off rule, Off, paused, or a problem: the hook is **uninstalled** (zero cost while playing). The
+  one exception is WoW under the user's "Correct via link" rule (§11): the hook stays in.
+  "Off in this app" adds a user rule (product name, else exe) in front of the defaults and keeps
+  the hook in (keys just pass).
+- **Per-app rules** (`apps.rs`): user rules then the shipped defaults, first match wins, matching
+  on product / exe / class (case-insensitive) and an optional title substring. Modes Off,
+  Correct, Link ("Correct via link", WoW only, §11; serde-compatible with older files). Defaults: games
+  off with unhook (Wow, Battle.net by product name, common launchers and games), password
+  managers, RDP / VMs, LockApp / consent / LogonUI, terminals and code editors (off, one click
+  to enable), chat apps (Discord, Slack, Teams, Telegram…) as `FieldKind::Chat` (Enter sends: the
+  model empties after Enter).
+- **Autostart**: `HKCU\...\Run\WinAutocorrect = "<exe>" --tray`, rewritten at each start while the
+  switch is on.
+- **Single instance**: a named mutex; `--quit`, `--toggle`, `--settings` and a second plain start
+  reach the running one's tray window.
+- **Health**: the hook times itself (`stats.rs`). If more than 1 % of callbacks in every busy
+  second of a full minute (≥ 200 callbacks, ≥ 20 busy seconds) exceed `auto_off_us` (1 ms), the
+  app sets a problem, uninstalls the hook, and says so in a toast. Turn on clears it. A probe
+  (key-up of VK 0xE8, marked) goes out at most every 30 s while events flow; not seen within
+  150 ms → the hook is reinstalled.
+
+## 4. Files on disk (`%LOCALAPPDATA%\WinAutocorrect\`)
+
+| File | What | Format |
+|---|---|---|
+| `settings.json` | Settings, nothing personal (`settings.rs`) | JSON, `#[serde(default)]`, no BOM, atomic writes |
+| `words.txt` | The user's list: `word`, `Word!`, `typed => intended`, `#` comments | Plain text on purpose; reloaded when its time changes (checked at most every 5 s while typing, and when the settings window gets the focus) |
+| `learned.dat` | `Personal::learned_text()` | `WACL1\n` + DPAPI (this Windows account only) |
+| `learned-words.txt` | The export from Privacy & data (word, source, count, group) | Plain text, written on demand only |
+| `WinAutocorrect.log` | Rotated at each start (20 kept) and past 8 MB | Never a typed character; app names, counts and timings only. `--verbose` or `verbose_log` adds per-decision timings |
+| `data\` | The engine data when downloaded (§5) | The 8 files of docs/ENGINE.md §7 + `licenses\` + `data-manifest.json` |
+
+`WINAUTOCORRECT_DATA` overrides the folder; tests get a throwaway one.
+
+## 5. Engine data
+
+Looked for, in order: `data\` beside the exe, `%LOCALAPPDATA%\WinAutocorrect\data`, the repo's
+`data\build\bin` (development). Nothing found: the tray says "problem: data missing", the hook
+stays out, and the menu offers **Download data…**.
+
+The download (`data.rs`, `sys/http.rs`, `sys/download.rs`): `data_url` (a setting; empty means the
+project's public release, `https://github.com/Mimezu/WinAutocorrect/releases/download/data`) + `/data-manifest.json` = `{ version, files:
+[{ name, bytes, sha256, zst_bytes? }] }`. Each file whose size or SHA-256 differs is fetched as its
+asset (`lexicon.fst.zst`, `licenses-SCOWL.txt.zst`: a release asset has no folders) into
+`<asset>.part`, resumed with a `Range` request when a part is already there, decompressed,
+verified, renamed atomically. Progress is in the tray tooltip (and the settings page later). When
+everything is in place the engine loads without a restart. WinHTTP follows the https redirect to
+`objects.githubusercontent.com`; a 3xx that still comes back is followed by hand. SHA-256 is
+hand-written (no crate in the cache does it; checked against FIPS vectors and `sha256sum`).
+
+Making a release package: `target\iter\pack-data.exe [--out DIR] [--version V] [--no-zst]`
+writes the manifest and the assets (zstd level 19: 87.9 MB → 30.7 MB, 20 s) into
+`target\data-package`. Upload every file of that folder to the `data` release
+(`gh release upload data target/data-package/* --clobber`); a fork can point `data_url` at its own
+release (`https://github.com/<user>/<repo>/releases/download/<tag>`).
+
+## 6. Flags
+
+```
+WinAutocorrect.exe                        start (a second start wakes the running one: its settings open)
+WinAutocorrect.exe --tray                 start hidden (what the Run key uses)
+WinAutocorrect.exe --quit                 quit the running one
+WinAutocorrect.exe --toggle               turn the running one on or off
+WinAutocorrect.exe --settings             open the running one's settings window
+WinAutocorrect.exe --settings-only [PAGE] the settings window alone (§10.6): no hook, tray or hotkey
+WinAutocorrect.exe --verbose              per-decision timings in the log (never the text)
+```
+
+## 7. Tests
+
+- `cargo test -p winautocorrect`: 87 unit tests (the machine with a table decider and a hook
+  model, the composer in both kernel orders, rules, settings, store, stats, names, sha256, the
+  manifest, packing; the WoW link decoder, hash, verify decision and the addon's shared vectors;
+  the settings window's resets, search, pages, import list, the addon copy, toasts, theme
+  contrast, the hotkey recorder) and the **replay test** (`tests/replay.rs`, 12 scenarios): a fake hook
+  running the real `hook_verdict`, the composer, the machine, the real `Engine` from
+  `data/build/bin`, and a fake app with a caret that applies the actions. It skips with a message
+  when the data is missing.
+- Tests that touch Windows do so without input or windows: DPAPI round trip, reading the Run key,
+  learning the current layout on the test's own thread, our own process name.
+- `cargo clippy --workspace --all-targets` is at zero warnings.
+
+## 8. How to run it (later, when not playing)
+
+1. Build: `cargo build --release -p winautocorrect` (or `--profile iter`).
+2. Start `target\release\WinAutocorrect.exe` from the repo root, so it finds `data\build\bin`
+   (or copy `data\build\bin\*` into a `data\` folder beside the exe).
+3. The purple check appears in the tray. Open Notepad, type `teh cat ` → `The cat `. Press
+   Backspace right after a correction → the typed word is back.
+4. Right-click the icon for the menu; Ctrl+Shift+Alt+K toggles; the log is under Open log;
+   Settings opens the window (§10), closed with Esc.
+5. WoW in front: the tooltip shows the app, the hook is out (the log says `hook removed`), unless
+   Apps › World of Warcraft is "Correct via link" (§11).
+6. Quit from the menu (or `WinAutocorrect.exe --quit`): the learned data is saved first.
+
+## 9. Not done yet
+
+- `english`, `french`, `layout_hint` are stored and shown on the Languages page with the note
+  "Takes effect in a later version": the engine has no variant switch yet.
+- The translate shortcut row says "Arrives in M4" (disabled).
+- Window words (M3): `window_words: None`.
+- Tier 2 fields correct on the machine's own text only (no verify), as designed.
+- `sys/diag.rs` (Mosaic's hang watchdog) was left out: nothing in M2 can hang the UI thread.
+- The settings window remembers its size, not its position (Windows places it).
+
+## 10. The settings window (M2 step 2)
+
+`crates/app/src/ui/`: `mod.rs` (the thread and the event loop), `gfx.rs` (WowHelper's D3D11
+painter; the two shaders are compiled by `build.rs` into `OUT_DIR/*.dxbc`), `theme.rs`
+(Mosaic's palette, fonts from `%WINDIR%\Fonts`, style, the small widgets), `settings.rs` (pages,
+the `ROWS` table, cards, search, reset dots, confirm modals, live apply), `pages.rs` (the
+controls that are not a plain option), `toasts.rs`. Win32 helpers in `sys/window.rs` (dark title
+bar, early dark paint, the DPI subclass, the move watch, the working set). `build.rs` also
+renders `icon.rs` into an `.ico` and embeds it as the exe icon (embed-resource).
+
+### 10.1 Thread and life cycle
+
+The window lives on its own `ui` thread, started at the first open. winit allows one event
+loop per process, so the thread builds it once (`with_any_thread`) and runs it with
+`run_app_on_demand` per open; when the window closes the loop exits and the thread parks on
+its channel. Closed: no window, no timer, no frame, a parked thread. Open: 0 frames when
+nothing changes. Frames come from input, from egui's `repaint_delay` (the switch animation,
+a toast's fade, the Advanced page at 2 Hz, a download's progress at 4 Hz, the words editor's
+1 s save delay), or from a worker's `ui::wake()`. Moves draw nothing (Windows drags the
+picture); a covered or minimized window draws nothing. The first frame is drawn before the
+window shows (no white flash); the class brush is BG for the paint before the GPU is up.
+
+Opened by: the tray's Settings item (or a left click when `tray_click` = Settings), `--settings`,
+a second plain start, and on the first run the balloon's wording points at it. Tray › Quit
+closes it (`ui::quit`) before the engine thread saves.
+
+### 10.2 Pages and rows
+
+One `ROWS` table (`settings.rs`): page, group, label, description, extra search words, kind
+(Inline / Wide / Whole), reset fn, control fn. A changed option gets the accent dot (click =
+reset); "Reset section" and "Reset all settings…" confirm first and list what changes; options
+without a reset fn (lists, buttons, health) are never reset. The search needs every typed word
+in label + description + extra words + group + page title; hits are marked. Esc closes (first
+clears the search), Ctrl+F focuses the search, ↑/↓ change page when nothing has focus, a
+shortcut being recorded takes every key.
+
+| Page | Rows |
+|---|---|
+| General | Correct as I type (on/off; shows the problem line and the app in front) · Pause (15 min / 1 h / until tomorrow, Resume) · Start with Windows · Left click (tray) |
+| Correction | Typos · Accents · Capitals · Sentence capitals · Accents across languages · Reverts before a word is left alone (1-5) · Check the field before correcting (UIA) |
+| Languages | English variant · French · Layout (each noted "Takes effect in a later version") |
+| Names & words | `words.txt` editor (plain text, saved 1 s after the last edit, re-read on focus when hand-edited, "Open in editor") · Learned words (search by word / source / group, source, count, last seen, forget one, remove a group with confirm) · WoW character names (root path, Scan on a worker, the list with counts and checkboxes, All / None, "Add N names"; nothing saved before the click) |
+| Apps | World of Warcraft (Off / Correct via link, the note about the addon, "Install the WoW addon" with its result line, the Autocorrect Forever note when the link reported it; §11) · Per-app rules: yours (Off / Correct chips, remove), the running apps (top-level windows' processes, "Correct here" / "Off here", the default that applies), the defaults by kind (collapsible; Terminals and Code editors have "Enable all" / "Turn off again", one user rule per exe, and a per-app "Enable") |
+| Shortcuts | Turn on or off (Mosaic's recorder: "Press shortcut…", Esc cancels, Delete clears; the registration error under it) · Translate the sentence ("Arrives in M4") · In this window (keycaps) |
+| Privacy & data | Incognito · Forget everything learned (confirm) · Export learned words (`learned-words.txt`, shown in Explorer) · Data folder (Open folder) · Data on disk (the manifest's version, else "development build", and the folder) + Download / check (progress bar, the download's state) · Download address (`data_url`) |
+| Advanced | Live (hook installed / callbacks / reinstalls, hook time avg/max/slow, queue now/max, corrections / undone / retyped / words typed since start, send times and holds, field check, WoW link ok / no link / mismatches, probes, memory working set / private, the app in front, uptime; 2 Hz while visible) · Turn off when the hook is slow (0.5-5 ms) · Hold keys at most (20-150 ms) · Verbose log · Log file (Open log) |
+
+### 10.3 Live apply
+
+Each frame clones the settings, draws, and if anything changed writes the whole struct back
+into `Shared::settings`, saves (writer thread) and sends `Cmd::SettingsChanged`; the on/off
+switch also sends `Cmd::SetOn`. The engine thread then re-applies (filter, incognito, hotkey,
+autostart, thresholds, verbose). The engine thread also writes settings (rules from the tray,
+`enabled` from the hotkey): a frame's write-back wins over a concurrent write only in the same
+frame in which the window changed something, which is accepted.
+
+### 10.4 What goes through the engine thread
+
+Everything that lives in the engine's memory is asked over `Cmd` and answered on a channel the
+window waits on briefly (700 ms): `LearnedList`, `Forget` (a word, a group, everything),
+`ImportNames { group, names }` (`Source::Imported`, group `WoW`), `KnownWords` (which import
+candidates are lexicon words or already known: they drop out of the list), `ReloadWords`
+(after the editor saved `words.txt`), `ExportLearned`. The WoW scan runs on its own thread
+(files, harvest, then `KnownWords`), and wakes the window when done.
+
+### 10.5 First run
+
+When `wow_import_offered` is false and the WoW install root (`wow_root`, else
+`C:\games\World of Warcraft`) has a client folder: the app shows a balloon at start and sets
+the flag; if the window opens while the flag is still unset (`--settings-only`, or a start
+without a tray), it shows a toast with a clickable "Import" that opens Names & words and starts
+the scan. The page has the Scan button in any case.
+
+### 10.6 Visual checks: `--settings-only`
+
+`WinAutocorrect.exe --settings-only [PAGE]` runs the window alone on the main thread: the
+engine is loaded (the lists and the import work), the writer and engine threads run, but
+`Shared::no_hook` keeps the hook out, and no tray, hotkey or context thread is started. It
+skips the single-instance check, so it runs beside the resident app, appending to the same log.
+It reads and writes the same `settings.json`, `words.txt` and `learned.dat` as the resident
+app: set `WINAUTOCORRECT_DATA=<scratch folder>` to keep it apart (an empty folder gives the
+first-run offer toast; copy a `settings.json` with `"wow_import_offered": false` to see it with
+real settings). PAGE: general, correction, languages, words, apps, shortcuts, privacy, advanced.
+- The probe only goes out while events flow (keys or focus changes): a hook removed during total
+  idleness is detected at the next event.
+
+## 11. World of Warcraft: "Correct via link"
+
+Why and how, in full: docs/research/M2-wow.md (the design) and docs/WOW-LINK.md (the protocol).
+WoW exposes nothing to UIA and every UIA call stalls the game, so the shipped default keeps the
+hook out while the game is in front. The link is the opt-in: a tiny in-game addon,
+`WinAutocorrectLink` (`addons/WinAutocorrectLink/`, shipped beside the exe as
+`addons\WinAutocorrectLink` in a release), paints 11 cells of 2 × 2 physical pixels at the
+top-left corner of the game's client area: a header (magenta, cyan, yellow) and 24 bits (focus
+kind, cursor at the end, `/command`, Autocorrect Forever loaded, text length mod 64, the low 12
+bits of FNV-1a 32 over the last token, even parity). The app corrects in WoW only while that code
+says a chat (or plain text) box has the keyboard and shows the very token it is correcting.
+
+- **Mode.** `Mode::Link` in `apps.rs`. Apps › World of Warcraft › "Correct via link" adds one
+  `Link` rule per game exe (`Wow.exe`, `WowClassic.exe`, `WowT.exe`, `WowB.exe`; kind Game) in
+  front of the user's rules (`apps::set_wow_link`); Off removes them and the shipped default
+  (Off, hook out) applies again. With the default, nothing changes from before.
+- **Snapshot.** The context thread resolves the rule from the process first, as for every game.
+  A `Link` rule makes the snapshot tier 3 (`tier_why` "wow link") with field `Chat` (Enter
+  empties the model) and never touches UIA for that window. `Snapshot::via_link()` is
+  `mode == Link && tier == 3`; the hook stays in (`Resolved::unhook` is false for a mode that
+  corrects).
+- **Verify.** `wowlink.rs` (pure, tested with the addon's `tests/vectors.txt` both ways):
+  `decode` thresholds each channel at 128, rejects a buffer too small, a wrong header, a cell
+  whose four pixels disagree, odd parity; `token_hash12(text)`; `check(link, our_hash, our_len)`
+  → Ok / NoLink / Mismatch. `sys/wowcap.rs` grabs the 22 × 2 px at the client corner of the
+  foreground WoW window with GDI `BitBlt` + `GetDIBits` (WowHelper's `screen.rs`; exclusive full
+  screen reads black = no link). The process is made per-monitor DPI aware at its first line
+  (`wowcap::dpi_aware`, before any window) so those coordinates are physical pixels. The flow is
+  §2 "Verify (Tier 3)". Outcomes are counted (`link_ok`, `link_none`, `link_mismatch`) and shown
+  on Advanced › Live as "WoW link".
+- **Learning.** In link mode `Learn::WordTyped` is dropped: with the chat closed the letters are
+  movement and abilities. Corrections and reverts, which the strip confirmed, still teach.
+- **Autocorrect Forever.** When a decoded strip says it is loaded, the log says so once, and
+  `Status::acf_seen` makes the tray tooltip and the Apps page show: "Autocorrect Forever also
+  corrects WoW chat; turn one off to avoid double fixes."
+- **Install.** "Install the WoW addon" copies the addon's folder (not `.git`, not `tests`) to
+  `<wow_root>\_forever_\Interface\AddOns\WinAutocorrectLink\` and writes nothing else
+  (`pages::copy_addon`). `wow_root` is the Names & words setting (default
+  `C:\games\World of Warcraft`).
+- **Checking it in the game** (M2-wow): enable the addon, `/reload`, `/wal` prints its state;
+  set Apps › World of Warcraft to "Correct via link"; in chat type `teh ` → `the `, Backspace
+  right away → `teh ` is back; `c'est ca ` → `c'est ça `; with chat closed walk and use
+  abilities (nothing changes); in the macro editor nothing is corrected. Advanced › Live counts
+  the link outcomes; `--verbose` logs each decision (never the text).

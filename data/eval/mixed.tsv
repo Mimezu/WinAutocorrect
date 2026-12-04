@@ -1,0 +1,951 @@
+id	context_before	typed	expected	tags
+mx-0001	The train arrived late, mais personne ne	semblaiit	semblait	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0002	The train arrived late, mais personne ne	semblait	semblait	lang=mix;kind=clean;src=llm-mixed
+mx-0003	On fait une liste de courses, then we can avoid buying	trpis	trois	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0004	On fait une liste de courses, then we can avoid buying	trois	trois	lang=mix;kind=clean;src=llm-mixed
+mx-0005	The dog chased un ballon dans le	parv	parc	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0006	The dog chased un ballon dans le	parc	parc	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0007	Le métro était bondé, so I listened to	mjsic	music	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0008	Le métro était bondé, so I listened to	music	music	lang=mix;kind=clean;src=llm-mixed
+mx-0009	The grocery bags are heavy, mais il reste encore du pain à	agcheter	acheter	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0010	The grocery bags are heavy, mais il reste encore du pain à	acheter	acheter	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0011	I have an exam tomorrow, donc je	réviise	révise	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0012	I have an exam tomorrow, donc je	révise	révise	lang=mix;kind=clean;src=llm-mixed
+mx-0013	Le dîner était délicieux, and	evefyone	everyone	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0014	Le dîner était délicieux, and	everyone	everyone	lang=mix;kind=clean;src=llm-mixed
+mx-0015	We can watch un film ce soir, si tout le monde finit ses	tâchews	tâches	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0016	We can watch un film ce soir, si tout le monde finit ses	tâches	tâches	lang=mix;kind=clean;src=llm-mixed
+mx-0017	The grocery	sgore	store	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0018	The grocery	store	store	lang=mix;kind=clean;src=llm-mixed
+mx-0019	We could	warch	watch	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0020	We could	watch	watch	lang=mix;kind=clean;src=llm-mixed
+mx-0021	I burned the onions again, alors j’ai commandé du	painn	pain	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0022	I burned the onions again, alors j’ai commandé du	pain	pain	lang=mix;kind=clean;src=llm-mixed
+mx-0023	J’ai fini le rapport, so I can	nefin	enfin	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0024	J’ai fini le rapport, so I can	enfin	enfin	lang=mix;kind=clean;src=llm-mixed
+mx-0025	We're visiting my aunt tomorrow, et chacun	paporte	apporte	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0026	We're visiting my aunt tomorrow, et chacun	apporte	apporte	lang=mix;kind=clean;src=llm-mixed
+mx-0027	I need new notebooks, alors je passerai à la papeterie	aorès	après	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0028	I need new notebooks, alors je passerai à la papeterie	après	après	lang=mix;kind=clean;src=llm-mixed
+mx-0029	My coffee	tastess	tastes	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0030	My coffee	tastes	tastes	lang=mix;kind=clean;src=llm-mixed
+mx-0031	I have a	dentit	dentist	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0032	I have a	dentist	dentist	lang=mix;kind=clean;src=llm-mixed
+mx-0033	I	ound	found	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0034	I	found	found	lang=mix;kind=clean;src=llm-mixed
+mx-0035	Je révise mes notes après le café, but my brain needs une vraie	ause	pause	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0036	Je révise mes notes après le café, but my brain needs une vraie	pause	pause	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0037	Le train était bondé ce matin, but at least the ride stayed	sjurprisingly	surprisingly	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0038	Le train était bondé ce matin, but at least the ride stayed	surprisingly	surprisingly	lang=mix;kind=clean;src=llm-mixed
+mx-0039	J’ai lancé le jeu hier soir, but the tutorial	étaiy	était	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0040	J’ai lancé le jeu hier soir, but the tutorial	était	était	lang=mix;kind=clean;src=llm-mixed
+mx-0041	The dog keeps stealing socks, alors on	ccahe	cache	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0042	The dog keeps stealing socks, alors on	cache	cache	lang=mix;kind=clean;src=llm-mixed
+mx-0043	This song always makes me	dancce	dance	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0044	This song always makes me	dance	dance	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0045	I keep mixing up les verbes irréguliers, mais studying feels easier	avecc	avec	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0046	I keep mixing up les verbes irréguliers, mais studying feels easier	avec	avec	lang=mix;kind=clean;src=llm-mixed
+mx-0047	The sauce smells amazing, mais il manque encore du sel et un peu de	citronn	citron	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0048	The sauce smells amazing, mais il manque encore du sel et un peu de	citron	citron	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0049	We need more vegetables, alors passe au marché si tu as encore un peu de	trmps	temps	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0050	We need more vegetables, alors passe au marché si tu as encore un peu de	temps	temps	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0051	On partira tôt samedi, then we can hike before the	traols	trails	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0052	On partira tôt samedi, then we can hike before the	trails	trails	lang=mix;kind=clean;src=llm-mixed
+mx-0053	We played	vards	cards	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0054	We played	cards	cards	lang=mix;kind=clean;src=llm-mixed
+mx-0055	I found a quiet café, où je	pexu	peux	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0056	I found a quiet café, où je	peux	peux	lang=mix;kind=clean;src=llm-mixed
+mx-0057		Tihs	This	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0058		This	This	lang=mix;kind=clean;src=llm-mixed
+mx-0059	I	forgolt	forgot	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0060	I	forgot	forgot	lang=mix;kind=clean;src=llm-mixed
+mx-0061	Le match était serré jusqu'à la fin, but our defense stayed calm	maglré	malgré	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0062	Le match était serré jusqu'à la fin, but our defense stayed calm	malgré	malgré	lang=mix;kind=clean;src=llm-mixed
+mx-0063	Our cat refuses de sortir, même quand the sun	regient	revient	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0064	Our cat refuses de sortir, même quand the sun	revient	revient	lang=mix;kind=clean;src=llm-mixed
+mx-0065	Pour samedi, je	prédère	préfère	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0066	Pour samedi, je	préfère	préfère	lang=mix;kind=clean;src=llm-mixed
+mx-0067	Franchement, le jeu lag encore, so I’m switching servers	befor	before	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0068	Franchement, le jeu lag encore, so I’m switching servers	before	before	lang=mix;kind=clean;src=llm-mixed
+mx-0069	I slept badly last night, donc je vais	esasyer	essayer	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0070	I slept badly last night, donc je vais	essayer	essayer	lang=mix;kind=clean;src=llm-mixed
+mx-0071	Tu veux regarder un film, or should we	plqy	play	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0072	Tu veux regarder un film, or should we	play	play	lang=mix;kind=clean;src=llm-mixed
+mx-0073	The bus was packed this morning,	aloors	alors	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0074	The bus was packed this morning,	alors	alors	lang=mix;kind=clean;src=llm-mixed
+mx-0075	Tu as vu mon sac, because I left it	qudlque	quelque	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0076	Tu as vu mon sac, because I left it	quelque	quelque	lang=mix;kind=clean;src=llm-mixed
+mx-0077	Her appointment went smoothly, alors elle	mpeut	peut	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0078	Her appointment went smoothly, alors elle	peut	peut	lang=mix;kind=clean;src=llm-mixed
+mx-0079	I should review these notes,	mnais	mais	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0080	I should review these notes,	mais	mais	lang=mix;kind=clean;src=llm-mixed
+mx-0081	My cousin studies biology, et elle	adofe	adore	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0082	My cousin studies biology, et elle	adore	adore	lang=mix;kind=clean;src=llm-mixed
+mx-0083	Je vais courir au	parcc	parc	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0084	Je vais courir au	parc	parc	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0085	Ma sœur prépare une fête, and we’re helping	avef	avec	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0086	Ma sœur prépare une fête, and we’re helping	avec	avec	lang=mix;kind=clean;src=llm-mixed
+mx-0087	Le balcon est enfin	prropre	propre	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0088	Le balcon est enfin	propre	propre	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0089	J’ai	lkancé	lancé	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0090	J’ai	lancé	lancé	lang=mix;kind=clean;src=llm-mixed
+mx-0091	The library closes soon, donc je vais emprunter ces	livrws	livres	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0092	The library closes soon, donc je vais emprunter ces	livres	livres	lang=mix;kind=clean;src=llm-mixed
+mx-0093	The bus is packed, donc je vais écouter un podcast pendant	ytout	tout	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0094	The bus is packed, donc je vais écouter un podcast pendant	tout	tout	lang=mix;kind=clean;src=llm-mixed
+mx-0095	Mon chat a volé mon siège, and now she acts	offenmedd	offended	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0096	Mon chat a volé mon siège, and now she acts	offended	offended	lang=mix;kind=clean;src=llm-mixed
+mx-0097	The forecast	chajged	changed	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0098	The forecast	changed	changed	lang=mix;kind=clean;src=llm-mixed
+mx-0099	The meeting was longue, alors on a commandé des nouilles et discuté du	weekens	weekend	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0100	The meeting was longue, alors on a commandé des nouilles et discuté du	weekend	weekend	lang=mix;kind=clean;src=llm-mixed
+mx-0101	Our cat knocked over the plant, puis il s’est installé	commme	comme	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0102	Our cat knocked over the plant, puis il s’est installé	comme	comme	lang=mix;kind=clean;src=llm-mixed
+mx-0103	On prépare des crêpes ce matin, and you can	brkng	bring	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0104	On prépare des crêpes ce matin, and you can	bring	bring	lang=mix;kind=clean;src=llm-mixed
+mx-0105	Le cours	étaait	était	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0106	Le cours	était	était	lang=mix;kind=clean;src=llm-mixed
+mx-0107	On révise ensemble après le déjeuner, because this chapter est franchement plus	comliqué	compliqué	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0108	On révise ensemble après le déjeuner, because this chapter est franchement plus	compliqué	compliqué	lang=mix;kind=clean;src=llm-mixed
+mx-0109	Tu peux garder le chien	sanmedi	samedi	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0110	Tu peux garder le chien	samedi	samedi	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0111	I’m making soup	toniht	tonight	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0112	I’m making soup	tonight	tonight	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0113	It’s raining depuis ce matin, mais the air feels doux près de la	fenêrre	fenêtre	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0114	It’s raining depuis ce matin, mais the air feels doux près de la	fenêtre	fenêtre	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0115	Après le match, we can grab	zomethikng	something	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0116	Après le match, we can grab	something	something	lang=mix;kind=clean;src=llm-mixed
+mx-0117	Il pleut encore depuis ce matin, and my shoes sont déjà	complètemnet	complètement	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0118	Il pleut encore depuis ce matin, and my shoes sont déjà	complètement	complètement	lang=mix;kind=clean;src=llm-mixed
+mx-0119	J’ai	até	raté	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0120	J’ai	raté	raté	lang=mix;kind=clean;src=llm-mixed
+mx-0121	J’ai mal au dos depuis hier, and stretching gently seems to	gelp	help	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0122	J’ai mal au dos depuis hier, and stretching gently seems to	help	help	lang=mix;kind=clean;src=llm-mixed
+mx-0123	I thought the rain would stop, mais le ciel	devien	devient	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0124	I thought the rain would stop, mais le ciel	devient	devient	lang=mix;kind=clean;src=llm-mixed
+mx-0125	I	miassed	missed	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0126	I	missed	missed	lang=mix;kind=clean;src=llm-mixed
+mx-0127	This new game looks	reoxaing	relaxing	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0128	This new game looks	relaxing	relaxing	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0129	I burned the toast again, mais le café est prêt et ça sauve complètement mon	maitn	matin	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0130	I burned the toast again, mais le café est prêt et ça sauve complètement mon	matin	matin	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0131	Les soldes	ocmmencent	commencent	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0132	Les soldes	commencent	commencent	lang=mix;kind=clean;src=llm-mixed
+mx-0133	I missed the bus again, alors j’ai marché jusqu’au bureau malgré le	vdnt	vent	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0134	I missed the bus again, alors j’ai marché jusqu’au bureau malgré le	vent	vent	lang=mix;kind=clean;src=llm-mixed
+mx-0135	On pourrait bruncher dimanche, then	sepnd	spend	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0136	On pourrait bruncher dimanche, then	spend	spend	lang=mix;kind=clean;src=llm-mixed
+mx-0137	I slept terribly last night, donc je vais	évitrr	éviter	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0138	I slept terribly last night, donc je vais	éviter	éviter	lang=mix;kind=clean;src=llm-mixed
+mx-0139	I	maed	made	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0140	I	made	made	lang=mix;kind=clean;src=llm-mixed
+mx-0141	My sister brought her cat over, et maintenant le	canapoé	canapé	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0142	My sister brought her cat over, et maintenant le	canapé	canapé	lang=mix;kind=clean;src=llm-mixed
+mx-0143	Les trains sont encore lents, so I’ll leave earlier	ppour	pour	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0144	Les trains sont encore lents, so I’ll leave earlier	pour	pour	lang=mix;kind=clean;src=llm-mixed
+mx-0145	I cooked dinner	avecx	avec	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0146	I cooked dinner	avec	avec	lang=mix;kind=clean;src=llm-mixed
+mx-0147	J’ai mal aux épaules, so I’m taking a break	avajt	avant	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0148	J’ai mal aux épaules, so I’m taking a break	avant	avant	lang=mix;kind=clean;src=llm-mixed
+mx-0149	I’m	exhaysted	exhausted	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0150	I’m	exhausted	exhausted	lang=mix;kind=clean;src=llm-mixed
+mx-0151	J’adore ce petit café,	ebcuase	because	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0152	J’adore ce petit café,	because	because	lang=mix;kind=clean;src=llm-mixed
+mx-0153	Les tomates	sonr	sont	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0154	Les tomates	sont	sont	lang=mix;kind=clean;src=llm-mixed
+mx-0155	Pour le trajet, I downloaded un podcast drôle, then j’ai oublié mes	écluteurs	écouteurs	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0156	Pour le trajet, I downloaded un podcast drôle, then j’ai oublié mes	écouteurs	écouteurs	lang=mix;kind=clean;src=llm-mixed
+mx-0157	Ce week-end, on pourrait rester tranquilles, then maybe grab	goffee	coffee	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0158	Ce week-end, on pourrait rester tranquilles, then maybe grab	coffee	coffee	lang=mix;kind=clean;src=llm-mixed
+mx-0159	I	finisehd	finished	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0160	I	finished	finished	lang=mix;kind=clean;src=llm-mixed
+mx-0161	I’m trying a new recipe, avec des lentilles, du citron et	beqaucoup	beaucoup	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0162	I’m trying a new recipe, avec des lentilles, du citron et	beaucoup	beaucoup	lang=mix;kind=clean;src=llm-mixed
+mx-0163	I found a	nicr	nice	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0164	I found a	nice	nice	lang=mix;kind=clean;src=llm-mixed
+mx-0165	The game crashed again, alors on relance la partie après avoir	sajuvegardé	sauvegardé	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0166	The game crashed again, alors on relance la partie après avoir	sauvegardé	sauvegardé	lang=mix;kind=clean;src=llm-mixed
+mx-0167	The forecast looks awful, donc on devrait prendre des parapluies	avan	avant	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0168	The forecast looks awful, donc on devrait prendre des parapluies	avant	avant	lang=mix;kind=clean;src=llm-mixed
+mx-0169	I slept really badly, alors je vais	przdre	prendre	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0170	I slept really badly, alors je vais	prendre	prendre	lang=mix;kind=clean;src=llm-mixed
+mx-0171	We	shoud	should	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0172	We	should	should	lang=mix;kind=clean;src=llm-mixed
+mx-0173	I forgot my umbrella again, donc mes chaussures sont	terempées	trempées	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0174	I forgot my umbrella again, donc mes chaussures sont	trempées	trempées	lang=mix;kind=clean;src=llm-mixed
+mx-0175	Le travail était calme ce	atin	matin	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0176	Le travail était calme ce	matin	matin	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0177	Mon chat adore this warm blanket,	ezoecially	especially	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0178	Mon chat adore this warm blanket,	especially	especially	lang=mix;kind=clean;src=llm-mixed
+mx-0179	We should leave early, parce que la circulation devient	pénihle	pénible	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0180	We should leave early, parce que la circulation devient	pénible	pénible	lang=mix;kind=clean;src=llm-mixed
+mx-0181	I’m studying for the exam, avec mes notes	ouvertez	ouvertes	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0182	I’m studying for the exam, avec mes notes	ouvertes	ouvertes	lang=mix;kind=clean;src=llm-mixed
+mx-0183	Cette playlist est parfaite pour	cuisindr	cuisiner	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0184	Cette playlist est parfaite pour	cuisiner	cuisiner	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0185	La réunion a	fkni	fini	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0186	La réunion a	fini	fini	lang=mix;kind=clean;src=llm-mixed
+mx-0187	My brother is bringing dessert, et ma sœur prépare déjà une	grankde	grande	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0188	My brother is bringing dessert, et ma sœur prépare déjà une	grande	grande	lang=mix;kind=clean;src=llm-mixed
+mx-0189	I found a	greazt	great	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0190	I found a	great	great	lang=mix;kind=clean;src=llm-mixed
+mx-0191	Le train arrive bientôt, and I still need trouver mon	tickeet	ticket	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0192	Le train arrive bientôt, and I still need trouver mon	ticket	ticket	lang=mix;kind=clean;src=llm-mixed
+mx-0193	J’ai relancé le jeu hier soir, but my character still refuses to jump over that tiny	wakll	wall	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0194	J’ai relancé le jeu hier soir, but my character still refuses to jump over that tiny	wall	wall	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0195	La salle	éatit	était	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0196	La salle	était	était	lang=mix;kind=clean;src=llm-mixed
+mx-0197	Le match était serré jusqu’à la fin, and our defense finally	qwoke	woke	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0198	Le match était serré jusqu’à la fin, and our defense finally	woke	woke	lang=mix;kind=clean;src=llm-mixed
+mx-0199	Le bureau était calme ce matin, but	everyond	everyone	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0200	Le bureau était calme ce matin, but	everyone	everyone	lang=mix;kind=clean;src=llm-mixed
+mx-0201	My legs feel	sorre	sore	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0202	My legs feel	sore	sore	lang=mix;kind=clean;src=llm-mixed
+mx-0203	Je révise la grammaire, then take a short	breka	break	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0204	Je révise la grammaire, then take a short	break	break	lang=mix;kind=clean;src=llm-mixed
+mx-0205	We can watch a movie tonight, si ta sœur finit tôt et apporte son	dezsert	dessert	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0206	We can watch a movie tonight, si ta sœur finit tôt et apporte son	dessert	dessert	lang=mix;kind=clean;src=llm-mixed
+mx-0207	J’ai trouvé des	chaussuures	chaussures	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0208	J’ai trouvé des	chaussures	chaussures	lang=mix;kind=clean;src=llm-mixed
+mx-0209	I studied all afternoon, pourtant les	rformules	formules	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0210	I studied all afternoon, pourtant les	formules	formules	lang=mix;kind=clean;src=llm-mixed
+mx-0211	La nouvelle	cyhanso	chanson	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0212	La nouvelle	chanson	chanson	lang=mix;kind=clean;src=llm-mixed
+mx-0213	Mon chat a	renvrsé	renversé	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0214	Mon chat a	renversé	renversé	lang=mix;kind=clean;src=llm-mixed
+mx-0215	Tu as vu cette	promotuon	promotion	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0216	Tu as vu cette	promotion	promotion	lang=mix;kind=clean;src=llm-mixed
+mx-0217	I’m making soupe à l’oignon tonight, because the kitchen smells incroyable	alreaédy	already	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0218	I’m making soupe à l’oignon tonight, because the kitchen smells incroyable	already	already	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0219	Les écouteurs sont dans mon sac, and the battery should	lasst	last	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0220	Les écouteurs sont dans mon sac, and the battery should	last	last	lang=mix;kind=clean;src=llm-mixed
+mx-0221	J’ai lancé le jeu hier, but my teammate kept stealing all the good	olot	loot	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0222	J’ai lancé le jeu hier, but my teammate kept stealing all the good	loot	loot	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0223	Our team played really well, pourtant on a	rtaé	raté	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0224	Our team played really well, pourtant on a	raté	raté	lang=mix;kind=clean;src=llm-mixed
+mx-0225	The concert was amazing, et maintenant j’ai cette	mlodie	mélodie	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0226	The concert was amazing, et maintenant j’ai cette	mélodie	mélodie	lang=mix;kind=clean;src=llm-mixed
+mx-0227	Après le	maatch	match	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0228	Après le	match	match	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0229	I found tiny headphones, mais ils tiennent	bbien	bien	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0230	I found tiny headphones, mais ils tiennent	bien	bien	lang=mix;kind=clean;src=llm-mixed
+mx-0231	I might visit the museum tomorrow, si la météo reste aussi	agraéable	agréable	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0232	I might visit the museum tomorrow, si la météo reste aussi	agréable	agréable	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0233	Le travail avance	gbien	bien	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0234	Le travail avance	bien	bien	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0235	J’ai enfin réparé mon vélo, and now I can rentrer chez moi sans	prender	prendre	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0236	J’ai enfin réparé mon vélo, and now I can rentrer chez moi sans	prendre	prendre	lang=mix;kind=clean;src=llm-mixed
+mx-0237	Je prépare le dîner, while the	kis	kids	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0238	Je prépare le dîner, while the	kids	kids	lang=mix;kind=clean;src=llm-mixed
+mx-0239	Les soldes	commdncent	commencent	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0240	Les soldes	commencent	commencent	lang=mix;kind=clean;src=llm-mixed
+mx-0241	The puppy finally settled down, après avoir joué dehors et renversé son bol d’eau	patriut	partout	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0242	The puppy finally settled down, après avoir joué dehors et renversé son bol d’eau	partout	partout	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0243	I’m learning new verbs this week, mais les	acvords	accords	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0244	I’m learning new verbs this week, mais les	accords	accords	lang=mix;kind=clean;src=llm-mixed
+mx-0245	Je révise mes notes après le déjeuner, and the tricky chapters finally make	sejse	sense	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0246	Je révise mes notes après le déjeuner, and the tricky chapters finally make	sense	sense	lang=mix;kind=clean;src=llm-mixed
+mx-0247	I slept badly last night, alors je vais éviter le	caé	café	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0248	I slept badly last night, alors je vais éviter le	café	café	lang=mix;kind=clean;src=llm-mixed
+mx-0249	Our dog keeps stealing socks, mais il les	cace	cache	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0250	Our dog keeps stealing socks, mais il les	cache	cache	lang=mix;kind=clean;src=llm-mixed
+mx-0251	La nouvelle recette semble	smipke	simple	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0252	La nouvelle recette semble	simple	simple	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0253	J’ai perdu ma partie	hiwr	hier	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0254	J’ai perdu ma partie	hier	hier	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0255	My cat keeps stealing socks, alors je cache le panier derrière la	pofte	porte	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0256	My cat keeps stealing socks, alors je cache le panier derrière la	porte	porte	lang=mix;kind=clean;src=llm-mixed
+mx-0257	Après le cours de français, I’ll review my	noteqs	notes	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0258	Après le cours de français, I’ll review my	notes	notes	lang=mix;kind=clean;src=llm-mixed
+mx-0259	Mon chat a renversé son eau,	thdn	then	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0260	Mon chat a renversé son eau,	then	then	lang=mix;kind=clean;src=llm-mixed
+mx-0261	Les enfants ont préparé le dessert, and the	kitcen	kitchen	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0262	Les enfants ont préparé le dessert, and the	kitchen	kitchen	lang=mix;kind=clean;src=llm-mixed
+mx-0263	My sister	brougt	brought	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0264	My sister	brought	brought	lang=mix;kind=clean;src=llm-mixed
+mx-0265	The presentation	wnt	went	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0266	The presentation	went	went	lang=mix;kind=clean;src=llm-mixed
+mx-0267	Je lance une partie de gaming, but my friends	keeo	keep	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0268	Je lance une partie de gaming, but my friends	keep	keep	lang=mix;kind=clean;src=llm-mixed
+mx-0269	My meeting ended early,	laors	alors	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0270	My meeting ended early,	alors	alors	lang=mix;kind=clean;src=llm-mixed
+mx-0271	Les voisins font du bruit, but maybe they’re celebrating	qeulque	quelque	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0272	Les voisins font du bruit, but maybe they’re celebrating	quelque	quelque	lang=mix;kind=clean;src=llm-mixed
+mx-0273	We played basketball	fter	after	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0274	We played basketball	after	after	lang=mix;kind=clean;src=llm-mixed
+mx-0275	Our team played avec beaucoup d'énergie, mais personne n'a	maeruqé	marqué	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0276	Our team played avec beaucoup d'énergie, mais personne n'a	marqué	marqué	lang=mix;kind=clean;src=llm-mixed
+mx-0277	Le chien réclame sa promenade, but I still have quelques	oégume	légumes	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0278	Le chien réclame sa promenade, but I still have quelques	légumes	légumes	lang=mix;kind=clean;src=llm-mixed
+mx-0279	Le	kétro	métro	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0280	Le	métro	métro	lang=mix;kind=clean;src=llm-mixed
+mx-0281	J’ai fini mon rapport, but the last	paracgraph	paragraph	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0282	J’ai fini mon rapport, but the last	paragraph	paragraph	lang=mix;kind=clean;src=llm-mixed
+mx-0283	The rain kept tapping	doucemment	doucement	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0284	The rain kept tapping	doucement	doucement	lang=mix;kind=clean;src=llm-mixed
+mx-0285	Le chat a renversé son verre, then he stared at me	aevc	avec	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0286	Le chat a renversé son verre, then he stared at me	avec	avec	lang=mix;kind=clean;src=llm-mixed
+mx-0287	Au bureau, the meeting dragged on,	slors	alors	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0288	Au bureau, the meeting dragged on,	alors	alors	lang=mix;kind=clean;src=llm-mixed
+mx-0289	Après les courses, we should clean the kitchen avant de	egarder	regarder	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0290	Après les courses, we should clean the kitchen avant de	regarder	regarder	lang=mix;kind=clean;src=llm-mixed
+mx-0291	My sister brings des biscuits maison, et toute la famille réclame déjà la	recwtte	recette	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0292	My sister brings des biscuits maison, et toute la famille réclame déjà la	recette	recette	lang=mix;kind=clean;src=llm-mixed
+mx-0293	This coffee tastes surprisingly good,	mêmew	même	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0294	This coffee tastes surprisingly good,	même	même	lang=mix;kind=clean;src=llm-mixed
+mx-0295	The train is delayed encore, donc je vais	préveinr	prévenir	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0296	The train is delayed encore, donc je vais	prévenir	prévenir	lang=mix;kind=clean;src=llm-mixed
+mx-0297	My	sisteer	sister	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0298	My	sister	sister	lang=mix;kind=clean;src=llm-mixed
+mx-0299	I found cheap	shoees	shoes	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0300	I found cheap	shoes	shoes	lang=mix;kind=clean;src=llm-mixed
+mx-0301	On doit acheter du lait et du	paun	pain	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0302	On doit acheter du lait et du	pain	pain	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0303	Pour le	dîer	dîner	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0304	Pour le	dîner	dîner	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0305	Mon frère apprend la guitare, and his new song est déjà coincée	dand	dans	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0306	Mon frère apprend la guitare, and his new song est déjà coincée	dans	dans	lang=mix;kind=clean;src=llm-mixed
+mx-0307	I’m buying new socks, parce que les anciennes sont trouées depuis des	swemaines	semaines	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0308	I’m buying new socks, parce que les anciennes sont trouées depuis des	semaines	semaines	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0309	We should check the weather, parce que le ciel devient vraiment gris au-dessus de la	maoson	maison	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0310	We should check the weather, parce que le ciel devient vraiment gris au-dessus de la	maison	maison	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0311	Le chat dormait sur mon clavier, so finishing that report became	missionn	mission	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0312	Le chat dormait sur mon clavier, so finishing that report became	mission	mission	lang=mix;kind=clean;src=llm-mixed
+mx-0313	Les enfants ont	axdoré	adoré	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0314	Les enfants ont	adoré	adoré	lang=mix;kind=clean;src=llm-mixed
+mx-0315	Mon épaule va mieux, but I’ll	stll	still	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0316	Mon épaule va mieux, but I’ll	still	still	lang=mix;kind=clean;src=llm-mixed
+mx-0317	I’m trying to sleep earlier, mais mon	voisinn	voisin	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0318	I’m trying to sleep earlier, mais mon	voisin	voisin	lang=mix;kind=clean;src=llm-mixed
+mx-0319	The rain	kkeeps	keeps	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0320	The rain	keeps	keeps	lang=mix;kind=clean;src=llm-mixed
+mx-0321	I practiced serves au parc, et mes épaules	xont	sont	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0322	I practiced serves au parc, et mes épaules	sont	sont	lang=mix;kind=clean;src=llm-mixed
+mx-0323	Mon	caht	chat	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0324	Mon	chat	chat	lang=mix;kind=clean;src=llm-mixed
+mx-0325	I need new running	shods	shoes	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0326	I need new running	shoes	shoes	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0327	Il me	fauy	faut	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0328	Il me	faut	faut	lang=mix;kind=clean;src=llm-mixed
+mx-0329	Le rapport avance	boen	bien	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0330	Le rapport avance	bien	bien	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0331	The weekend feels too short, mais on peut	uand	quand	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0332	The weekend feels too short, mais on peut	quand	quand	lang=mix;kind=clean;src=llm-mixed
+mx-0333	My shoulders feel tense,	akors	alors	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0334	My shoulders feel tense,	alors	alors	lang=mix;kind=clean;src=llm-mixed
+mx-0335	The rain stopped enfin, alors we can	wlak	walk	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0336	The rain stopped enfin, alors we can	walk	walk	lang=mix;kind=clean;src=llm-mixed
+mx-0337	We can watch something funny later, quand les enfants seront couchés et que la maison sera	aclme	calme	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0338	We can watch something funny later, quand les enfants seront couchés et que la maison sera	calme	calme	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0339	Les courses coûtent cher cette semaine, so I’m comparing prices	ebfore	before	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0340	Les courses coûtent cher cette semaine, so I’m comparing prices	before	before	lang=mix;kind=clean;src=llm-mixed
+mx-0341	I	neec	need	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0342	I	need	need	lang=mix;kind=clean;src=llm-mixed
+mx-0343	We practiced for an hour, et mon	sefvice	service	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0344	We practiced for an hour, et mon	service	service	lang=mix;kind=clean;src=llm-mixed
+mx-0345	The bus was packed, mais j’ai trouvé une	plce	place	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0346	The bus was packed, mais j’ai trouvé une	place	place	lang=mix;kind=clean;src=llm-mixed
+mx-0347	We could invite the neighbors, puis préparer quelque chose de	simpple	simple	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0348	We could invite the neighbors, puis préparer quelque chose de	simple	simple	lang=mix;kind=clean;src=llm-mixed
+mx-0349	I finished the	reppoort	report	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0350	I finished the	report	report	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0351	We should definitely	cll	call	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0352	We should definitely	call	call	lang=mix;kind=clean;src=llm-mixed
+mx-0353	Pour le week-end, maybe we	coul	could	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0354	Pour le week-end, maybe we	could	could	lang=mix;kind=clean;src=llm-mixed
+mx-0355	Le voisin fait des travaux depuis l’aube, and I can barely hear my own	thojghts	thoughts	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0356	Le voisin fait des travaux depuis l’aube, and I can barely hear my own	thoughts	thoughts	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0357	I need to review these notes, parce que l’examen	appproche	approche	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0358	I need to review these notes, parce que l’examen	approche	approche	lang=mix;kind=clean;src=llm-mixed
+mx-0359	Le boulot était tranquille ce matin, but my	imbox	inbox	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0360	Le boulot était tranquille ce matin, but my	inbox	inbox	lang=mix;kind=clean;src=llm-mixed
+mx-0361	My sister brought her dog, et le	petut	petit	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0362	My sister brought her dog, et le	petit	petit	lang=mix;kind=clean;src=llm-mixed
+mx-0363	The weather app changed again, mais on peut quand	mmêe	même	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0364	The weather app changed again, mais on peut quand	même	même	lang=mix;kind=clean;src=llm-mixed
+mx-0365	Franchement, ce jeu devient intense, but I still need une	pazuse	pause	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0366	Franchement, ce jeu devient intense, but I still need une	pause	pause	lang=mix;kind=clean;src=llm-mixed
+mx-0367	The meeting went surprisingly smoothly, même si personne n’avait lu le document avant ce	mqtin	matin	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0368	The meeting went surprisingly smoothly, même si personne n’avait lu le document avant ce	matin	matin	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0369	My	ister	sister	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0370	My	sister	sister	lang=mix;kind=clean;src=llm-mixed
+mx-0371	The sauce needs more	pattience	patience	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0372	The sauce needs more	patience	patience	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0373	The new keyboard feels great, mais mes	soigts	doigts	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0374	The new keyboard feels great, mais mes	doigts	doigts	lang=mix;kind=clean;src=llm-mixed
+mx-0375	Pour le week-end, we could	ernt	rent	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0376	Pour le week-end, we could	rent	rent	lang=mix;kind=clean;src=llm-mixed
+mx-0377	I feel much better today,	mêm	même	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0378	I feel much better today,	même	même	lang=mix;kind=clean;src=llm-mixed
+mx-0379	The grocery store was quiet, alors j’ai	zcheté	acheté	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0380	The grocery store was quiet, alors j’ai	acheté	acheté	lang=mix;kind=clean;src=llm-mixed
+mx-0381	Mon personnage a	ratté	raté	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0382	Mon personnage a	raté	raté	lang=mix;kind=clean;src=llm-mixed
+mx-0383	Pour le week-end, j’aimerais dormir tard, then maybe go	xdanfing	dancing	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0384	Pour le week-end, j’aimerais dormir tard, then maybe go	dancing	dancing	lang=mix;kind=clean;src=llm-mixed
+mx-0385	Our team played well, mais la défense était fatiguée and personne n’a	mraquéé	marqué	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0386	Our team played well, mais la défense était fatiguée and personne n’a	marqué	marqué	lang=mix;kind=clean;src=llm-mixed
+mx-0387	We’re planning a quiet weekend, avec des livres, du thé et beaucoup de	reppos	repos	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0388	We’re planning a quiet weekend, avec des livres, du thé et beaucoup de	repos	repos	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0389	I found a jacket, mais la couleur ne va pas avec mes	chhaussures	chaussures	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0390	I found a jacket, mais la couleur ne va pas avec mes	chaussures	chaussures	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0391	I chopped the onions slowly, puis j’ai	ajbouté	ajouté	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0392	I chopped the onions slowly, puis j’ai	ajouté	ajouté	lang=mix;kind=clean;src=llm-mixed
+mx-0393	We lost the match, mais l’équipe a quand même	jué	joué	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0394	We lost the match, mais l’équipe a quand même	joué	joué	lang=mix;kind=clean;src=llm-mixed
+mx-0395	Le métro était bondé ce matin, so I listened to	mèsic	music	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0396	Le métro était bondé ce matin, so I listened to	music	music	lang=mix;kind=clean;src=llm-mixed
+mx-0397	Le métro était bondé, so we waited for the	nect	next	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0398	Le métro était bondé, so we waited for the	next	next	lang=mix;kind=clean;src=llm-mixed
+mx-0399	My sister brought homemade	cak	cake	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0400	My sister brought homemade	cake	cake	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0401	On pourrait faire du vélo samedi, if the weather	tsays	stays	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0402	On pourrait faire du vélo samedi, if the weather	stays	stays	lang=mix;kind=clean;src=llm-mixed
+mx-0403	On peut jouer en ligne ce soir, if your	knternet	internet	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0404	On peut jouer en ligne ce soir, if your	internet	internet	lang=mix;kind=clean;src=llm-mixed
+mx-0405	I	cound	found	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0406	I	found	found	lang=mix;kind=clean;src=llm-mixed
+mx-0407	Mon dos va mieux,	althougjh	although	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0408	Mon dos va mieux,	although	although	lang=mix;kind=clean;src=llm-mixed
+mx-0409	We watched a funny film hier soir, et le petit dernier a ri pendant	tuote	toute	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0410	We watched a funny film hier soir, et le petit dernier a ri pendant	toute	toute	lang=mix;kind=clean;src=llm-mixed
+mx-0411	The	poasta	pasta	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0412	The	pasta	pasta	lang=mix;kind=clean;src=llm-mixed
+mx-0413		Deouis	Depuis	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0414		Depuis	Depuis	lang=mix;kind=clean;src=llm-mixed
+mx-0415	J’ai lancé le jeu	hir	hier	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0416	J’ai lancé le jeu	hier	hier	lang=mix;kind=clean;src=llm-mixed
+mx-0417	My sister is bringing dessert, et toute la famille	sersa	sera	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0418	My sister is bringing dessert, et toute la famille	sera	sera	lang=mix;kind=clean;src=llm-mixed
+mx-0419	Ma sœur adore les vieux films, and she always knows where trouver les	emilleures	meilleures	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0420	Ma sœur adore les vieux films, and she always knows where trouver les	meilleures	meilleures	lang=mix;kind=clean;src=llm-mixed
+mx-0421	On	edvrait	devrait	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0422	On	devrait	devrait	lang=mix;kind=clean;src=llm-mixed
+mx-0423	We could	ernt	rent	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0424	We could	rent	rent	lang=mix;kind=clean;src=llm-mixed
+mx-0425	I found a great jacket, mais la couleur ne va pas	acec	avec	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0426	I found a great jacket, mais la couleur ne va pas	avec	avec	lang=mix;kind=clean;src=llm-mixed
+mx-0427	Tu as révisé tes	nltes	notes	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0428	Tu as révisé tes	notes	notes	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0429	These	shhoes	shoes	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0430	These	shoes	shoes	lang=mix;kind=clean;src=llm-mixed
+mx-0431	I’m studying French grammar tonight, parce que les	acords	accords	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0432	I’m studying French grammar tonight, parce que les	accords	accords	lang=mix;kind=clean;src=llm-mixed
+mx-0433	Ma playlist change selon mon humeur, but these mellow songs help me concentrate	pendaant	pendant	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0434	Ma playlist change selon mon humeur, but these mellow songs help me concentrate	pendant	pendant	lang=mix;kind=clean;src=llm-mixed
+mx-0435	J’ai lancé le jeu hier soir, but the new level is vraiment plus difficile que	pravu	prévu	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0436	J’ai lancé le jeu hier soir, but the new level is vraiment plus difficile que	prévu	prévu	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0437	I need to study la grammaire ce soir, mais mon cerveau réclame une pause	immédiage	immédiate	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0438	I need to study la grammaire ce soir, mais mon cerveau réclame une pause	immédiate	immédiate	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0439	Cette	chansxon	chanson	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0440	Cette	chanson	chanson	lang=mix;kind=clean;src=llm-mixed
+mx-0441	My meeting ran late, alors je prends le métro et je répondrai	qprès	après	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0442	My meeting ran late, alors je prends le métro et je répondrai	après	après	lang=mix;kind=clean;src=llm-mixed
+mx-0443	Je pensais rester	tranquyille	tranquille	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0444	Je pensais rester	tranquille	tranquille	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0445	My inbox is still exploding,	maiws	mais	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0446	My inbox is still exploding,	mais	mais	lang=mix;kind=clean;src=llm-mixed
+mx-0447	The cat stole my chair, alors je travaille debout près de la	fentêre	fenêtre	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0448	The cat stole my chair, alors je travaille debout près de la	fenêtre	fenêtre	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0449	I made fresh pasta for	dinnre	dinner	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0450	I made fresh pasta for	dinner	dinner	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0451	Le métro était bondé ce	amtin	matin	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0452	Le métro était bondé ce	matin	matin	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0453	J’ai mal à la gorge, so I’ll drink warm tea, puis rester au chaud toute la	journéee	journée	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0454	J’ai mal à la gorge, so I’ll drink warm tea, puis rester au chaud toute la	journée	journée	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0455	My	couqins	cousins	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0456	My	cousins	cousins	lang=mix;kind=clean;src=llm-mixed
+mx-0457	This soup smells amazing, mais il manque encore du sel et un peu de	citrron	citron	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0458	This soup smells amazing, mais il manque encore du sel et un peu de	citron	citron	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0459	The rain stopped suddenly, et les nuages deviennent roses au-dessus des	toitss	toits	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0460	The rain stopped suddenly, et les nuages deviennent roses au-dessus des	toits	toits	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0461	I made soup for dinner, mais les carottes	étraient	étaient	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0462	I made soup for dinner, mais les carottes	étaient	étaient	lang=mix;kind=clean;src=llm-mixed
+mx-0463	On pourrait bruncher	dimanch	dimanche	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0464	On pourrait bruncher	dimanche	dimanche	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0465	I finished the report, puis j’ai fermé mon ordinateur	ssans	sans	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0466	I finished the report, puis j’ai fermé mon ordinateur	sans	sans	lang=mix;kind=clean;src=llm-mixed
+mx-0467	La pâte colle partout, but adding a little	floutr	flour	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0468	La pâte colle partout, but adding a little	flour	flour	lang=mix;kind=clean;src=llm-mixed
+mx-0469	Cette chanson me	reszte	reste	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0470	Cette chanson me	reste	reste	lang=mix;kind=clean;src=llm-mixed
+mx-0471	I bought fresh tomatoes, puis j’ai	prparé	préparé	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0472	I bought fresh tomatoes, puis j’ai	préparé	préparé	lang=mix;kind=clean;src=llm-mixed
+mx-0473	The grocery store was packed, donc j’ai acheté seulement du	pzain	pain	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0474	The grocery store was packed, donc j’ai acheté seulement du	pain	pain	lang=mix;kind=clean;src=llm-mixed
+mx-0475	Mon	pèr	père	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0476	Mon	père	père	lang=mix;kind=clean;src=llm-mixed
+mx-0477	J'ai raté mon bus, so I walked jusqu'au bureau en	écoutanrt	écoutant	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0478	J'ai raté mon bus, so I walked jusqu'au bureau en	écoutant	écoutant	lang=mix;kind=clean;src=llm-mixed
+mx-0479	La neige fond	efnin	enfin	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0480	La neige fond	enfin	enfin	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0481	I found a	ccozy	cozy	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0482	I found a	cozy	cozy	lang=mix;kind=clean;src=llm-mixed
+mx-0483	The market closes early,	fonc	donc	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0484	The market closes early,	donc	donc	lang=mix;kind=clean;src=llm-mixed
+mx-0485	On prend le bus	ensemblw	ensemble	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0486	On prend le bus	ensemble	ensemble	lang=mix;kind=clean;src=llm-mixed
+mx-0487	We can watch a	fiml	film	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0488	We can watch a	film	film	lang=mix;kind=clean;src=llm-mixed
+mx-0489	My	couskn	cousin	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0490	My	cousin	cousin	lang=mix;kind=clean;src=llm-mixed
+mx-0491	We missed the bus,	zlors	alors	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0492	We missed the bus,	alors	alors	lang=mix;kind=clean;src=llm-mixed
+mx-0493	I’m packing	snzcks	snacks	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0494	I’m packing	snacks	snacks	lang=mix;kind=clean;src=llm-mixed
+mx-0495	We should finish the report today, parce que demain sera	beaicoup	beaucoup	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0496	We should finish the report today, parce que demain sera	beaucoup	beaucoup	lang=mix;kind=clean;src=llm-mixed
+mx-0497	We can watch a documentary, ou	choidir	choisir	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0498	We can watch a documentary, ou	choisir	choisir	lang=mix;kind=clean;src=llm-mixed
+mx-0499	Les courses	coûtentt	coûtent	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0500	Les courses	coûtent	coûtent	lang=mix;kind=clean;src=llm-mixed
+mx-0501	We played badly today, mais notre défense était solide	pendamt	pendant	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0502	We played badly today, mais notre défense était solide	pendant	pendant	lang=mix;kind=clean;src=llm-mixed
+mx-0503	We made plans for brunch, mais personne n’a encore	xhoisi	choisi	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0504	We made plans for brunch, mais personne n’a encore	choisi	choisi	lang=mix;kind=clean;src=llm-mixed
+mx-0505	My	shoukder	shoulder	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0506	My	shoulder	shoulder	lang=mix;kind=clean;src=llm-mixed
+mx-0507	We could	wathc	watch	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0508	We could	watch	watch	lang=mix;kind=clean;src=llm-mixed
+mx-0509	J’ai	ancé	lancé	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0510	J’ai	lancé	lancé	lang=mix;kind=clean;src=llm-mixed
+mx-0511	J’ai trouvé une veste chaude, and it was on sale	prèw	près	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0512	J’ai trouvé une veste chaude, and it was on sale	près	près	lang=mix;kind=clean;src=llm-mixed
+mx-0513	Cette	playlisty	playlist	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0514	Cette	playlist	playlist	lang=mix;kind=clean;src=llm-mixed
+mx-0515	J’ai trouvé un pull doux, and it fits parfaitement avec mes vêtements de tous les	joyrs	jours	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0516	J’ai trouvé un pull doux, and it fits parfaitement avec mes vêtements de tous les	jours	jours	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0517	We might watch a movie tonight, si le canapé reste	libr	libre	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0518	We might watch a movie tonight, si le canapé reste	libre	libre	lang=mix;kind=clean;src=llm-mixed
+mx-0519	I	xlept	slept	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0520	I	slept	slept	lang=mix;kind=clean;src=llm-mixed
+mx-0521	Il pleut encore dehors, but my old boots keep mes	chauswsettes	chaussettes	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0522	Il pleut encore dehors, but my old boots keep mes	chaussettes	chaussettes	lang=mix;kind=clean;src=llm-mixed
+mx-0523	J’ai acheté un manteau, but the sleeves are	bbeaucoup	beaucoup	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0524	J’ai acheté un manteau, but the sleeves are	beaucoup	beaucoup	lang=mix;kind=clean;src=llm-mixed
+mx-0525	Demain, je prends le vélo, unless the	windd	wind	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0526	Demain, je prends le vélo, unless the	wind	wind	lang=mix;kind=clean;src=llm-mixed
+mx-0527	Les chiens	couyrent	courent	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0528	Les chiens	courent	courent	lang=mix;kind=clean;src=llm-mixed
+mx-0529	Le chat a caché mes clés, so now I’m searching every cushion du	saolon	salon	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0530	Le chat a caché mes clés, so now I’m searching every cushion du	salon	salon	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0531	Après le cours, we can grab un chocolat	fhaud	chaud	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0532	Après le cours, we can grab un chocolat	chaud	chaud	lang=mix;kind=clean;src=llm-mixed
+mx-0533	Je révise mes notes à la bibliothèque, and the quiet	roop	room	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0534	Je révise mes notes à la bibliothèque, and the quiet	room	room	lang=mix;kind=clean;src=llm-mixed
+mx-0535	Le bureau était calme ce matin, so I finished my report before	lunhc	lunch	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0536	Le bureau était calme ce matin, so I finished my report before	lunch	lunch	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0537	I forgot my notes, donc je vais	révbixer	réviser	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0538	I forgot my notes, donc je vais	réviser	réviser	lang=mix;kind=clean;src=llm-mixed
+mx-0539	J’ai révisé	tooute	toute	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0540	J’ai révisé	toute	toute	lang=mix;kind=clean;src=llm-mixed
+mx-0541	My inbox is finally quiet, alors je peux	cinir	finir	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0542	My inbox is finally quiet, alors je peux	finir	finir	lang=mix;kind=clean;src=llm-mixed
+mx-0543	I slept badly cette nuit, donc je vais	gaewer	garder	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0544	I slept badly cette nuit, donc je vais	garder	garder	lang=mix;kind=clean;src=llm-mixed
+mx-0545	The	ssoup	soup	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0546	The	soup	soup	lang=mix;kind=clean;src=llm-mixed
+mx-0547	We	shoudl	should	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0548	We	should	should	lang=mix;kind=clean;src=llm-mixed
+mx-0549	Ma tante adore jardiner, and she	vave	gave	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0550	Ma tante adore jardiner, and she	gave	gave	lang=mix;kind=clean;src=llm-mixed
+mx-0551	I might visit my grandparents, si tout le monde est libre	dimacnhe	dimanche	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0552	I might visit my grandparents, si tout le monde est libre	dimanche	dimanche	lang=mix;kind=clean;src=llm-mixed
+mx-0553	The wifi keeps dropping encore, alors je vais travailler	xdans	dans	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0554	The wifi keeps dropping encore, alors je vais travailler	dans	dans	lang=mix;kind=clean;src=llm-mixed
+mx-0555	The rain finally stopped, alors je vais marcher jusqu’au marché avant le	dîîner	dîner	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0556	The rain finally stopped, alors je vais marcher jusqu’au marché avant le	dîner	dîner	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0557	I bought	freshh	fresh	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0558	I bought	fresh	fresh	lang=mix;kind=clean;src=llm-mixed
+mx-0559	Mon collègue a déplacé la réunion, so I can finally finish ce	raoport	rapport	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0560	Mon collègue a déplacé la réunion, so I can finally finish ce	rapport	rapport	lang=mix;kind=clean;src=llm-mixed
+mx-0561	I	ceghcked	checked	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0562	I	checked	checked	lang=mix;kind=clean;src=llm-mixed
+mx-0563	We	sgould	should	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0564	We	should	should	lang=mix;kind=clean;src=llm-mixed
+mx-0565	We can split the bill, puis on prendra un	ccafé	café	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0566	We can split the bill, puis on prendra un	café	café	lang=mix;kind=clean;src=llm-mixed
+mx-0567	Je me	sebs	sens	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0568	Je me	sens	sens	lang=mix;kind=clean;src=llm-mixed
+mx-0569	I found a warm jacket on	salz	sale	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0570	I found a warm jacket on	sale	sale	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0571	We won the match hier, alors toute l’équipe	fcête	fête	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0572	We won the match hier, alors toute l’équipe	fête	fête	lang=mix;kind=clean;src=llm-mixed
+mx-0573	Il fait enfin beau dehors, so	maqybe	maybe	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0574	Il fait enfin beau dehors, so	maybe	maybe	lang=mix;kind=clean;src=llm-mixed
+mx-0575	I might visit my family this weekend,	pàarce	parce	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0576	I might visit my family this weekend,	parce	parce	lang=mix;kind=clean;src=llm-mixed
+mx-0577	J’ai	réévisé	révisé	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0578	J’ai	révisé	révisé	lang=mix;kind=clean;src=llm-mixed
+mx-0579	Mon chat dort sur mon clavier, but I still need	termiher	terminer	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0580	Mon chat dort sur mon clavier, but I still need	terminer	terminer	lang=mix;kind=clean;src=llm-mixed
+mx-0581	J’ai oublié mon parapluie au travail, so hopefully the clouds will	dait	wait	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0582	J’ai oublié mon parapluie au travail, so hopefully the clouds will	wait	wait	lang=mix;kind=clean;src=llm-mixed
+mx-0583	We need fresh bread, alors je passerai à la boulangerie	aprèss	après	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0584	We need fresh bread, alors je passerai à la boulangerie	après	après	lang=mix;kind=clean;src=llm-mixed
+mx-0585	Cette guitare sonne vraiment bien, though I still need to practice les	acccodrs	accords	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0586	Cette guitare sonne vraiment bien, though I still need to practice les	accords	accords	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0587	Après le match, we grabbed some fries, puis discuté du prochain entraînement dans le	vestiairee	vestiaire	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0588	Après le match, we grabbed some fries, puis discuté du prochain entraînement dans le	vestiaire	vestiaire	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0589	We can order dinner, ou bien	ptréparer	préparer	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0590	We can order dinner, ou bien	préparer	préparer	lang=mix;kind=clean;src=llm-mixed
+mx-0591	Le	méteo	métro	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0592	Le	métro	métro	lang=mix;kind=clean;src=llm-mixed
+mx-0593	Au boulot, my	oinbox	inbox	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0594	Au boulot, my	inbox	inbox	lang=mix;kind=clean;src=llm-mixed
+mx-0595	The cat stole my sandwich, mais il a l’air tellement fier que je ne peux	mêmee	même	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0596	The cat stole my sandwich, mais il a l’air tellement fier que je ne peux	même	même	lang=mix;kind=clean;src=llm-mixed
+mx-0597	My sister brought dessert, et toute la famille a fini le gâteau en	qulwues	quelques	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0598	My sister brought dessert, et toute la famille a fini le gâteau en	quelques	quelques	lang=mix;kind=clean;src=llm-mixed
+mx-0599	This playlist is perfect for cleaning, mais je saute	toujoours	toujours	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0600	This playlist is perfect for cleaning, mais je saute	toujours	toujours	lang=mix;kind=clean;src=llm-mixed
+mx-0601	I tried making soup after	workk	work	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0602	I tried making soup after	work	work	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0603	My	trainn	train	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0604	My	train	train	lang=mix;kind=clean;src=llm-mixed
+mx-0605	Mon	chst	chat	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0606	Mon	chat	chat	lang=mix;kind=clean;src=llm-mixed
+mx-0607	The apples look fresh, mais celles-ci coûtent	presqje	presque	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0608	The apples look fresh, mais celles-ci coûtent	presque	presque	lang=mix;kind=clean;src=llm-mixed
+mx-0609	My laptop	kedps	keeps	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0610	My laptop	keeps	keeps	lang=mix;kind=clean;src=llm-mixed
+mx-0611	Ma mère m’a envoyé une recette, and I’m trying de ne pas brûler les légumes	ctte	cette	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0612	Ma mère m’a envoyé une recette, and I’m trying de ne pas brûler les légumes	cette	cette	lang=mix;kind=clean;src=llm-mixed
+mx-0613	Ce morceau reste	dasn	dans	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0614	Ce morceau reste	dans	dans	lang=mix;kind=clean;src=llm-mixed
+mx-0615	On pourrait préparer des	crêped	crêpes	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0616	On pourrait préparer des	crêpes	crêpes	lang=mix;kind=clean;src=llm-mixed
+mx-0617	We should clean le balcon	eimanche	dimanche	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0618	We should clean le balcon	dimanche	dimanche	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0619	Le métro était bondé ce matin, so I walked the last few blocks and felt much	bettee	better	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0620	Le métro était bondé ce matin, so I walked the last few blocks and felt much	better	better	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0621	Le métro est bondé ce	matikn	matin	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0622	Le métro est bondé ce	matin	matin	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0623	I need new shoes, mais ces bottes sont trop chères	plour	pour	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0624	I need new shoes, mais ces bottes sont trop chères	pour	pour	lang=mix;kind=clean;src=llm-mixed
+mx-0625	Pour samedi, je pensais aller	mjarcher	marcher	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0626	Pour samedi, je pensais aller	marcher	marcher	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0627	I can't decide	wqhat	what	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0628	I can't decide	what	what	lang=mix;kind=clean;src=llm-mixed
+mx-0629	The bus is packed,	aoors	alors	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0630	The bus is packed,	alors	alors	lang=mix;kind=clean;src=llm-mixed
+mx-0631	J’ai	étucié	étudié	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0632	J’ai	étudié	étudié	lang=mix;kind=clean;src=llm-mixed
+mx-0633	Mon frère prépare un gâteau, and the whole kitchen sent déjà le parfum du	chocplat	chocolat	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0634	Mon frère prépare un gâteau, and the whole kitchen sent déjà le parfum du	chocolat	chocolat	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0635	The grocery store was packed, alors j’ai	acbeté	acheté	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0636	The grocery store was packed, alors j’ai	acheté	acheté	lang=mix;kind=clean;src=llm-mixed
+mx-0637	We might go hiking Saturday, si le ciel reste clair et que	rtout	tout	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0638	We might go hiking Saturday, si le ciel reste clair et que	tout	tout	lang=mix;kind=clean;src=llm-mixed
+mx-0639	On devrait réserver le terrain tôt, because everyone wants to play	avznt	avant	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0640	On devrait réserver le terrain tôt, because everyone wants to play	avant	avant	lang=mix;kind=clean;src=llm-mixed
+mx-0641	Au bureau, je termine ce dossier,	tnen	then	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0642	Au bureau, je termine ce dossier,	then	then	lang=mix;kind=clean;src=llm-mixed
+mx-0643	Le ciel devient	gtis	gris	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0644	Le ciel devient	gris	gris	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0645	We can order	nopdles	noodles	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0646	We can order	noodles	noodles	lang=mix;kind=clean;src=llm-mixed
+mx-0647	We can invite the family Sunday, si	cghacun	chacun	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0648	We can invite the family Sunday, si	chacun	chacun	lang=mix;kind=clean;src=llm-mixed
+mx-0649	I’m staying	hoem	home	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0650	I’m staying	home	home	lang=mix;kind=clean;src=llm-mixed
+mx-0651	I need to réviser mes notes, parce que l’examen approche et my brain	vfeels	feels	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0652	I need to réviser mes notes, parce que l’examen approche et my brain	feels	feels	lang=mix;kind=clean;src=llm-mixed
+mx-0653	Mon voisin joue du	piao	piano	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0654	Mon voisin joue du	piano	piano	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0655	La playlist est	parfaitew	parfaite	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0656	La playlist est	parfaite	parfaite	lang=mix;kind=clean;src=llm-mixed
+mx-0657	Ma mère adore les	planntes	plantes	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0658	Ma mère adore les	plantes	plantes	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0659	I made soup after work,	ouis	puis	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0660	I made soup after work,	puis	puis	lang=mix;kind=clean;src=llm-mixed
+mx-0661	Our cat keeps	hidding	hiding	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0662	Our cat keeps	hiding	hiding	lang=mix;kind=clean;src=llm-mixed
+mx-0663	J’ai mal à la gorge, but drinking warm	wter	water	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0664	J’ai mal à la gorge, but drinking warm	water	water	lang=mix;kind=clean;src=llm-mixed
+mx-0665	J’ai mal à la tête, so I’m taking a	breask	break	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0666	J’ai mal à la tête, so I’m taking a	break	break	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0667	Ces	chaussurse	chaussures	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0668	Ces	chaussures	chaussures	lang=mix;kind=clean;src=llm-mixed
+mx-0669	Ma sœur apporte le	desqert	dessert	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0670	Ma sœur apporte le	dessert	dessert	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0671	Le boulot avance bien, though I still	hzve	have	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0672	Le boulot avance bien, though I still	have	have	lang=mix;kind=clean;src=llm-mixed
+mx-0673	I found a nice jacket, mais la taille semblait	trolp	trop	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0674	I found a nice jacket, mais la taille semblait	trop	trop	lang=mix;kind=clean;src=llm-mixed
+mx-0675	J’ai oublié mon parapluie, so the	ealk	walk	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0676	J’ai oublié mon parapluie, so the	walk	walk	lang=mix;kind=clean;src=llm-mixed
+mx-0677	My meeting ended early, donc je peux ranger la cuisine avant que les invités	arrçvent	arrivent	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0678	My meeting ended early, donc je peux ranger la cuisine avant que les invités	arrivent	arrivent	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0679	Le bus était plein, so I	lisrtened	listened	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0680	Le bus était plein, so I	listened	listened	lang=mix;kind=clean;src=llm-mixed
+mx-0681	I	ofund	found	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0682	I	found	found	lang=mix;kind=clean;src=llm-mixed
+mx-0683	I’m organizing my closet tonight, puis je vais	dnner	donner	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0684	I’m organizing my closet tonight, puis je vais	donner	donner	lang=mix;kind=clean;src=llm-mixed
+mx-0685	We	shouled	should	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0686	We	should	should	lang=mix;kind=clean;src=llm-mixed
+mx-0687	Dehors, il fait froid, so grab your scarf	beforz	before	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0688	Dehors, il fait froid, so grab your scarf	before	before	lang=mix;kind=clean;src=llm-mixed
+mx-0689	I tried making soup tonight, mais la cuisson était longue et ma cuisine	setn	sent	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0690	I tried making soup tonight, mais la cuisson était longue et ma cuisine	sent	sent	lang=mix;kind=clean;src=llm-mixed
+mx-0691	Le cours	étqit	était	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0692	Le cours	était	était	lang=mix;kind=clean;src=llm-mixed
+mx-0693	I practiced	servew	serves	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0694	I practiced	serves	serves	lang=mix;kind=clean;src=llm-mixed
+mx-0695	The new playlist sounds	grat	great	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0696	The new playlist sounds	great	great	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0697	Tu peux m’envoyer le document, because I can finish the edits during my train ride	ohme	home	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0698	Tu peux m’envoyer le document, because I can finish the edits during my train ride	home	home	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0699	I	finsllly	finally	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0700	I	finally	finally	lang=mix;kind=clean;src=llm-mixed
+mx-0701	I can’t sleep lately, alors je vais essayer une	tisae	tisane	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0702	I can’t sleep lately, alors je vais essayer une	tisane	tisane	lang=mix;kind=clean;src=llm-mixed
+mx-0703	I slept badly	lasg	last	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0704	I slept badly	last	last	lang=mix;kind=clean;src=llm-mixed
+mx-0705	The train is delayed, mais j’ai	asqez	assez	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0706	The train is delayed, mais j’ai	assez	assez	lang=mix;kind=clean;src=llm-mixed
+mx-0707	Le boulot était calme, then my inbox	suddnely	suddenly	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0708	Le boulot était calme, then my inbox	suddenly	suddenly	lang=mix;kind=clean;src=llm-mixed
+mx-0709	On pourrait	bruncherr	bruncher	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0710	On pourrait	bruncher	bruncher	lang=mix;kind=clean;src=llm-mixed
+mx-0711	Mon équipe termine le rapport aujourd’hui, and I still need to	reloiire	relire	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0712	Mon équipe termine le rapport aujourd’hui, and I still need to	relire	relire	lang=mix;kind=clean;src=llm-mixed
+mx-0713	Les voisins jouent de la musique doucement, but I can still hear the bass	iptsairs	upstairs	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0714	Les voisins jouent de la musique doucement, but I can still hear the bass	upstairs	upstairs	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0715	Le voisin garde	botre	notre	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0716	Le voisin garde	notre	notre	lang=mix;kind=clean;src=llm-mixed
+mx-0717	We should probably réserver une table, mais	persone	personne	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0718	We should probably réserver une table, mais	personne	personne	lang=mix;kind=clean;src=llm-mixed
+mx-0719	I have an exam	tomorroe	tomorrow	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0720	I have an exam	tomorrow	tomorrow	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0721	I’m	feeeling	feeling	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0722	I’m	feeling	feeling	lang=mix;kind=clean;src=llm-mixed
+mx-0723	Pour réviser	effciacement	efficacement	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0724	Pour réviser	efficacement	efficacement	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0725	I	neex	need	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0726	I	need	need	lang=mix;kind=clean;src=llm-mixed
+mx-0727	We	clould	could	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0728	We	could	could	lang=mix;kind=clean;src=llm-mixed
+mx-0729	I checked the forecast, et la pluie devrait	enffin	enfin	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0730	I checked the forecast, et la pluie devrait	enfin	enfin	lang=mix;kind=clean;src=llm-mixed
+mx-0731	Les courses sont presque terminées, and I just need du	painn	pain	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0732	Les courses sont presque terminées, and I just need du	pain	pain	lang=mix;kind=clean;src=llm-mixed
+mx-0733	My neighbor’s dog is adorable, mais il aboie	cghaque	chaque	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0734	My neighbor’s dog is adorable, mais il aboie	chaque	chaque	lang=mix;kind=clean;src=llm-mixed
+mx-0735	On peut faire du vélo demain, if the roads restent	sècges	sèches	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0736	On peut faire du vélo demain, if the roads restent	sèches	sèches	lang=mix;kind=clean;src=llm-mixed
+mx-0737	Ma sœur prépare le dessert, and I’m bringing des fruits et une bonne	bgouteill	bouteille	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0738	Ma sœur prépare le dessert, and I’m bringing des fruits et une bonne	bouteille	bouteille	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0739	Mon équipe veut finir ce dossier, but	nobodhy	nobody	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0740	Mon équipe veut finir ce dossier, but	nobody	nobody	lang=mix;kind=clean;src=llm-mixed
+mx-0741	On devrait partir plus tôt, because traffic gets ridiculous whenever the stadium hosts a	matcgh	match	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0742	On devrait partir plus tôt, because traffic gets ridiculous whenever the stadium hosts a	match	match	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0743	I might stay home ce soir,	pzarce	parce	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0744	I might stay home ce soir,	parce	parce	lang=mix;kind=clean;src=llm-mixed
+mx-0745	Our team won despite the rain, mais	oersonne	personne	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0746	Our team won despite the rain, mais	personne	personne	lang=mix;kind=clean;src=llm-mixed
+mx-0747	La	sauc	sauce	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0748	La	sauce	sauce	lang=mix;kind=clean;src=llm-mixed
+mx-0749	We won le dernier set, même si notre	servuce	service	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0750	We won le dernier set, même si notre	service	service	lang=mix;kind=clean;src=llm-mixed
+mx-0751	J'ai relancé le jeu hier, and the controls feel	smoothrr	smoother	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0752	J'ai relancé le jeu hier, and the controls feel	smoother	smoother	lang=mix;kind=clean;src=llm-mixed
+mx-0753	Mon	équipde	équipe	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0754	Mon	équipe	équipe	lang=mix;kind=clean;src=llm-mixed
+mx-0755	My sister apporte le dessert, and maman prépare déjà la table	poour	pour	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0756	My sister apporte le dessert, and maman prépare déjà la table	pour	pour	lang=mix;kind=clean;src=llm-mixed
+mx-0757	I burned the toast again,	mias	mais	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0758	I burned the toast again,	mais	mais	lang=mix;kind=clean;src=llm-mixed
+mx-0759	Je vais ranger le salon avant dimanche, then we can relax	avev	avec	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0760	Je vais ranger le salon avant dimanche, then we can relax	avec	avec	lang=mix;kind=clean;src=llm-mixed
+mx-0761	Je lance une partie après le dîner, but my teammates keep choosing the	wzridest	weirdest	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0762	Je lance une partie après le dîner, but my teammates keep choosing the	weirdest	weirdest	lang=mix;kind=clean;src=llm-mixed
+mx-0763	I	fforgot	forgot	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0764	I	forgot	forgot	lang=mix;kind=clean;src=llm-mixed
+mx-0765	I forgot my umbrella, donc mes chaussures sont	trmepées	trempées	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0766	I forgot my umbrella, donc mes chaussures sont	trempées	trempées	lang=mix;kind=clean;src=llm-mixed
+mx-0767	I have a	meetihg	meeting	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0768	I have a	meeting	meeting	lang=mix;kind=clean;src=llm-mixed
+mx-0769	The soup needs more pepper,	alorrs	alors	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0770	The soup needs more pepper,	alors	alors	lang=mix;kind=clean;src=llm-mixed
+mx-0771	The new recipe looks simple, mais il faut laisser la	pâter	pâte	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0772	The new recipe looks simple, mais il faut laisser la	pâte	pâte	lang=mix;kind=clean;src=llm-mixed
+mx-0773	My sister apporte toujours un dessert, et everyone	knkows	knows	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0774	My sister apporte toujours un dessert, et everyone	knows	knows	lang=mix;kind=clean;src=llm-mixed
+mx-0775	Le train a du retard, so I’m	kistening	listening	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0776	Le train a du retard, so I’m	listening	listening	lang=mix;kind=clean;src=llm-mixed
+mx-0777	The pasta needs more garlic, mais je	vaos	vais	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0778	The pasta needs more garlic, mais je	vais	vais	lang=mix;kind=clean;src=llm-mixed
+mx-0779	The cat stole my chair, puis elle a ronronné comme si	otut	tout	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0780	The cat stole my chair, puis elle a ronronné comme si	tout	tout	lang=mix;kind=clean;src=llm-mixed
+mx-0781	I need new headphones,	msis	mais	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0782	I need new headphones,	mais	mais	lang=mix;kind=clean;src=llm-mixed
+mx-0783	J’ai planté des herbes	fraîfhes	fraîches	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0784	J’ai planté des herbes	fraîches	fraîches	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0785	Au travail, mon collègue said the meeting could wait,	donf	donc	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0786	Au travail, mon collègue said the meeting could wait,	donc	donc	lang=mix;kind=clean;src=llm-mixed
+mx-0787	Ma sœur prépare un gâteau, and the whole kitchen smells	amazsing	amazing	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0788	Ma sœur prépare un gâteau, and the whole kitchen smells	amazing	amazing	lang=mix;kind=clean;src=llm-mixed
+mx-0789	Ma playlist de sport est	prte	prête	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0790	Ma playlist de sport est	prête	prête	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0791	I found a great playlist, avec des	chnasons	chansons	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0792	I found a great playlist, avec des	chansons	chansons	lang=mix;kind=clean;src=llm-mixed
+mx-0793	We found a tiny café, puis on a partagé une	taete	tarte	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0794	We found a tiny café, puis on a partagé une	tarte	tarte	lang=mix;kind=clean;src=llm-mixed
+mx-0795	We should leave bientôt, car le stationnement devient difficile près du	centr	centre	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0796	We should leave bientôt, car le stationnement devient difficile près du	centre	centre	lang=mix;kind=clean;src=llm-mixed
+mx-0797	We should plan	somethung	something	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0798	We should plan	something	something	lang=mix;kind=clean;src=llm-mixed
+mx-0799	I	forgpt	forgot	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0800	I	forgot	forgot	lang=mix;kind=clean;src=llm-mixed
+mx-0801	On prévoit un pique-nique samedi, and everyone should	apporetr	apporter	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0802	On prévoit un pique-nique samedi, and everyone should	apporter	apporter	lang=mix;kind=clean;src=llm-mixed
+mx-0803	The weather looks awful today, mais j’ai quand même envie de marcher jusqu’au	mrché	marché	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0804	The weather looks awful today, mais j’ai quand même envie de marcher jusqu’au	marché	marché	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0805	J’ai terminé mon devoir de français, but the	lazt	last	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0806	J’ai terminé mon devoir de français, but the	last	last	lang=mix;kind=clean;src=llm-mixed
+mx-0807	Cette playlist est parfaite, the bass sounds	amasing	amazing	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0808	Cette playlist est parfaite, the bass sounds	amazing	amazing	lang=mix;kind=clean;src=llm-mixed
+mx-0809	On	clommande	commande	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0810	On	commande	commande	lang=mix;kind=clean;src=llm-mixed
+mx-0811	The weather looks bizarre	yoday	today	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0812	The weather looks bizarre	today	today	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0813	The train was	latee	late	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0814	The train was	late	late	lang=mix;kind=clean;src=llm-mixed
+mx-0815	I found a cute toy, mais le	fchat	chat	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0816	I found a cute toy, mais le	chat	chat	lang=mix;kind=clean;src=llm-mixed
+mx-0817	The puppy	keepq	keeps	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0818	The puppy	keeps	keeps	lang=mix;kind=clean;src=llm-mixed
+mx-0819	I finally fixed the shelf,	puiis	puis	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0820	I finally fixed the shelf,	puis	puis	lang=mix;kind=clean;src=llm-mixed
+mx-0821	I found a great	ajcket	jacket	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0822	I found a great	jacket	jacket	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0823	My manager	vejt	veut	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0824	My manager	veut	veut	lang=mix;kind=clean;src=llm-mixed
+mx-0825	Our	taem	team	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0826	Our	team	team	lang=mix;kind=clean;src=llm-mixed
+mx-0827	We should buy laundry detergent, parce qu’il n’en	retse	reste	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0828	We should buy laundry detergent, parce qu’il n’en	reste	reste	lang=mix;kind=clean;src=llm-mixed
+mx-0829	The doctor	sauid	said	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0830	The doctor	said	said	lang=mix;kind=clean;src=llm-mixed
+mx-0831	Cette recette demande beaucoup de	patiencr	patience	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0832	Cette recette demande beaucoup de	patience	patience	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0833	The soup needs	jore	more	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0834	The soup needs	more	more	lang=mix;kind=clean;src=llm-mixed
+mx-0835	I need to	zstudy	study	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0836	I need to	study	study	lang=mix;kind=clean;src=llm-mixed
+mx-0837	My sister brought dessert, et tout le monde réclame	déjjà	déjà	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0838	My sister brought dessert, et tout le monde réclame	déjà	déjà	lang=mix;kind=clean;src=llm-mixed
+mx-0839	Je révise	svec	avec	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0840	Je révise	avec	avec	lang=mix;kind=clean;src=llm-mixed
+mx-0841	I	practicwd	practiced	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0842	I	practiced	practiced	lang=mix;kind=clean;src=llm-mixed
+mx-0843	This playlist feels perfect, mais quelques	vieu	vieux	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0844	This playlist feels perfect, mais quelques	vieux	vieux	lang=mix;kind=clean;src=llm-mixed
+mx-0845	Le match commence	biettô	bientôt	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0846	Le match commence	bientôt	bientôt	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0847	The sun	camd	came	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0848	The sun	came	came	lang=mix;kind=clean;src=llm-mixed
+mx-0849	The bus finally arrived, mais j’ai attendu dehors pendant presque	vinngt	vingt	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0850	The bus finally arrived, mais j’ai attendu dehors pendant presque	vingt	vingt	lang=mix;kind=clean;src=llm-mixed
+mx-0851	We finished the puzzle together, et personne n'a triché malgré les pièces presque	ixentiques	identiques	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0852	We finished the puzzle together, et personne n'a triché malgré les pièces presque	identiques	identiques	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0853	J’ai	trévisé	révisé	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0854	J’ai	révisé	révisé	lang=mix;kind=clean;src=llm-mixed
+mx-0855	I have to study tonight,	mias	mais	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0856	I have to study tonight,	mais	mais	lang=mix;kind=clean;src=llm-mixed
+mx-0857	The rain should stop bientôt, alors on pourra marcher jusqu’au marché sans prendre le	poarrapluie	parapluie	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0858	The rain should stop bientôt, alors on pourra marcher jusqu’au marché sans prendre le	parapluie	parapluie	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0859	Our cat	kees	keeps	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0860	Our cat	keeps	keeps	lang=mix;kind=clean;src=llm-mixed
+mx-0861	I’m studying for the exam, donc je	xoupe	coupe	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0862	I’m studying for the exam, donc je	coupe	coupe	lang=mix;kind=clean;src=llm-mixed
+mx-0863	J’ai acheté des pommes et du fromage, then I remembered qu’il restait	déjàà	déjà	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0864	J’ai acheté des pommes et du fromage, then I remembered qu’il restait	déjà	déjà	lang=mix;kind=clean;src=llm-mixed
+mx-0865	On pourrait jouer au tennis demain, if the	gourt	court	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0866	On pourrait jouer au tennis demain, if the	court	court	lang=mix;kind=clean;src=llm-mixed
+mx-0867	La réunion a duré trop longtemps, so I’m taking a vraie pause	beford	before	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0868	La réunion a duré trop longtemps, so I’m taking a vraie pause	before	before	lang=mix;kind=clean;src=llm-mixed
+mx-0869	Ma gorge	gragte	gratte	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0870	Ma gorge	gratte	gratte	lang=mix;kind=clean;src=llm-mixed
+mx-0871	La réunion a duré trop longtemps, but we still	fiknished	finished	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0872	La réunion a duré trop longtemps, but we still	finished	finished	lang=mix;kind=clean;src=llm-mixed
+mx-0873	Le travail était calme ce	matij	matin	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0874	Le travail était calme ce	matin	matin	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0875	We	hqve	have	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0876	We	have	have	lang=mix;kind=clean;src=llm-mixed
+mx-0877	Ma tante raconte toujours des histoires	xrôkes	drôles	lang=mix;kind=typo;boundary=,;layout=azerty;src=llm-mixed
+mx-0878	Ma tante raconte toujours des histoires	drôles	drôles	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0879	I made soup tonight, mais j’ai	oybloé	oublié	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0880	I made soup tonight, mais j’ai	oublié	oublié	lang=mix;kind=clean;src=llm-mixed
+mx-0881	The train was packed this	morniing	morning	lang=mix;kind=typo;boundary=,;layout=us-intl;src=llm-mixed
+mx-0882	The train was packed this	morning	morning	lang=mix;kind=clean;boundary=,;src=llm-mixed
+mx-0883	I need milk and coffee, puis je	paserai	passerai	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0884	I need milk and coffee, puis je	passerai	passerai	lang=mix;kind=clean;src=llm-mixed
+mx-0885	The	rian	rain	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0886	The	rain	rain	lang=mix;kind=clean;src=llm-mixed
+mx-0887	I packed	snnacks	snacks	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0888	I packed	snacks	snacks	lang=mix;kind=clean;src=llm-mixed
+mx-0889	I	nede	need	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0890	I	need	need	lang=mix;kind=clean;src=llm-mixed
+mx-0891	The playlist sounds great, avec des chansons françaises et quelques vieux	mroceaud	morceaux	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0892	The playlist sounds great, avec des chansons françaises et quelques vieux	morceaux	morceaux	lang=mix;kind=clean;src=llm-mixed
+mx-0893	We could stay home samedi, ou	soertir	sortir	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0894	We could stay home samedi, ou	sortir	sortir	lang=mix;kind=clean;src=llm-mixed
+mx-0895	Les enfants veulent	cuiisner	cuisiner	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0896	Les enfants veulent	cuisiner	cuisiner	lang=mix;kind=clean;src=llm-mixed
+mx-0897	The rain started suddenly, mais on peut quand même	ùarcher	marcher	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0898	The rain started suddenly, mais on peut quand même	marcher	marcher	lang=mix;kind=clean;src=llm-mixed
+mx-0899	J’ai	llancé	lancé	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0900	J’ai	lancé	lancé	lang=mix;kind=clean;src=llm-mixed
+mx-0901	I missed the bus again, alors j’ai marché jusqu’au bureau avec mon café	prexque	presque	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0902	I missed the bus again, alors j’ai marché jusqu’au bureau avec mon café	presque	presque	lang=mix;kind=clean;src=llm-mixed
+mx-0903	Our presentation looks much better,	mqintenant	maintenant	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0904	Our presentation looks much better,	maintenant	maintenant	lang=mix;kind=clean;src=llm-mixed
+mx-0905	Le métro	éatit	était	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0906	Le métro	était	était	lang=mix;kind=clean;src=llm-mixed
+mx-0907	Je dors mal	depèis	depuis	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0908	Je dors mal	depuis	depuis	lang=mix;kind=clean;src=llm-mixed
+mx-0909	We should leave earlier tomorrow, parce que la circulation devient pénible après	hjit	huit	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0910	We should leave earlier tomorrow, parce que la circulation devient pénible après	huit	huit	lang=mix;kind=clean;src=llm-mixed
+mx-0911	Mon	équpe	équipe	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0912	Mon	équipe	équipe	lang=mix;kind=clean;src=llm-mixed
+mx-0913	J’ai lancé une partie après le dîner, and the	basi	basic	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0914	J’ai lancé une partie après le dîner, and the	basic	basic	lang=mix;kind=clean;src=llm-mixed
+mx-0915	J'ai	rçuvé	trouvé	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0916	J'ai	trouvé	trouvé	lang=mix;kind=clean;src=llm-mixed
+mx-0917	I stayed home today, car mon rhume me laisse	complètementt	complètement	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0918	I stayed home today, car mon rhume me laisse	complètement	complètement	lang=mix;kind=clean;src=llm-mixed
+mx-0919	Mon voisin promène son	chirn	chien	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0920	Mon voisin promène son	chien	chien	lang=mix;kind=clean;src=llm-mixed
+mx-0921	Mon frère	ppirte	apporte	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0922	Mon frère	apporte	apporte	lang=mix;kind=clean;src=llm-mixed
+mx-0923	My shoulders	feell	feel	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0924	My shoulders	feel	feel	lang=mix;kind=clean;src=llm-mixed
+mx-0925	On devrait faire une balade, but	olny	only	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0926	On devrait faire une balade, but	only	only	lang=mix;kind=clean;src=llm-mixed
+mx-0927	We should	celan	clean	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0928	We should	clean	clean	lang=mix;kind=clean;src=llm-mixed
+mx-0929	The	souo	soup	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0930	The	soup	soup	lang=mix;kind=clean;src=llm-mixed
+mx-0931	We should invite the neighbors, parce qu’ils	apporyent	apportent	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0932	We should invite the neighbors, parce qu’ils	apportent	apportent	lang=mix;kind=clean;src=llm-mixed
+mx-0933	Ma sœur prépare un gâteau, and the	whoke	whole	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0934	Ma sœur prépare un gâteau, and the	whole	whole	lang=mix;kind=clean;src=llm-mixed
+mx-0935	I need to study tonight, mais mes amis organisent une soirée	tranquilke	tranquille	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0936	I need to study tonight, mais mes amis organisent une soirée	tranquille	tranquille	lang=mix;kind=clean;src=llm-mixed
+mx-0937	We forgot the garlic,	alolrs	alors	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0938	We forgot the garlic,	alors	alors	lang=mix;kind=clean;src=llm-mixed
+mx-0939	I cleaned the kitchen, puis j’ai découvert des miettes	patrout	partout	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0940	I cleaned the kitchen, puis j’ai découvert des miettes	partout	partout	lang=mix;kind=clean;src=llm-mixed
+mx-0941	Ma tante apporte le dessert, and we’re bringing des boissons fraîches pour tout le	mondde	monde	lang=mix;kind=typo;boundary=.;layout=azerty;src=llm-mixed
+mx-0942	Ma tante apporte le dessert, and we’re bringing des boissons fraîches pour tout le	monde	monde	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0943	We should stretch first, sinon nos jambes	voont	vont	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0944	We should stretch first, sinon nos jambes	vont	vont	lang=mix;kind=clean;src=llm-mixed
+mx-0945	I missed the bus, alors je vais marcher jusqu’au bureau avec mon	parapluir	parapluie	lang=mix;kind=typo;boundary=.;layout=us-intl;src=llm-mixed
+mx-0946	I missed the bus, alors je vais marcher jusqu’au bureau avec mon	parapluie	parapluie	lang=mix;kind=clean;boundary=.;src=llm-mixed
+mx-0947	Le colis est arrivé, and everything was	oacked	packed	lang=mix;kind=typo;layout=azerty;src=llm-mixed
+mx-0948	Le colis est arrivé, and everything was	packed	packed	lang=mix;kind=clean;src=llm-mixed
+mx-0949	On pourrait faire des crêpes dimanche, because	everyine	everyone	lang=mix;kind=typo;layout=us-intl;src=llm-mixed
+mx-0950	On pourrait faire des crêpes dimanche, because	everyone	everyone	lang=mix;kind=clean;src=llm-mixed

@@ -1,0 +1,11 @@
+[package]
+name = "llm-rs"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+llama-cpp-2 = "0.1.161"
+
+[profile.release]
+opt-level = 3

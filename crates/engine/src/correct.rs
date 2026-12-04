@@ -1,0 +1,489 @@
+//! The unknown-word pipeline: candidates (accent skeleton, doubled letters, SymSpell, split
+//! words), the noisy-channel score (keyboard edit cost against a bigram mixed across EN and FR
+//! by the running language estimate), the protection score of 02 §4.2, and the decision rule
+//! `gain > tau_base + k * protect` with the distance, frequency and runner-up conditions of 02 §2.3.
+//! Nothing here allocates: candidates live in SmallVecs on the stack.
+//! Pure parts (tested): the protection logistic, the decision rules (through lib.rs tests).
+//! Doc: docs/ENGINE.md §3–§4.
+
+use smallvec::SmallVec;
+
+use crate::dataset::DataSet;
+use crate::keyboard::{Alignment, KeyboardModel};
+use crate::lang::Before;
+use crate::lexicon::{FLAG_NOSUGGEST, LANG_EN, LANG_FR};
+use crate::lid::LidScore;
+use crate::params::Params;
+use crate::personal::Personal;
+use crate::token::{Casing, Chars, MAX_WORD, hash_chars, osa_distance, pronounceable};
+
+/// Where a candidate came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub enum Src {
+    Accent,
+    Doubled,
+    SymSpell,
+    Split,
+}
+
+/// A scored candidate.
+#[derive(Clone, Copy, Debug)]
+pub struct Cand {
+    pub id: u32,
+    /// The second word of a split.
+    pub id2: Option<u32>,
+    pub dist: u8,
+    pub src: Src,
+    pub align: Alignment,
+    /// ln P_lm(candidate | context), mixed across languages.
+    pub lm: f32,
+    /// λ·lm − edit cost − λ·log P(unknown): log-odds over leaving the word.
+    pub gain: f32,
+    pub fpm: f32,
+    pub lang: u8,
+}
+
+pub type Cands = SmallVec<[Cand; 24]>;
+
+/// The frequency (per million) of `id` in language `lang`: the lexicon's, or when the lexicon
+/// has none (378k French forms carry 0), the n-gram corpus count (so a rare inflection the corpus
+/// did see can still be a target).
+pub fn fpm_in(data: &DataSet, id: u32, lang: u8) -> f32 {
+    let (lex, lm) = if lang == LANG_EN { (data.lexicon.fpm_en(id), &data.lm_en) } else { (data.lexicon.fpm_fr(id), &data.lm_fr) };
+    if lex > 0.0 || data.lexicon.lang(id) & lang == 0 {
+        return lex;
+    }
+    let c = lm.uni_count(id);
+    if c == 0 || lm.total() == 0 { 0.0 } else { c as f32 * 1e6 / lm.total() as f32 }
+}
+
+/// The larger of the two language frequencies, corpus fallback included.
+pub fn fpm_any(data: &DataSet, id: u32) -> f32 {
+    fpm_in(data, id, LANG_EN).max(fpm_in(data, id, LANG_FR))
+}
+
+/// The lexicon frequency of `id` in language `lang` as a probability.
+fn p_uni(data: &DataSet, id: u32, lang: u8, p: &Params) -> f32 {
+    let fpm = fpm_in(data, id, lang);
+    if fpm > 0.0 { fpm / 1e6 } else { p.log_p_oov_lang.exp() }
+}
+
+/// ln of the mixture (1 − p_fr)·P_en(w | prev) + p_fr·P_fr(w | prev).
+pub fn lm_logp(data: &DataSet, p: &Params, id: u32, prev: Option<u32>, p_fr: f32) -> f32 {
+    let en = data.lm_en.logp(id, prev, p_uni(data, id, LANG_EN, p), p.log_backoff);
+    let fr = data.lm_fr.logp(id, prev, p_uni(data, id, LANG_FR, p), p.log_backoff);
+    // (the estimate is sharpened: at P(fr) = 0.1 the French model weighs 1/81, not 1/9, so a
+    // French word one adjacent key away does not beat the English word the context wants)
+    let g = p.lang_sharpness;
+    let a_fr = p_fr.clamp(1e-3, 1.0 - 1e-3).powf(g);
+    let a_en = (1.0 - p_fr).clamp(1e-3, 1.0 - 1e-3).powf(g);
+    let w_fr = a_fr / (a_fr + a_en);
+    let w_en = 1.0 - w_fr;
+    // (log-sum-exp of the two weighted terms)
+    let a = en + w_en.ln();
+    let b = fr + w_fr.ln();
+    let m = a.max(b);
+    m + ((a - m).exp() + (b - m).exp()).ln()
+}
+
+/// The alignment of two words with one skeleton: one accent cost per differing letter, no
+/// position penalty (cœur/coeur align letter by letter once the ligature is expanded).
+fn accent_alignment(form: &[char], typed: &[char], cost_sub_accent: f32) -> Alignment {
+    let a = Chars::from_slice(form).expand_ligatures();
+    let b = Chars::from_slice(typed).expand_ligatures();
+    let (a, b) = (a.as_slice(), b.as_slice());
+    let mut diffs = 0;
+    let mut first = false;
+    for i in 0..a.len().max(b.len()) {
+        if a.get(i) != b.get(i) {
+            diffs += 1;
+            if i == 0 {
+                first = true;
+            }
+        }
+    }
+    Alignment { cost: cost_sub_accent * diffs.max(1) as f32, first_letter: first, far_key: false, accents_only: true }
+}
+
+fn form_chars(data: &DataSet, id: u32, buf: &mut [char; MAX_WORD]) -> usize {
+    let mut n = 0;
+    for ch in data.lexicon.form(id).chars() {
+        if n >= MAX_WORD {
+            break;
+        }
+        buf[n] = ch;
+        n += 1;
+    }
+    n
+}
+
+/// What the generators and the scorer need.
+pub struct Scorer<'a> {
+    pub data: &'a DataSet,
+    pub params: &'a Params,
+    pub kb: &'a KeyboardModel,
+    pub personal: &'a Personal,
+    pub now: u64,
+}
+
+impl Scorer<'_> {
+    fn push(&self, out: &mut Cands, id: u32, id2: Option<u32>, dist: u8, src: Src, typed: &[char], typed_str: &str, before: &Before) {
+        if out.iter().any(|c| c.id == id && c.id2 == id2) {
+            return;
+        }
+        let p = self.params;
+        let lx = &self.data.lexicon;
+        let (cost, align, lm, fpm, lang) = match id2 {
+            None => {
+                let mut buf = [' '; MAX_WORD];
+                let n = form_chars(self.data, id, &mut buf);
+                let align = if src == Src::Accent { accent_alignment(&buf[..n], typed, p.cost_sub_accent) } else { self.kb.align(&buf[..n], typed) };
+                let mut cost = align.cost;
+                let strength = self.personal.pair_strength(typed_str, lx.form(id), self.now, p);
+                if strength > 0.0 {
+                    cost -= (strength * p.bonus_personal_pair).min(p.bonus_personal_pair_cap);
+                }
+                let lm = lm_logp(self.data, p, id, before.prev1_id, before.p_fr);
+                (cost, align, lm, fpm_any(self.data, id), lx.lang(id))
+            }
+            Some(b) => {
+                let lm = lm_logp(self.data, p, id, before.prev1_id, before.p_fr) + lm_logp(self.data, p, b, Some(id), before.p_fr);
+                let align = Alignment { cost: p.cost_split, ..Default::default() };
+                (p.cost_split, align, lm, fpm_any(self.data, id).min(fpm_any(self.data, b)), lx.lang(id) & lx.lang(b))
+            }
+        };
+        // (two independent slips are rarer than their costs add up to: Damerau's 80 % single errors)
+        let cost = if dist >= 2 { cost + p.cost_d2_penalty } else { cost };
+        let gain = p.lambda_lm * (lm - p.log_p_unknown) - cost;
+        if out.len() < out.inline_size() {
+            out.push(Cand { id, id2, dist, src, align, lm, gain, fpm, lang });
+        }
+    }
+
+    /// Generate and score every candidate for the lowercase `typed`, best gain first, pruned.
+    /// `allow_sym` is false for the short-word accent path.
+    pub fn candidates(&self, typed: &[char], typed_str: &str, before: &Before, allow_sym: bool, allow_split: bool, out: &mut Cands) {
+        let p = self.params;
+        let data = self.data;
+        let n = typed.len();
+
+        // 1. accent skeleton (FR), before anything else: cheap and nearly certain. A non-word that
+        // is a French word minus its accents is that word (02 §5.3 a): when the skeleton matches,
+        // the accent candidates are the only ones, scored as French text.
+        let mut acc: SmallVec<[u32; 8]> = SmallVec::new();
+        data.accent.candidates(&data.lexicon, typed, &mut acc);
+        if !acc.is_empty() {
+            if before.p_fr >= p.accent_exclusive_min_p_fr || !allow_sym {
+                // (French enough: the accent candidates are the whole story)
+                let mut fr = before.clone();
+                fr.p_fr = fr.p_fr.max(p.accent_as_french_p_fr);
+                for &id in &acc {
+                    self.push(out, id, None, 1, Src::Accent, typed, typed_str, &fr);
+                }
+                out.sort_by(|a, b| b.gain.partial_cmp(&a.gain).unwrap_or(std::cmp::Ordering::Equal));
+                return;
+            }
+            // (clearly English text: "Reponse" is more likely "Response" than "Réponse"; the
+            // accent candidates compete with the others on the real mixture)
+            for &id in &acc {
+                self.push(out, id, None, 1, Src::Accent, typed, typed_str, before);
+            }
+        }
+        if !allow_sym {
+            return;
+        }
+
+        // 2. doubled letters: collapse runs, look the variants up
+        let mut buf = [' '; MAX_WORD];
+        let mut utf8 = [0u8; MAX_WORD * 4];
+        let mut try_variant = |v: &[char], out: &mut Cands| {
+            if v.len() == n || v.is_empty() {
+                return;
+            }
+            let c = Chars::from_slice(v);
+            if let Some(id) = data.lexicon.lookup(c.utf8(&mut utf8))
+                && data.lexicon.flags(id) & FLAG_NOSUGGEST == 0
+            {
+                let d = osa_distance(typed, v, 2);
+                if (1..=2).contains(&d) {
+                    self.push(out, id, None, d as u8, Src::Doubled, typed, typed_str, before);
+                }
+            }
+        };
+        // every double collapsed to one, in one pass (helllo -> helo is wrong, so also each run to 2)
+        let mut k = 0;
+        for i in 0..n {
+            if i > 0 && typed[i] == typed[i - 1] {
+                continue;
+            }
+            buf[k] = typed[i];
+            k += 1;
+        }
+        try_variant(&buf[..k], out);
+        // each run of 3+ reduced to 2, and each single double reduced to 1 (one at a time)
+        let mut i = 0;
+        while i < n {
+            let mut j = i;
+            while j < n && typed[j] == typed[i] {
+                j += 1;
+            }
+            let run = j - i;
+            if run >= 2 {
+                let mut v: SmallVec<[char; MAX_WORD]> = SmallVec::new();
+                v.extend_from_slice(&typed[..i]);
+                v.extend(std::iter::repeat_n(typed[i], if run >= 3 { 2 } else { 1 }));
+                v.extend_from_slice(&typed[j..]);
+                try_variant(&v, out);
+            }
+            i = j;
+        }
+
+        // 3. SymSpell
+        let max_d = if n >= p.min_len_d2 { 2 } else { 1 };
+        let mut hits: SmallVec<[(u32, u8); 64]> = SmallVec::new();
+        data.symspell.candidates(&data.lexicon, typed, max_d, &mut hits);
+        // (02 §1.5: a long word with a distance-1 hit does not need distance-2 candidates)
+        let has_d1 = hits.iter().any(|h| h.1 == 1) || out.iter().any(|c| c.dist == 1);
+        hits.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| data.lexicon.fpm(b.0).partial_cmp(&data.lexicon.fpm(a.0)).unwrap_or(std::cmp::Ordering::Equal)));
+        for &(id, d) in &hits {
+            if d == 2 && n >= 8 && has_d1 {
+                continue;
+            }
+            self.push(out, id, None, d, Src::SymSpell, typed, typed_str, before);
+        }
+
+        // 4. missing space: both halves known and frequent, bigram attested in either language
+        if allow_split && n >= p.min_len_split {
+            let mut b1 = [0u8; MAX_WORD * 4];
+            let mut b2 = [0u8; MAX_WORD * 4];
+            for i in 2..n - 1 {
+                let left = Chars::from_slice(&typed[..i]);
+                let right = Chars::from_slice(&typed[i..]);
+                let (Some(a), Some(b)) = (data.lexicon.lookup(left.utf8(&mut b1)), data.lexicon.lookup(right.utf8(&mut b2))) else { continue };
+                if data.lexicon.fpm(a) < p.min_fpm_split || data.lexicon.fpm(b) < p.min_fpm_split {
+                    continue;
+                }
+                if (data.lexicon.flags(a) | data.lexicon.flags(b)) & FLAG_NOSUGGEST != 0 {
+                    continue;
+                }
+                if !(data.lm_en.attested(a, b) || data.lm_fr.attested(a, b)) {
+                    continue;
+                }
+                self.push(out, a, Some(b), 1, Src::Split, typed, typed_str, before);
+            }
+        }
+
+        // language filter (02 §5.2): a candidate only in the weak language is dropped unless it is
+        // the only kind at distance 1
+        let w_fr = before.p_fr;
+        let w_en = 1.0 - w_fr;
+        let (weak, dominant) = if w_fr < p.min_lang_weight {
+            (LANG_FR, LANG_EN)
+        } else if w_en < p.min_lang_weight {
+            (LANG_EN, LANG_FR)
+        } else {
+            (0, 0)
+        };
+        if weak != 0 {
+            let dominant_exists = out.iter().any(|c| c.lang & dominant != 0);
+            out.retain(|c| !(c.lang == weak && (c.dist != 1 || dominant_exists)));
+        }
+
+        out.sort_by(|a, b| b.gain.partial_cmp(&a.gain).unwrap_or(std::cmp::Ordering::Equal));
+        out.truncate(20);
+    }
+}
+
+/// The soft signals of 02 §4.2, gathered for one word.
+#[derive(Clone, Copy, Debug, Default, serde::Serialize)]
+pub struct Signals {
+    pub cap_mid: bool,
+    pub cap_start: bool,
+    /// Capitalised at a sentence start and long (6+ letters): more name than typo (SPEC §14.4).
+    pub cap_start_long: bool,
+    pub confident: bool,
+    pub hesitant: bool,
+    pub session_seen: u32,
+    /// A close variant (±s) of the word is in the window set.
+    pub window_near: bool,
+    pub nearest_d2: bool,
+    pub rare_target: bool,
+    pub first_letter: bool,
+    pub far_key: bool,
+    pub ambiguous: bool,
+    pub long_pronounceable: bool,
+    pub lid_neither: bool,
+    pub lid_strong: bool,
+    pub after_determiner: bool,
+    pub place_prep: bool,
+}
+
+impl Signals {
+    /// The weighted sum in log-odds.
+    pub fn log_odds(&self, p: &Params) -> f32 {
+        let mut z = p.w_bias;
+        let b = |flag: bool, w: f32| if flag { w } else { 0.0 };
+        z += b(self.cap_mid, p.w_cap_mid);
+        z += b(self.cap_start, p.w_cap_start);
+        z += b(self.cap_start_long, p.w_cap_start_long);
+        z += b(self.confident, p.w_confident);
+        z += b(self.hesitant, p.w_hesitant);
+        z += (self.session_seen as f32 * p.w_seen_session).min(p.w_seen_session_cap);
+        z += b(self.window_near, p.w_window);
+        z += b(self.nearest_d2, p.w_nearest_d2);
+        z += b(self.rare_target, p.w_rare_target);
+        z += b(self.first_letter, p.w_first_letter);
+        z += b(self.far_key, p.w_far_key);
+        z += b(self.ambiguous, p.w_ambiguous);
+        z += b(self.long_pronounceable, p.w_long_pronounceable);
+        z += b(self.lid_neither, p.w_lid_neither);
+        z += b(self.lid_strong, p.w_lid_strong);
+        z += b(self.after_determiner, p.w_after_determiner);
+        z += b(self.place_prep, p.w_place_prep);
+        z
+    }
+
+    /// The protection score in [0, 1].
+    pub fn protect(&self, p: &Params) -> f32 {
+        1.0 / (1.0 + (-self.log_odds(p)).exp())
+    }
+}
+
+/// Gather the signals for `typed` (original casing) given the scored candidates.
+pub fn signals(p: &Params, typed: &[char], typed_lower: &[char], shape: Casing, before: &Before, confident: Option<bool>, session_seen: u32, window: Option<&std::collections::HashSet<u64>>, lid: LidScore, cands: &Cands) -> Signals {
+    let mut s = Signals { session_seen, ..Default::default() };
+    match shape {
+        Casing::Capitalised if before.sentence_start => {
+            s.cap_start = true;
+            s.cap_start_long = typed.iter().filter(|c| c.is_alphabetic()).count() >= p.cap_long_len;
+        }
+        Casing::Capitalised => s.cap_mid = true,
+        _ => {}
+    }
+    match confident {
+        Some(true) => s.confident = true,
+        Some(false) => s.hesitant = true,
+        None => {}
+    }
+    if let Some(w) = window {
+        // (the word itself in the window is a hard gate; here a neighbour: Thrallmars / Thrallmar)
+        let n = typed_lower.len();
+        if n > 3 && typed_lower[n - 1] == 's' && w.contains(&hash_chars(&typed_lower[..n - 1])) {
+            s.window_near = true;
+        }
+        let mut plus_s = [' '; MAX_WORD + 1];
+        plus_s[..n].copy_from_slice(typed_lower);
+        plus_s[n] = 's';
+        if n < MAX_WORD && w.contains(&hash_chars(&plus_s[..n + 1])) {
+            s.window_near = true;
+        }
+    }
+    if let Some(best) = cands.first() {
+        s.nearest_d2 = cands.iter().all(|c| c.dist >= 2);
+        s.rare_target = best.fpm < p.rare_target_fpm;
+        s.first_letter = best.align.first_letter;
+        s.far_key = best.align.far_key;
+        if let Some(second) = cands.get(1) {
+            s.ambiguous = best.gain - second.gain < p.margin_runner_up;
+        }
+    }
+    s.long_pronounceable = typed.len() >= 8 && pronounceable(typed);
+    s.lid_neither = lid.best() < p.lid_neither_below;
+    s.lid_strong = lid.best() > p.lid_strong_above;
+    s.after_determiner = before.prev_is_determiner;
+    s.place_prep = before.prev_is_place_prep && matches!(shape, Casing::Capitalised);
+    s
+}
+
+/// Why the best candidate was not applied (for dumps), or `Applied`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub enum Verdict {
+    Applied,
+    NoCandidate,
+    Protected,
+    DistanceTwoBlocked,
+    TooRare,
+    ShortWordNoBigram,
+    Ambiguous,
+    BelowThreshold,
+    Suppressed,
+}
+
+/// The decision over the scored candidates. Returns the chosen candidate index and confidence.
+pub fn decide(p: &Params, data: &DataSet, personal: &Personal, typed_str: &str, letters: usize, capitalised: bool, before: &Before, cands: &Cands, protect: f32, n_accent: usize) -> (Verdict, Option<(usize, f32)>) {
+    if cands.is_empty() {
+        return (Verdict::NoCandidate, None);
+    }
+    if protect >= p.protect_no_fix {
+        return (Verdict::Protected, None);
+    }
+    let tau = p.tau_base + p.k_protect * protect;
+    let mut verdict = Verdict::BelowThreshold;
+    for (i, c) in cands.iter().enumerate() {
+        // distance-2 rules (02 §2.3, §4.6: never on a capitalised word)
+        if c.dist >= 2 {
+            if protect >= p.protect_no_d2 || letters < p.min_len_d2 || capitalised {
+                verdict = Verdict::DistanceTwoBlocked;
+                continue;
+            }
+            if c.fpm < p.min_fpm_d2 {
+                verdict = Verdict::TooRare;
+                continue;
+            }
+        } else if c.fpm < p.min_fpm_d1 && c.src != Src::Split {
+            verdict = Verdict::TooRare;
+            continue;
+        }
+        // short words: the bigram with the previous word must be attested for the candidate
+        if letters < p.min_len_d1_free && !(c.src == Src::Accent && n_accent == 1) && c.src != Src::Split {
+            let attested = before.prev1_id.is_some_and(|w1| data.lm_en.attested(w1, c.id) || data.lm_fr.attested(w1, c.id));
+            if !attested {
+                verdict = Verdict::ShortWordNoBigram;
+                continue;
+            }
+        }
+        if personal.pair_suppressed(typed_str, data.lexicon.form(c.id), p) {
+            verdict = Verdict::Suppressed;
+            continue;
+        }
+        // runner-up margin: doubt means leave it
+        // (two edits, or several accent readings of one skeleton, need the 10:1 margin)
+        let margin = if c.dist >= 2 || (c.src == Src::Accent && n_accent >= 2) { p.margin_runner_up_d2 } else { p.margin_runner_up };
+        // (a distance-1 candidate is judged against its peers: a frequent word two edits away
+        // does not make a single transposition doubtful, 02 §1.5)
+        let peer_dist = c.dist.max(1);
+        if let Some(r) = cands.iter().enumerate().find(|(j, r)| *j != i && r.dist.max(1) <= peer_dist).map(|(_, r)| r)
+            && c.gain - r.gain < margin
+        {
+            return (Verdict::Ambiguous, None);
+        }
+        if c.gain <= tau {
+            return (Verdict::BelowThreshold, None);
+        }
+        let confidence = 1.0 - (-(c.gain - tau) / 3.0).exp();
+        return (Verdict::Applied, Some((i, confidence.clamp(0.05, 1.0))));
+    }
+    (verdict, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_protection_logistic_matches_the_worked_examples() {
+        let p = Params::default();
+        let plain = Signals { confident: true, ..Default::default() };
+        assert!(plain.protect(&p) < 0.3, "a confident lowercase word is barely protected: {}", plain.protect(&p));
+        let hesitant = Signals { hesitant: true, ..Default::default() };
+        assert!(hesitant.protect(&p) < 0.1);
+        let name_mid = Signals { cap_mid: true, confident: true, ..Default::default() };
+        let pr = name_mid.protect(&p);
+        assert!(pr >= p.protect_no_d2 && pr < p.protect_no_fix, "capitalised mid-sentence + confident blocks distance 2 only: {pr}");
+        let seen = Signals { cap_mid: true, confident: true, session_seen: 1, ..Default::default() };
+        assert!(seen.protect(&p) >= p.protect_no_fix, "seen once more and it is untouchable: {}", seen.protect(&p));
+        let thorne = Signals { cap_start: true, confident: true, ..Default::default() };
+        let t = thorne.protect(&p);
+        assert!(t > 0.2 && t < 0.6, "Thorne at sentence start: around 0.4: {t}");
+    }
+}

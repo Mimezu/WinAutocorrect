@@ -1,0 +1,80 @@
+//! WinAutocorrect.exe: the tray app. Flags:
+//!
+//!   WinAutocorrect.exe                 start (a second start wakes the running one: its settings open)
+//!   WinAutocorrect.exe --tray          start hidden (what the Run key uses)
+//!   WinAutocorrect.exe --quit          quit the running one
+//!   WinAutocorrect.exe --toggle        turn the running one on or off
+//!   WinAutocorrect.exe --settings      open the running one's settings window
+//!   WinAutocorrect.exe --settings-only [PAGE]  the settings window alone: no hook, tray or hotkey
+//!   WinAutocorrect.exe --verbose       log every decision's timing (never the text)
+//!   WinAutocorrect.exe --help
+
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+const USAGE: &str = "WinAutocorrect [--tray] [--quit] [--toggle] [--settings] [--settings-only [PAGE]] [--verbose] [--help]
+  --tray           start hidden (what the Run key uses)
+  --quit           quit the running instance
+  --toggle         turn the running instance on or off
+  --settings       open the running instance's settings window
+  --settings-only  the settings window alone, no hook / tray / hotkey (PAGE: general, correction,
+                   languages, words, apps, shortcuts, privacy, advanced)
+  --verbose        log timings of every decision (never the text typed)
+";
+
+#[cfg(windows)]
+fn attach_console() {
+    use windows::Win32::System::Console::*;
+    unsafe {
+        let has = GetStdHandle(STD_ERROR_HANDLE).map(|h| !h.is_invalid() && !h.0.is_null()).unwrap_or(false);
+        if !has {
+            let _ = AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn main() {
+    use winautocorrect::sys::single;
+    use winautocorrect::{app, log};
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let has = |f: &str| args.iter().any(|a| a == f);
+    if has("--help") || has("-h") {
+        attach_console();
+        print!("{USAGE}");
+        return;
+    }
+    let verbose = has("--verbose") || has("-v");
+    if has("--settings-only") {
+        // (no single-instance check: it runs beside the resident app, with its own hook-less engine)
+        let page = args.iter().position(|a| a == "--settings-only").and_then(|i| args.get(i + 1)).and_then(|w| winautocorrect::ui::settings::Page::from_word(w));
+        let code = app::run(app::Options { start_hidden: false, verbose, settings_only: true, page });
+        std::process::exit(code);
+    }
+    if has("--quit") || has("--toggle") || has("--settings") {
+        attach_console();
+        log::init(verbose, false);
+        let (what, ok) = if has("--quit") {
+            ("quit", single::quit_running())
+        } else if has("--toggle") {
+            ("toggle", single::toggle_running())
+        } else {
+            ("settings", single::settings_running())
+        };
+        log!("--{what}: {}", if ok { "sent to the running instance" } else { "no running instance" });
+        std::process::exit(if ok { 0 } else { 1 });
+    }
+    if !single::acquire() {
+        log::init(verbose, false);
+        log!("already running: waking it");
+        single::settings_running();
+        return;
+    }
+    let code = app::run(app::Options { start_hidden: has("--tray"), verbose, settings_only: false, page: None });
+    std::process::exit(code);
+}
+
+#[cfg(not(windows))]
+fn main() {
+    print!("{USAGE}");
+    eprintln!("WinAutocorrect runs on Windows only.");
+}

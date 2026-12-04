@@ -1,0 +1,651 @@
+id	context_before	typed	expected	tags
+en-0001		Carthagian	Carthaginian	lang=en;kind=typo;src=wikipedia-lcm
+en-0002		emmisions	emissions	lang=en;kind=typo;src=wikipedia-lcm
+en-0003		ommision	omission	lang=en;kind=typo;src=wikipedia-lcm
+en-0004		liftime	lifetime	lang=en;kind=typo;src=wikipedia-lcm
+en-0005		beeing	being	lang=en;kind=typo;src=wikipedia-lcm
+en-0006		excellant	excellent	lang=en;kind=typo;src=wikipedia-lcm
+en-0007		legitmate	legitimate	lang=en;kind=typo;src=wikipedia-lcm
+en-0008		surounding	surrounding	lang=en;kind=typo;src=wikipedia-lcm
+en-0009		unrepetent	unrepentant	lang=en;kind=typo;src=wikipedia-lcm
+en-0010		accesories	accessories	lang=en;kind=typo;src=wikipedia-lcm
+en-0011		labratory	laboratory	lang=en;kind=typo;src=wikipedia-lcm
+en-0012		geneology	genealogy	lang=en;kind=typo;src=wikipedia-lcm
+en-0013		adn	and	lang=en;kind=typo;src=wikipedia-lcm
+en-0014		hypocrasy	hypocrisy	lang=en;kind=typo;src=wikipedia-lcm
+en-0015		comemmorates	commemorates	lang=en;kind=typo;src=wikipedia-lcm
+en-0016		wiew	view	lang=en;kind=typo;src=wikipedia-lcm
+en-0017		sucesfully	successfully	lang=en;kind=typo;src=wikipedia-lcm
+en-0018		circumsicion	circumcision	lang=en;kind=typo;src=wikipedia-lcm
+en-0019		resturants	restaurants	lang=en;kind=typo;src=wikipedia-lcm
+en-0020		adminstered	administered	lang=en;kind=typo;src=wikipedia-lcm
+en-0021		armistace	armistice	lang=en;kind=typo;src=wikipedia-lcm
+en-0022		unsurprizing	unsurprising	lang=en;kind=typo;src=wikipedia-lcm
+en-0023		guttaral	guttural	lang=en;kind=typo;src=wikipedia-lcm
+en-0024		existant	existent	lang=en;kind=typo;src=wikipedia-lcm
+en-0025		critisising	criticising	lang=en;kind=typo;src=wikipedia-lcm
+en-0026		simpley	simply	lang=en;kind=typo;src=wikipedia-lcm
+en-0027		livley	lively	lang=en;kind=typo;src=wikipedia-lcm
+en-0028		innoculated	inoculated	lang=en;kind=typo;src=wikipedia-lcm
+en-0029		dieties	deities	lang=en;kind=typo;src=wikipedia-lcm
+en-0030		demolision	demolition	lang=en;kind=typo;src=wikipedia-lcm
+en-0031		borke	broke	lang=en;kind=typo;src=wikipedia-lcm
+en-0032		envrionments	environments	lang=en;kind=typo;src=wikipedia-lcm
+en-0033		controversal	controversial	lang=en;kind=typo;src=wikipedia-lcm
+en-0034		universtiy	university	lang=en;kind=typo;src=wikipedia-lcm
+en-0035		contamporaries	contemporaries	lang=en;kind=typo;src=wikipedia-lcm
+en-0036		fufill	fulfill	lang=en;kind=typo;src=wikipedia-lcm
+en-0037		accomdate	accommodate	lang=en;kind=typo;src=wikipedia-lcm
+en-0038		hypocrits	hypocrites	lang=en;kind=typo;src=wikipedia-lcm
+en-0039		consentrate	concentrate	lang=en;kind=typo;src=wikipedia-lcm
+en-0040		practially	practically	lang=en;kind=typo;src=wikipedia-lcm
+en-0041		venemous	venomous	lang=en;kind=typo;src=wikipedia-lcm
+en-0042		constituant	constituent	lang=en;kind=typo;src=wikipedia-lcm
+en-0043		Janurary	January	lang=en;kind=typo;src=wikipedia-lcm
+en-0044		constanly	constantly	lang=en;kind=typo;src=wikipedia-lcm
+en-0045		emmision	emission	lang=en;kind=typo;src=wikipedia-lcm
+en-0046		probablistic	probabilistic	lang=en;kind=typo;src=wikipedia-lcm
+en-0047		gerat	great	lang=en;kind=typo;src=wikipedia-lcm
+en-0048		colelctive	collective	lang=en;kind=typo;src=wikipedia-lcm
+en-0049		juristiction	jurisdiction	lang=en;kind=typo;src=wikipedia-lcm
+en-0050		annoints	anoints	lang=en;kind=typo;src=wikipedia-lcm
+en-0051		cerimonious	ceremonious	lang=en;kind=typo;src=wikipedia-lcm
+en-0052		proffessional	professional	lang=en;kind=typo;src=wikipedia-lcm
+en-0053		equivilant	equivalent	lang=en;kind=typo;src=wikipedia-lcm
+en-0054		repblic	republic	lang=en;kind=typo;src=wikipedia-lcm
+en-0055		alcoholical	alcoholic	lang=en;kind=typo;src=wikipedia-lcm
+en-0056		gaurenteed	guaranteed	lang=en;kind=typo;src=wikipedia-lcm
+en-0057		unfortunatley	unfortunately	lang=en;kind=typo;src=wikipedia-lcm
+en-0058		sucessful	successful	lang=en;kind=typo;src=wikipedia-lcm
+en-0059		volontary	voluntary	lang=en;kind=typo;src=wikipedia-lcm
+en-0060		misdameanor	misdemeanor	lang=en;kind=typo;src=wikipedia-lcm
+en-0061		Cincinatti	Cincinnati	lang=en;kind=typo;src=wikipedia-lcm
+en-0062		dificulties	difficulties	lang=en;kind=typo;src=wikipedia-lcm
+en-0063		excact	exact	lang=en;kind=typo;src=wikipedia-lcm
+en-0064		absorbsion	absorption	lang=en;kind=typo;src=wikipedia-lcm
+en-0065		responnsibilty	responsibility	lang=en;kind=typo;src=wikipedia-lcm
+en-0066		tormenters	tormentors	lang=en;kind=typo;src=wikipedia-lcm
+en-0067		descripton	description	lang=en;kind=typo;src=wikipedia-lcm
+en-0068		permenant	permanent	lang=en;kind=typo;src=wikipedia-lcm
+en-0069		beleives	believes	lang=en;kind=typo;src=wikipedia-lcm
+en-0070		annoint	anoint	lang=en;kind=typo;src=wikipedia-lcm
+en-0071		recidents	residents	lang=en;kind=typo;src=wikipedia-lcm
+en-0072		alege	allege	lang=en;kind=typo;src=wikipedia-lcm
+en-0073		compatability	compatibility	lang=en;kind=typo;src=wikipedia-lcm
+en-0074		ommitted	omitted	lang=en;kind=typo;src=wikipedia-lcm
+en-0075		carreer	career	lang=en;kind=typo;src=wikipedia-lcm
+en-0076		amatuer	amateur	lang=en;kind=typo;src=wikipedia-lcm
+en-0077		reptition	repetition	lang=en;kind=typo;src=wikipedia-lcm
+en-0078		unneccessarily	unnecessarily	lang=en;kind=typo;src=wikipedia-lcm
+en-0079		dipthongs	diphthongs	lang=en;kind=typo;src=wikipedia-lcm
+en-0080		acording	according	lang=en;kind=typo;src=wikipedia-lcm
+en-0081		uise	use	lang=en;kind=typo;src=wikipedia-lcm
+en-0082		scoll	scroll	lang=en;kind=typo;src=wikipedia-lcm
+en-0083		collecton	collection	lang=en;kind=typo;src=wikipedia-lcm
+en-0084		acclimitization	acclimatization	lang=en;kind=typo;src=wikipedia-lcm
+en-0085		inevatible	inevitable	lang=en;kind=typo;src=wikipedia-lcm
+en-0086		assit	assist	lang=en;kind=typo;src=wikipedia-lcm
+en-0087		recrod	record	lang=en;kind=typo;src=wikipedia-lcm
+en-0088		nkow	know	lang=en;kind=typo;src=wikipedia-lcm
+en-0089		equivilent	equivalent	lang=en;kind=typo;src=wikipedia-lcm
+en-0090		shoudl	should	lang=en;kind=typo;src=wikipedia-lcm
+en-0091		provisonal	provisional	lang=en;kind=typo;src=wikipedia-lcm
+en-0092		sucide	suicide	lang=en;kind=typo;src=wikipedia-lcm
+en-0093		offcers	officers	lang=en;kind=typo;src=wikipedia-lcm
+en-0094		repentent	repentant	lang=en;kind=typo;src=wikipedia-lcm
+en-0095		useage	usage	lang=en;kind=typo;src=wikipedia-lcm
+en-0096		repulics	republics	lang=en;kind=typo;src=wikipedia-lcm
+en-0097		presitgious	prestigious	lang=en;kind=typo;src=wikipedia-lcm
+en-0098		alledged	alleged	lang=en;kind=typo;src=wikipedia-lcm
+en-0099		Eurpoean	European	lang=en;kind=typo;src=wikipedia-lcm
+en-0100		briliant	brilliant	lang=en;kind=typo;src=wikipedia-lcm
+en-0101		caterpilars	caterpillars	lang=en;kind=typo;src=wikipedia-lcm
+en-0102		contamporary	contemporary	lang=en;kind=typo;src=wikipedia-lcm
+en-0103		adquired	acquired	lang=en;kind=typo;src=wikipedia-lcm
+en-0104		soliliquy	soliloquy	lang=en;kind=typo;src=wikipedia-lcm
+en-0105		consulant	consultant	lang=en;kind=typo;src=wikipedia-lcm
+en-0106		incorruptable	incorruptible	lang=en;kind=typo;src=wikipedia-lcm
+en-0107		harrassing	harassing	lang=en;kind=typo;src=wikipedia-lcm
+en-0108		portuguease	portuguese	lang=en;kind=typo;src=wikipedia-lcm
+en-0109		reconcilation	reconciliation	lang=en;kind=typo;src=wikipedia-lcm
+en-0110		releiver	reliever	lang=en;kind=typo;src=wikipedia-lcm
+en-0111		improvision	improvisation	lang=en;kind=typo;src=wikipedia-lcm
+en-0112		devide	divide	lang=en;kind=typo;src=wikipedia-lcm
+en-0113		distructive	destructive	lang=en;kind=typo;src=wikipedia-lcm
+en-0114		responisble	responsible	lang=en;kind=typo;src=wikipedia-lcm
+en-0115		conservitive	conservative	lang=en;kind=typo;src=wikipedia-lcm
+en-0116		equilibrum	equilibrium	lang=en;kind=typo;src=wikipedia-lcm
+en-0117		mkaes	makes	lang=en;kind=typo;src=wikipedia-lcm
+en-0118		armamant	armament	lang=en;kind=typo;src=wikipedia-lcm
+en-0119		intrument	instrument	lang=en;kind=typo;src=wikipedia-lcm
+en-0120		hwile	while	lang=en;kind=typo;src=wikipedia-lcm
+en-0121		elicided	elicited	lang=en;kind=typo;src=wikipedia-lcm
+en-0122		suspention	suspension	lang=en;kind=typo;src=wikipedia-lcm
+en-0123		mamal	mammal	lang=en;kind=typo;src=wikipedia-lcm
+en-0124		reasearch	research	lang=en;kind=typo;src=wikipedia-lcm
+en-0125		inefficienty	inefficiently	lang=en;kind=typo;src=wikipedia-lcm
+en-0126		soluable	soluble	lang=en;kind=typo;src=wikipedia-lcm
+en-0127		procedger	procedure	lang=en;kind=typo;src=wikipedia-lcm
+en-0128		cerimonies	ceremonies	lang=en;kind=typo;src=wikipedia-lcm
+en-0129		consumated	consummated	lang=en;kind=typo;src=wikipedia-lcm
+en-0130		unnecesarily	unnecessarily	lang=en;kind=typo;src=wikipedia-lcm
+en-0131		inpeach	impeach	lang=en;kind=typo;src=wikipedia-lcm
+en-0132		scientis	scientist	lang=en;kind=typo;src=wikipedia-lcm
+en-0133		definining	defining	lang=en;kind=typo;src=wikipedia-lcm
+en-0134		mileu	milieu	lang=en;kind=typo;src=wikipedia-lcm
+en-0135		envolutionary	evolutionary	lang=en;kind=typo;src=wikipedia-lcm
+en-0136		referemces	references	lang=en;kind=typo;src=wikipedia-lcm
+en-0137		assoicates	associates	lang=en;kind=typo;src=wikipedia-lcm
+en-0138		layed	laid	lang=en;kind=typo;src=wikipedia-lcm
+en-0139		aquiring	acquiring	lang=en;kind=typo;src=wikipedia-lcm
+en-0140		saveing	saving	lang=en;kind=typo;src=wikipedia-lcm
+en-0141		polysaccharid	polysaccharide	lang=en;kind=typo;src=wikipedia-lcm
+en-0142		noncombatents	noncombatants	lang=en;kind=typo;src=wikipedia-lcm
+en-0143		eminated	emanated	lang=en;kind=typo;src=wikipedia-lcm
+en-0144		actualy	actually	lang=en;kind=typo;src=wikipedia-lcm
+en-0145		unforgiveable	unforgivable	lang=en;kind=typo;src=wikipedia-lcm
+en-0146		soudn	sound	lang=en;kind=typo;src=wikipedia-lcm
+en-0147		straght	straight	lang=en;kind=typo;src=wikipedia-lcm
+en-0148		architechture	architecture	lang=en;kind=typo;src=wikipedia-lcm
+en-0149		inevititably	inevitably	lang=en;kind=typo;src=wikipedia-lcm
+en-0150		recquired	required	lang=en;kind=typo;src=wikipedia-lcm
+en-0151		stablility	stability	lang=en;kind=typo;src=wikipedia-lcm
+en-0152		unlikey	unlikely	lang=en;kind=typo;src=wikipedia-lcm
+en-0153		standars	standards	lang=en;kind=typo;src=wikipedia-lcm
+en-0154		fulfiled	fulfilled	lang=en;kind=typo;src=wikipedia-lcm
+en-0155		issueing	issuing	lang=en;kind=typo;src=wikipedia-lcm
+en-0156		prominantly	prominently	lang=en;kind=typo;src=wikipedia-lcm
+en-0157		assoicate	associate	lang=en;kind=typo;src=wikipedia-lcm
+en-0158		assymetric	asymmetric	lang=en;kind=typo;src=wikipedia-lcm
+en-0159		possesion	possession	lang=en;kind=typo;src=wikipedia-lcm
+en-0160		asssassans	assassins	lang=en;kind=typo;src=wikipedia-lcm
+en-0161		portait	portrait	lang=en;kind=typo;src=wikipedia-lcm
+en-0162		definit	definite	lang=en;kind=typo;src=wikipedia-lcm
+en-0163		poluting	polluting	lang=en;kind=typo;src=wikipedia-lcm
+en-0164		accademic	academic	lang=en;kind=typo;src=wikipedia-lcm
+en-0165		dissappointed	disappointed	lang=en;kind=typo;src=wikipedia-lcm
+en-0166		devestated	devastated	lang=en;kind=typo;src=wikipedia-lcm
+en-0167		exchanching	exchanging	lang=en;kind=typo;src=wikipedia-lcm
+en-0168		aroud	around	lang=en;kind=typo;src=wikipedia-lcm
+en-0169		succeded	succeeded	lang=en;kind=typo;src=wikipedia-lcm
+en-0170		encouraing	encouraging	lang=en;kind=typo;src=wikipedia-lcm
+en-0171		specfic	specific	lang=en;kind=typo;src=wikipedia-lcm
+en-0172		iritated	irritated	lang=en;kind=typo;src=wikipedia-lcm
+en-0173		precice	precise	lang=en;kind=typo;src=wikipedia-lcm
+en-0174		suppy	supply	lang=en;kind=typo;src=wikipedia-lcm
+en-0175		competiveness	competitiveness	lang=en;kind=typo;src=wikipedia-lcm
+en-0176		amendmant	amendment	lang=en;kind=typo;src=wikipedia-lcm
+en-0177		hemmorhage	hemorrhage	lang=en;kind=typo;src=wikipedia-lcm
+en-0178		norhern	northern	lang=en;kind=typo;src=wikipedia-lcm
+en-0179		baceause	because	lang=en;kind=typo;src=wikipedia-lcm
+en-0180		syrap	syrup	lang=en;kind=typo;src=wikipedia-lcm
+en-0181		accordian	accordion	lang=en;kind=typo;src=wikipedia-lcm
+en-0182		scaleable	scalable	lang=en;kind=typo;src=wikipedia-lcm
+en-0183		preceeds	precedes	lang=en;kind=typo;src=wikipedia-lcm
+en-0184		watn	want	lang=en;kind=typo;src=wikipedia-lcm
+en-0185		controvercy	controversy	lang=en;kind=typo;src=wikipedia-lcm
+en-0186		sedereal	sidereal	lang=en;kind=typo;src=wikipedia-lcm
+en-0187		reminescent	reminiscent	lang=en;kind=typo;src=wikipedia-lcm
+en-0188		alientating	alienating	lang=en;kind=typo;src=wikipedia-lcm
+en-0189		gracefull	graceful	lang=en;kind=typo;src=wikipedia-lcm
+en-0190		proseletyzing	proselytizing	lang=en;kind=typo;src=wikipedia-lcm
+en-0191		knive	knife	lang=en;kind=typo;src=wikipedia-lcm
+en-0192		thta	that	lang=en;kind=typo;src=wikipedia-lcm
+en-0193		funtion	function	lang=en;kind=typo;src=wikipedia-lcm
+en-0194		stainlees	stainless	lang=en;kind=typo;src=wikipedia-lcm
+en-0195		Galations	Galatians	lang=en;kind=typo;src=wikipedia-lcm
+en-0196		subjudgation	subjugation	lang=en;kind=typo;src=wikipedia-lcm
+en-0197		ocasionally	occasionally	lang=en;kind=typo;src=wikipedia-lcm
+en-0198		sheild	shield	lang=en;kind=typo;src=wikipedia-lcm
+en-0199		privelige	privilege	lang=en;kind=typo;src=wikipedia-lcm
+en-0200		sucess	success	lang=en;kind=typo;src=wikipedia-lcm
+en-0201		adressed	addressed	lang=en;kind=typo;src=wikipedia-lcm
+en-0202		deside	decide	lang=en;kind=typo;src=wikipedia-lcm
+en-0203		sanctionning	sanctioning	lang=en;kind=typo;src=wikipedia-lcm
+en-0204		automaticly	automatically	lang=en;kind=typo;src=wikipedia-lcm
+en-0205		correspondant	correspondent	lang=en;kind=typo;src=wikipedia-lcm
+en-0206		montains	mountains	lang=en;kind=typo;src=wikipedia-lcm
+en-0207		marmelade	marmalade	lang=en;kind=typo;src=wikipedia-lcm
+en-0208		medeival	medieval	lang=en;kind=typo;src=wikipedia-lcm
+en-0209		divice	device	lang=en;kind=typo;src=wikipedia-lcm
+en-0210		ecidious	deciduous	lang=en;kind=typo;src=wikipedia-lcm
+en-0211		volonteering	volunteering	lang=en;kind=typo;src=wikipedia-lcm
+en-0212		dissappears	disappears	lang=en;kind=typo;src=wikipedia-lcm
+en-0213		caterpillers	caterpillars	lang=en;kind=typo;src=wikipedia-lcm
+en-0214		indentical	identical	lang=en;kind=typo;src=wikipedia-lcm
+en-0215		priveledges	privileges	lang=en;kind=typo;src=wikipedia-lcm
+en-0216		marraige	marriage	lang=en;kind=typo;src=wikipedia-lcm
+en-0217		incoroporated	incorporated	lang=en;kind=typo;src=wikipedia-lcm
+en-0218		experianced	experienced	lang=en;kind=typo;src=wikipedia-lcm
+en-0219		infectuous	infectious	lang=en;kind=typo;src=wikipedia-lcm
+en-0220		againnst	against	lang=en;kind=typo;src=wikipedia-lcm
+en-0221		maneouvred	manoeuvred	lang=en;kind=typo;src=wikipedia-lcm
+en-0222		villification	vilification	lang=en;kind=typo;src=wikipedia-lcm
+en-0223		appologies	apologies	lang=en;kind=typo;src=wikipedia-lcm
+en-0224		exellent	excellent	lang=en;kind=typo;src=wikipedia-lcm
+en-0225		aparent	apparent	lang=en;kind=typo;src=wikipedia-lcm
+en-0226		whants	wants	lang=en;kind=typo;src=wikipedia-lcm
+en-0227		alwyas	always	lang=en;kind=typo;src=wikipedia-lcm
+en-0228		siginificant	significant	lang=en;kind=typo;src=wikipedia-lcm
+en-0229		univeristies	universities	lang=en;kind=typo;src=wikipedia-lcm
+en-0230		irresistably	irresistibly	lang=en;kind=typo;src=wikipedia-lcm
+en-0231		suprise	surprise	lang=en;kind=typo;src=wikipedia-lcm
+en-0232		rigourous	rigorous	lang=en;kind=typo;src=wikipedia-lcm
+en-0233		profilic	prolific	lang=en;kind=typo;src=wikipedia-lcm
+en-0234		surveilence	surveillance	lang=en;kind=typo;src=wikipedia-lcm
+en-0235		diety	deity	lang=en;kind=typo;src=wikipedia-lcm
+en-0236		acomplishments	accomplishments	lang=en;kind=typo;src=wikipedia-lcm
+en-0237		sufficently	sufficiently	lang=en;kind=typo;src=wikipedia-lcm
+en-0238		sneeks	sneaks	lang=en;kind=typo;src=wikipedia-lcm
+en-0239		klenex	kleenex	lang=en;kind=typo;src=wikipedia-lcm
+en-0240		candadate	candidate	lang=en;kind=typo;src=wikipedia-lcm
+en-0241		premeired	premiered	lang=en;kind=typo;src=wikipedia-lcm
+en-0242		durig	during	lang=en;kind=typo;src=wikipedia-lcm
+en-0243		develope	develop	lang=en;kind=typo;src=wikipedia-lcm
+en-0244		succesion	succession	lang=en;kind=typo;src=wikipedia-lcm
+en-0245		mantained	maintained	lang=en;kind=typo;src=wikipedia-lcm
+en-0246		inaccessable	inaccessible	lang=en;kind=typo;src=wikipedia-lcm
+en-0247		commisioner	commissioner	lang=en;kind=typo;src=wikipedia-lcm
+en-0248		possably	possibly	lang=en;kind=typo;src=wikipedia-lcm
+en-0249		adquire	acquire	lang=en;kind=typo;src=wikipedia-lcm
+en-0250		thge	the	lang=en;kind=typo;src=wikipedia-lcm
+en-0251		choosen	chosen	lang=en;kind=typo;src=wikipedia-lcm
+en-0252		anomoly	anomaly	lang=en;kind=typo;src=wikipedia-lcm
+en-0253		expecially	especially	lang=en;kind=typo;src=wikipedia-lcm
+en-0254		plausable	plausible	lang=en;kind=typo;src=wikipedia-lcm
+en-0255		imcomplete	incomplete	lang=en;kind=typo;src=wikipedia-lcm
+en-0256		pinoneered	pioneered	lang=en;kind=typo;src=wikipedia-lcm
+en-0257		autority	authority	lang=en;kind=typo;src=wikipedia-lcm
+en-0258		triology	trilogy	lang=en;kind=typo;src=wikipedia-lcm
+en-0259		illegitmate	illegitimate	lang=en;kind=typo;src=wikipedia-lcm
+en-0260		decomposits	decomposes	lang=en;kind=typo;src=wikipedia-lcm
+en-0261		legitamate	legitimate	lang=en;kind=typo;src=wikipedia-lcm
+en-0262		reciding	residing	lang=en;kind=typo;src=wikipedia-lcm
+en-0263		testomony	testimony	lang=en;kind=typo;src=wikipedia-lcm
+en-0264		itnroduced	introduced	lang=en;kind=typo;src=wikipedia-lcm
+en-0265		mathmaticians	mathematicians	lang=en;kind=typo;src=wikipedia-lcm
+en-0266		porshon	portion	lang=en;kind=typo;src=wikipedia-lcm
+en-0267		aquire	acquire	lang=en;kind=typo;src=wikipedia-lcm
+en-0268		econoimic	economic	lang=en;kind=typo;src=wikipedia-lcm
+en-0269		seperates	separates	lang=en;kind=typo;src=wikipedia-lcm
+en-0270		suposes	supposes	lang=en;kind=typo;src=wikipedia-lcm
+en-0271		invertibrates	invertebrates	lang=en;kind=typo;src=wikipedia-lcm
+en-0272		dissobediance	disobedience	lang=en;kind=typo;src=wikipedia-lcm
+en-0273		sponsered	sponsored	lang=en;kind=typo;src=wikipedia-lcm
+en-0274		transesxuals	transsexuals	lang=en;kind=typo;src=wikipedia-lcm
+en-0275		reccomend	recommend	lang=en;kind=typo;src=wikipedia-lcm
+en-0276		originaly	originally	lang=en;kind=typo;src=wikipedia-lcm
+en-0277		formallized	formalized	lang=en;kind=typo;src=wikipedia-lcm
+en-0278		acident	accident	lang=en;kind=typo;src=wikipedia-lcm
+en-0279		comback	comeback	lang=en;kind=typo;src=wikipedia-lcm
+en-0280		physicaly	physically	lang=en;kind=typo;src=wikipedia-lcm
+en-0281		maneouvring	manoeuvring	lang=en;kind=typo;src=wikipedia-lcm
+en-0282		althought	although	lang=en;kind=typo;src=wikipedia-lcm
+en-0283		paliamentarian	parliamentarian	lang=en;kind=typo;src=wikipedia-lcm
+en-0284		hesistant	hesitant	lang=en;kind=typo;src=wikipedia-lcm
+en-0285		futhermore	furthermore	lang=en;kind=typo;src=wikipedia-lcm
+en-0286		changable	changeable	lang=en;kind=typo;src=wikipedia-lcm
+en-0287		repeteadly	repeatedly	lang=en;kind=typo;src=wikipedia-lcm
+en-0288		probaly	probably	lang=en;kind=typo;src=wikipedia-lcm
+en-0289		decomissioned	decommissioned	lang=en;kind=typo;src=wikipedia-lcm
+en-0290		distiction	distinction	lang=en;kind=typo;src=wikipedia-lcm
+en-0291		regularily	regularly	lang=en;kind=typo;src=wikipedia-lcm
+en-0292		inpending	impending	lang=en;kind=typo;src=wikipedia-lcm
+en-0293		hwihc	which	lang=en;kind=typo;src=wikipedia-lcm
+en-0294		postive	positive	lang=en;kind=typo;src=wikipedia-lcm
+en-0295		inbetween	between	lang=en;kind=typo;src=wikipedia-lcm
+en-0296		witn	with	lang=en;kind=typo;src=wikipedia-lcm
+en-0297		thikn	think	lang=en;kind=typo;src=wikipedia-lcm
+en-0298		tenacles	tentacles	lang=en;kind=typo;src=wikipedia-lcm
+en-0299		fedreally	federally	lang=en;kind=typo;src=wikipedia-lcm
+en-0300		carrers	careers	lang=en;kind=typo;src=wikipedia-lcm
+en-0301		capible	capable	lang=en;kind=typo;src=wikipedia-lcm
+en-0302		auther	author	lang=en;kind=typo;src=wikipedia-lcm
+en-0303		reminscent	reminiscent	lang=en;kind=typo;src=wikipedia-lcm
+en-0304		correposding	corresponding	lang=en;kind=typo;src=wikipedia-lcm
+en-0305		essense	essence	lang=en;kind=typo;src=wikipedia-lcm
+en-0306		untranslateable	untranslatable	lang=en;kind=typo;src=wikipedia-lcm
+en-0307		ellected	elected	lang=en;kind=typo;src=wikipedia-lcm
+en-0308		playright	playwright	lang=en;kind=typo;src=wikipedia-lcm
+en-0309		assertation	assertion	lang=en;kind=typo;src=wikipedia-lcm
+en-0310		consistant	consistent	lang=en;kind=typo;src=wikipedia-lcm
+en-0311		repblicans	republicans	lang=en;kind=typo;src=wikipedia-lcm
+en-0312		tempertaure	temperature	lang=en;kind=typo;src=wikipedia-lcm
+en-0313		symettric	symmetric	lang=en;kind=typo;src=wikipedia-lcm
+en-0314		ilness	illness	lang=en;kind=typo;src=wikipedia-lcm
+en-0315		dissapears	disappears	lang=en;kind=typo;src=wikipedia-lcm
+en-0316		decendent	descendant	lang=en;kind=typo;src=wikipedia-lcm
+en-0317		comisioner	commissioner	lang=en;kind=typo;src=wikipedia-lcm
+en-0318		finaly	finally	lang=en;kind=typo;src=wikipedia-lcm
+en-0319		definately	definitely	lang=en;kind=typo;src=wikipedia-lcm
+en-0320		morgage	mortgage	lang=en;kind=typo;src=wikipedia-lcm
+en-0321		charachter	character	lang=en;kind=typo;src=wikipedia-lcm
+en-0322		challanged	challenged	lang=en;kind=typo;src=wikipedia-lcm
+en-0323		repulicans	republicans	lang=en;kind=typo;src=wikipedia-lcm
+en-0324		sponzored	sponsored	lang=en;kind=typo;src=wikipedia-lcm
+en-0325		dreasm	dreams	lang=en;kind=typo;src=wikipedia-lcm
+en-0326		definetly	definitely	lang=en;kind=typo;src=wikipedia-lcm
+en-0327		committment	commitment	lang=en;kind=typo;src=wikipedia-lcm
+en-0328		theives	thieves	lang=en;kind=typo;src=wikipedia-lcm
+en-0329		habeus	habeas	lang=en;kind=typo;src=wikipedia-lcm
+en-0330		banruptcy	bankruptcy	lang=en;kind=typo;src=wikipedia-lcm
+en-0331		originnally	originally	lang=en;kind=typo;src=wikipedia-lcm
+en-0332		pamflet	pamphlet	lang=en;kind=typo;src=wikipedia-lcm
+en-0333		confids	confides	lang=en;kind=typo;src=wikipedia-lcm
+en-0334		agreing	agreeing	lang=en;kind=typo;src=wikipedia-lcm
+en-0335		conjecutre	conjecture	lang=en;kind=typo;src=wikipedia-lcm
+en-0336		hertzs	hertz	lang=en;kind=typo;src=wikipedia-lcm
+en-0337		therby	thereby	lang=en;kind=typo;src=wikipedia-lcm
+en-0338		excecute	execute	lang=en;kind=typo;src=wikipedia-lcm
+en-0339		catapillar	caterpillar	lang=en;kind=typo;src=wikipedia-lcm
+en-0340		tattooes	tattoos	lang=en;kind=typo;src=wikipedia-lcm
+en-0341		inpenetrable	impenetrable	lang=en;kind=typo;src=wikipedia-lcm
+en-0342		sacrafice	sacrifice	lang=en;kind=typo;src=wikipedia-lcm
+en-0343		exhalted	exalted	lang=en;kind=typo;src=wikipedia-lcm
+en-0344		volounteered	volunteered	lang=en;kind=typo;src=wikipedia-lcm
+en-0345		authorative	authoritative	lang=en;kind=typo;src=wikipedia-lcm
+en-0346		millenialism	millennialism	lang=en;kind=typo;src=wikipedia-lcm
+en-0347		yuo	you	lang=en;kind=typo;src=wikipedia-lcm
+en-0348		orignally	originally	lang=en;kind=typo;src=wikipedia-lcm
+en-0349		dispair	despair	lang=en;kind=typo;src=wikipedia-lcm
+en-0350		expropiated	expropriated	lang=en;kind=typo;src=wikipedia-lcm
+en-0351	I asked if you	wnted	wanted	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0352	When can we go to the	stord	store	lang=en;kind=typo;boundary=?;layout=us-intl;src=synthetic-tatoeba
+en-0353	It wants five	minutrexs	minutes	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0354	All the soldiers	wre	were	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0355	He's learning Arabic and Berber at the same	tije	time	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0356	They're	missijg	missing	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0357	You used to	raed	read	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0358	It is not sold in the	ciuntry	country	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0359	Michael was shaking so badly it was hard for him to	ial	dial	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0360	He's coming to my	houase	house	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0361	The campaign to label Jeremy Corbyn an antisemite blatantly	ignoreed	ignored	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0362	Bananas are gold in the morning, silver in the afternoon, and many say	tthey	they	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0363	They packed	theif	their	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0364	The problem is not so much the	csot	cost	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0365	She was sheltering from the	reain	rain	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0366	I'll be giving a speech in Boston on	Moday	Monday	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0367	My name is Richard, but you can	callk	call	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0368	The bank was	hedl	held	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0369		Thees	These	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0370	I felt it was love right	awway	away	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0371	He's never been sick in his	liffe	life	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0372	The success of her novel	madr	made	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0373	Why are they	starimng	staring	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0374	I	tbink	think	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0375	He promised to bring new industries to the region, but politicians	rarelh	rarely	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0376	We saw	Olgs	Olga	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0377	I must	mke	make	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0378	Don't worry	aboutg	about	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0379	It's a drama	wjhere	where	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0380	I want to learn to play the	flutwe	flute	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0381	I did that	ight	right	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0382	I turned	tihrty	thirty	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0383	They know that	Algerua	Algeria	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0384	They're not	suure	sure	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0385	It's not going to be	eeasy	easy	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0386	The dog easily	mkilled	killed	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0387	I	apoprecitae	appreciate	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0388	Did you pay for it	yoursrelf	yourself	lang=en;kind=typo;boundary=?;layout=us-intl;src=synthetic-tatoeba
+en-0389	It didn't cost as	muc	much	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0390	The poems of	HBomer	Homer	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0391	I	waittd	waited	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0392		Tehse	These	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0393	Are you going to eat that	cupcakw	cupcake	lang=en;kind=typo;boundary=?;layout=us-intl;src=synthetic-tatoeba
+en-0394	She knows what she did was a	nkstake	mistake	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0395	I bet you drive the girls	wildd	wild	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0396	I	gound	found	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0397		Damiaj	Damiano	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0398	Some	peoplle	people	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0399	Did you follow me	herre	here	lang=en;kind=typo;boundary=?;layout=us-intl;src=synthetic-tatoeba
+en-0400	You're cuter than your	siater	sister	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0401	He sometimes	sese	sees	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0402	It's a new age, one of urgency, those who can keep pace stay, the rest so long	Akou	Akbou	lang=en;kind=typo;boundary=!;layout=us-intl;src=synthetic-tatoeba
+en-0403		Vladimjir	Vladimir	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0404	Claudio's German Shepherd was pulling him	htrough	through	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0405	Do you ever dream about	flyijg	flying	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0406	Will they be	meetiinhg	meeting	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0407	She begged me to	coome	come	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0408	The soldiers stood at	atteention	attention	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0409	My customers	mever	never	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0410	I won't go	theree	there	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0411	It's already been three months since I came to	Biston	Boston	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0412	All the	swete	sweet	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0413	I'm not	finishwd	finished	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0414	Let's have a tea break	somehere	somewhere	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0415	Did they	ick	kick	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0416	You shouldn't be	rdessed	dressed	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0417	We correct	orthgraphhic	orthographic	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0418	She said	thaat	that	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0419	He held me while I	crried	cried	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0420	They're now on	hteir	their	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0421	He's in	deswperate	desperate	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0422	I'm ashamed of my	donduct	conduct	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0423	The Earth is	jnder	under	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0424	I hope I did	tyat	that	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0425	I was speaking and	thinming	thinking	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0426	If that's what will make you happy, then I don't	wqant	want	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0427	It is on your	desj	desk	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0428	Forgive me, please. I	mant	meant	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0429	My parents get really mad when they	afgue	argue	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0430	I can't stand this	pesro	person	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0431	Since I couldn't pay the rent, I	askked	asked	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0432		Tbhis	This	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0433	Our car broke down and we had to spend the	nigth	night	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0434	We need to get	thks	this	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0435	Miss S. thinks Filipinos should pray in	theiir	their	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0436	Grass now grows on the path that	oncce	once	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0437	We	umst	must	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0438	The chance is small	tgat	that	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0439	Perhaps they can feel the lines with	thheir	their	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0440	They didn't do what you say	theh	they	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0441	They admitted they	wwere	were	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0442		Coulde	Could	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0443	I don't know what	wenr	went	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0444	Are you saying I'm	craay	crazy	lang=en;kind=typo;boundary=?;layout=us-intl;src=synthetic-tatoeba
+en-0445	She	probbably	probably	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0446	The boy who is playing	guiitar	guitar	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0447	I didn't want to stop	edoing	doing	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0448	I had	nthing	nothing	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0449	This ticket holds	gopd	good	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0450	It	maxe	made	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0451	Our interests conflict	woith	with	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0452	You can't	beeat	beat	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0453	It doesn't seem to be all	yhat	that	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0454	If he tells you to	waash	wash	lang=en;kind=typo;boundary=,;layout=us-intl;src=synthetic-tatoeba
+en-0455	He may	yalk	talk	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0456	He promised to	returnh	return	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0457	You'll pay for	htis	this	lang=en;kind=typo;boundary=!;layout=us-intl;src=synthetic-tatoeba
+en-0458	Where do you	seim	swim	lang=en;kind=typo;boundary=?;layout=us-intl;src=synthetic-tatoeba
+en-0459	When I grow up I want to be a	gresat	great	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0460	She admitted	htat	that	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0461	Will you	jand	hand	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0462	I want to go to	Austrtalka	Australia	lang=en;kind=typo;boundary=,;layout=us-intl;src=synthetic-tatoeba
+en-0463	I know that you'd	nefver	never	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0464	Please let me	hedlp	help	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0465	I think we're all	appy	happy	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0466	The stone shines in the	qater	water	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0467	I saw Yoshida for the	fikrst	first	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0468	Why do highlighter	penss	pens	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0469	She	saidd	said	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0470	Kalman built a treehouse deep	iinto	into	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0471	I couldn't	stp	stop	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0472	Martino ran for the	frint	front	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0473	When the boat docked, a man	sytepped	stepped	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0474	I was in the	showr	shower	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0475	They	gangeed	ganged	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0476	Yesterday I saw you at the	congenience	convenience	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0477	This	uded	used	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0478	What sort of dreams	havr	have	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0479		Deos	Does	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0480	I'm waiting for the	irght	right	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0481	Is it	esay	easy	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0482	I don't care	abvout	about	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0483	I've been	savijg	saving	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0484	Why is a turtle on a	skatteboard	skateboard	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0485	You have	thiryy	thirty	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0486	My	fqther	father	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0487	He told me about	wgat	what	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0488	He didn't mention	eeing	seeing	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0489	I want to	lvoe	love	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0490		Payl	Paul	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0491		Whst	What	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0492	I stand by my	wrds	words	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0493	He gave me an	orajge	orange	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0494	Egypt has the best food and the best music in the	Aranb	Arab	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0495	He has a	graet	great	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0496	I	orgot	forgot	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0497	What is it you'd like me to say	exaftly	exactly	lang=en;kind=typo;boundary=?;layout=us-intl;src=synthetic-tatoeba
+en-0498		Alumknum	Aluminum	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0499	So,	whej	when	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0500	How did this	pproject	project	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0501	They couldn't buy	everythng	everything	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0502	I shouldn't	haave	have	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0503	He was	determinwd	determined	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0504	They	neec	need	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0505	Lukas was	stlil	still	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0506	Who do you love	mroe	more	lang=en;kind=typo;boundary=,;layout=us-intl;src=synthetic-tatoeba
+en-0507	My wife is	hoing	going	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0508	Do you love walking	ooutsidw	outside	lang=en;kind=typo;boundary=?;layout=us-intl;src=synthetic-tatoeba
+en-0509	He	mmade	made	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0510	The bananas you brought to me last	jight	night	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0511	That's the	lasg	last	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0512		Russkans	Russians	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0513	She had to leave her abusive	husbamd	husband	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0514	Can you	tak	take	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0515	Why did you spend so much	itme	time	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0516	She	ays	says	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0517		Givd	Give	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0518	He was really	possed	pissed	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0519	I made that	alst	last	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0520	We must focus on what we are becoming, not who we	usef	used	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0521	I hope you'll	nevet	never	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0522	You can't live	hrre	here	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0523	You were lucky to be at the right place at the	rght	right	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0524	Where goes man? Where his heart	ccalls	calls	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0525	Leonid sat there for what felt like an	eterniyty	eternity	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0526	I've come to	hhelp	help	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0527		Nyyamql	Nyamal	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0528	I'm no one's	irlfriend	girlfriend	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0529	A trip by boat takes more	gime	time	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0530	He knows neither	Gerrman	German	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0531	Your lives could be in	dangdr	danger	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0532	May I have some fresh cold	kilk	milk	lang=en;kind=typo;boundary=?;layout=us-intl;src=synthetic-tatoeba
+en-0533	She always has more	thanj	than	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0534	I don't think that I	eserved	deserved	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0535	I	forgott	forgot	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0536	She	triied	tried	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0537	Gorillas can lift up to ten times their	wieghtt	weight	lang=en;kind=typo;boundary=,;layout=us-intl;src=synthetic-tatoeba
+en-0538	I don't give my	eife	wife	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0539	O time, suspend your	fligyt	flight	lang=en;kind=typo;boundary=!;layout=us-intl;src=synthetic-tatoeba
+en-0540	This is	truyl	truly	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0541	A	cocfk	cock	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0542	She was brought up	heere	here	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0543	He was totally	drun	drunk	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0544	They claim	theu	they	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0545	Did	anbody	anybody	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0546	You wouldn't do	tbhat	that	lang=en;kind=typo;boundary=,;layout=us-intl;src=synthetic-tatoeba
+en-0547	We've got	ibgge	bigger	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0548	She sighed and	claspped	clasped	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0549	Turn the knob to	rroll	roll	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0550	This disgraceful act will not go	iunpunished	unpunished	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0551	I'd say that Tagalog is particularly	difficulot	difficult	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0552	Stupidity is no	wxcuse	excuse	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0553	Let's do it straight	zaway	away	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0554	I can't remember the	nzme	name	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0555	The US invaded Iraq and	dismahntled	dismantled	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0556	We	mammed	jammed	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0557	We won't eat	thqat	that	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0558	He wants to learn to	sibg	sing	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0559	I wasn't making a	mmove	move	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0560	Friends admired his	courrage	courage	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0561		Giuve	Give	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0562		Whst	What	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0563	I for one	wekcome	welcome	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0564	The	booys	boys	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0565	Let's go get a hot dog or	somethig	something	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0566		Yesterdayy	Yesterday	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0567	Whose	fult	fault	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0568	I	lkie	like	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0569		Dihner	Dinner	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0570		Jsnos	Janos	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0571	I didn't	haev	have	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0572	Do you still	pklay	play	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0573	We	hvae	have	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0574	It is so	uselses	useless	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0575	I	usede	used	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0576	I'm not a singer. I'm a Berber	etacher	teacher	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0577	We live in the west of	MMunich	Munich	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0578	That cult victimizes people who are	dowj	down	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0579	Financial support is given to	tjem	them	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0580	The red	skkirt	skirt	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0581	They leave	thier	their	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0582	He sort of feels	rhat	that	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0583	I think now is the	rihgt	right	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0584	You still don't do	tyat	that	lang=en;kind=typo;boundary=,;layout=us-intl;src=synthetic-tatoeba
+en-0585	Algeria is relatively	pooor	poor	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0586	Don't be like	thhem	them	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0587	Her dress was	madde	made	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0588	He	hutried	hurried	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0589	I'm	foing	doing	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0590	He was trying to	doistract	distract	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0591	I	kndw	knew	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0592	She didn't	eveh	even	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0593	Experts predict that real estate prices may decline and not recover for	yeasr	years	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0594	I have an	eoectric	electric	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0595	How did	tbat	that	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0596	He spent his entire life on	thzt	that	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0597	These potato chips are a bit too	aslty	salty	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0598	All	thingsd	things	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0599		Anythingg	Anything	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0600	Don't you dare to cut the hair of this	liottle	little	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0601	Bocchus closed the trap behind	Jyugrtha	Jugurtha	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0602	He didn't use to	dirnk	drink	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0603	Do you still go to	cnurch	church	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0604	I knew	tthis	this	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0605	A lot of children live from hand to	moutth	mouth	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0606	I am listening to music in my	roim	room	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0607	Can you	hgear	hear	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0608	She's a music	twacherr	teacher	lang=en;kind=typo;boundary=,;layout=us-intl;src=synthetic-tatoeba
+en-0609	Our family	doctorr	doctor	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0610	He has a lot of	cquaitances	acquaintances	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0611	There are a lot of white Muslims in	thid	this	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0612	Gabriel	openeds	opened	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0613	The figs from her garden taste	fdelicious	delicious	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0614	Algeria is moving slowly but	durely	surely	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0615	I never wanted to hurt	thm	them	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0616	We	eant	want	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0617	She wants to be	kore	more	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0618	Have both of you	alreadyt	already	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0619	I will	ahnd	hand	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0620	It didn't cost us	muhc	much	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0621	Vladimir	webt	went	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0622	At one time I was saying I want to	bedcome	become	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0623	It's not as bad	rigjt	right	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0624	Our mosque has a large	prayerr	prayer	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0625	As I had met him before, I recognized him at	oncee	once	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0626	It seems to me that, apart from native speakers,	noobdy	nobody	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0627	Marriage is one thing and	loe	love	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0628	By	whomm	whom	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0629	We've only	bbeen	been	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0630	Felix investigated the	bbasement	basement	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0631	People are rushing to	sgock	stock	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0632	No one is to	leaev	leave	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0633	Where's the men's	dparrtment	department	lang=en;kind=typo;boundary=?;layout=us-intl;src=synthetic-tatoeba
+en-0634	Don't separate	feom	from	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0635	There's a	shortvut	shortcut	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0636	I	nweeded	needed	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0637	Things may not stay	tnhis	this	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0638	Where are the	thre	three	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0639	I hope you get the money	thaty	that	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0640	The Japanese art of flower	arrangedment	arrangement	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0641	It	clst	cost	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0642	We have no	objectkion	objection	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0643	I know that you're a good	ciach	coach	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0644	Let's wait until	tomoerow	tomorrow	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0645	I quickly saw through his	gae	game	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba
+en-0646		Rlbert	Robert	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0647	My	fathee	father	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0648	I have to write a report for	neext	next	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0649		Gealth	Health	lang=en;kind=typo;layout=us-intl;src=synthetic-tatoeba
+en-0650	I want to apologize to everyone	herew	here	lang=en;kind=typo;boundary=.;layout=us-intl;src=synthetic-tatoeba

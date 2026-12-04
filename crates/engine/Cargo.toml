@@ -1,0 +1,28 @@
+[package]
+name = "engine"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "WinAutocorrect correction engine: EN/FR typos, accents and capitals, never names"
+
+[lib]
+name = "engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "build-data"
+path = "src/bin/build-data.rs"
+
+[[bin]]
+name = "eval"
+path = "src/bin/eval.rs"
+
+[dependencies]
+fst = "0.4"                                   # the lexicon: a memory-mapped map form -> id
+memmap2 = "0.9"                               # binary artifacts mapped at load, paged on demand
+smallvec = "1"                                # candidate lists on the stack
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"                              # eval --json and parameter files
+
+[lints]
+workspace = true

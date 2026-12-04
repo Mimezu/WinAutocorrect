@@ -1,0 +1,8 @@
+# context spike watch ; foreground at start = Wow.exe ; pid 32372
+# UIA ready (CUIAutomation8); timeouts connection/transaction = Some((1000, 1000)) ms; DPI aware = true
+# watch: hooks on EVENT_SYSTEM_FOREGROUND, EVENT_OBJECT_FOCUS, EVENT_OBJECT_LOCATIONCHANGE(OBJID_CARET); overlay=true; Ctrl+C to stop
+[  0.058s] start  Wow.exe                tier3 Window    pw=no  ro=-    pats=-                fw=Win32    focusable=yes before=- vis=- caret=none [uia=- caret2=- msaa=no gui=no] font=-/- ms: focus=48.1 caret=- before=- rect=- font=- vis=- msaa=9.6 gui=0.00 total=58.1 COLD
+[  6.034s] focus  SearchApp.exe          tier1 Edit      pw=no  ro=no   pats=Text+Text2+Value fw=XAML     focusable=yes before=0ch vis=0w/0u/1r(hash 7us) caret=uia-caret@(110,1402 1x25) [uia=uia-caret caret2=yes msaa=no gui=no] font=Segoe UI/11.2 ms: focus=13.6 caret=1.0 before=5.6 rect=4.7 font=0.5 vis=0.7 msaa=0.3 gui=0.02 total=27.4 COLD
+[  8.484s] focus  Discord.exe            tier0 Document  pw=no  ro=yes  pats=Text+Value       fw=Chrome   focusable=yes before=200ch vis=1077w/254u/364r(hash 124us) caret=uia-caret@(614,1330 1x27) [uia=uia-caret caret2=- msaa=yes gui=no] font=gg sans/12.0 ms: focus=1.9 caret=0.4 before=2.1 rect=0.1 font=0.6 vis=871.1 msaa=2.5 gui=0.02 total=896.4 COLD
+# watch: stopped after 10.0s; WinEvent callbacks delivered in total (incl. cursor/window moves we ignore): 440
+# foreground unchanged by us: no (Discord.exe)

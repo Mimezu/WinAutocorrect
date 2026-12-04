@@ -1,0 +1,2 @@
+load_backend: loaded RPC backend from H:\MKOProjects\WinAutocorrect\spikes\bench\dl\llama-cpu\bin\ggml-rpc.dll
+load_backend: loaded CPU backend from H:\MKOProjects\WinAutocorrect\spikes\bench\dl\llama-cpu\bin\ggml-cpu-zen4.dll

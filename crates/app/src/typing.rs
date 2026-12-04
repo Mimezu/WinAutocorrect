@@ -1,0 +1,1053 @@
+//! The keystroke state machine: decoded keys in, actions out. It keeps the word being typed,
+//! the last ~300 characters typed in the field (memory only), the typing stats, the prepared
+//! decision of the engine for the current word, and the last correction (for Backspace undo,
+//! retype reverts and the accept call). It never touches Windows: the engine thread turns its
+//! actions into SendInput and engine calls, and the hook thread uses `hook_verdict` to decide
+//! in microseconds what to swallow.
+//! Rules: a boundary is corrected only when the hook swallowed it (the engine kept up); only
+//! the differing tail of a word is retyped; Backspace as the very next key within 5 s undoes;
+//! no undo after Enter (the line may be gone); any shortcut, navigation key, click or focus
+//! change resets the word and makes the context unknown (no sentence capital after it).
+//! Pure parts (tested): everything here. Doc: docs/APP.md.
+
+use engine::{Context, Decision, FieldKind, Kind, Layout, Reason, TypingStats};
+
+/// Characters of typed text kept per field (the engine reads at most this much).
+pub const BEFORE_CAP: usize = 300;
+/// Backspace undoes a correction only this soon after it.
+pub const UNDO_WINDOW_MS: u64 = 5_000;
+/// Stands for "the text before this is unknown": a comma means mid-sentence, previous word
+/// unknown, so the engine neither capitalises nor reads a previous word.
+const UNKNOWN_MARK: &str = ", ";
+
+/// What the hook decoded for one key-down.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KeyKind {
+    /// The text of the key after the composer; empty for a dead key or a key without a character.
+    Text(String),
+    Enter,
+    Backspace,
+    /// Arrows, Home/End, PgUp/PgDn, Delete, Insert, Tab, Esc.
+    Nav,
+    /// A key with Ctrl, left Alt or Win held.
+    Shortcut,
+    /// A mouse button went down.
+    Mouse,
+    /// IME composition or a layout change: the field is unknown now.
+    Reset,
+}
+
+/// The raw key as the hook saw it, so a swallowed key can be replayed as itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RawKey {
+    pub vk: u32,
+    pub scan: u32,
+    pub extended: bool,
+}
+
+/// One decoded key-down.
+#[derive(Clone, Debug)]
+pub struct KeyIn {
+    /// The hook's sequence number of this key.
+    pub seq: u64,
+    pub t_ms: u64,
+    pub kind: KeyKind,
+    /// The hook swallowed it: an armed boundary, or Backspace while undo was armed.
+    pub swallowed: bool,
+    pub caps_lock: bool,
+    pub raw: RawKey,
+}
+
+impl KeyIn {
+    pub fn new(seq: u64, t_ms: u64, kind: KeyKind) -> KeyIn {
+        KeyIn { seq, t_ms, kind, swallowed: false, caps_lock: false, raw: RawKey::default() }
+    }
+    pub fn swallowed(mut self) -> KeyIn {
+        self.swallowed = true;
+        self
+    }
+}
+
+/// How a swallowed boundary goes back out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Boundary {
+    /// Replayed as the real key (Space, Enter): the app sees the key it expects.
+    Key(RawKey),
+    /// Typed as a character (punctuation): exact whatever happened to Shift meanwhile.
+    Text(char),
+}
+
+/// What the engine thread learns from a word.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Learn {
+    /// A correction stood: the next word started with no undo.
+    Correction { typed: String, corrected: String },
+    /// The user undid a correction (Backspace, or retyped the original at the same spot).
+    Revert { typed: String, corrected: String },
+    /// A word was typed and left alone.
+    WordTyped { word: String, stats: TypingStats },
+}
+
+/// What the engine thread must do.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    /// The hook swallows the boundary that follows the key with this sequence number.
+    Arm(u64),
+    Disarm,
+    /// One SendInput: Backspace × `backspaces`, `insert` as Unicode, then the boundary.
+    Correct { backspaces: usize, insert: String, boundary: Boundary, typed: String, corrected: String, kind: Kind, reason: Reason },
+    /// The boundary was swallowed but nothing changes: send it on.
+    PassBoundary(Boundary),
+    /// Restore what was typed: Backspace × `backspaces`, then `insert` (typed tail + boundary).
+    Undo { backspaces: usize, insert: String, typed: String, corrected: String },
+    /// Backspace was swallowed but there is nothing to undo: send it on.
+    PassBackspace(RawKey),
+    Learn(Learn),
+}
+
+/// Which kinds of change are allowed (the Correction settings page).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Filter {
+    pub typos: bool,
+    pub accents: bool,
+    pub capitals: bool,
+    pub sentence_capitals: bool,
+}
+
+impl Default for Filter {
+    fn default() -> Self {
+        Filter { typos: true, accents: true, capitals: true, sentence_capitals: true }
+    }
+}
+
+impl Filter {
+    /// Leave instead of replacing when the kind is switched off.
+    pub fn apply(&self, d: Decision) -> Decision {
+        let keep = match &d {
+            Decision::Leave => true,
+            Decision::Replace { kind, reason, .. } => match kind {
+                Kind::Rule => true,
+                Kind::Typo | Kind::Split => self.typos,
+                Kind::Accent => self.accents,
+                Kind::Caps => self.capitals && (*reason != Reason::SentenceStart || self.sentence_capitals),
+            },
+        };
+        if keep { d } else { Decision::Leave }
+    }
+}
+
+/// Who answers "would this word change?" (the engine, or a table in tests).
+pub trait Decider {
+    fn decide(&self, ctx: &Context) -> Decision;
+}
+
+impl Decider for engine::Engine {
+    fn decide(&self, ctx: &Context) -> Decision {
+        engine::Engine::decide(self, ctx)
+    }
+}
+
+/// The field being typed in, as the context thread describes it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Field {
+    pub kind: FieldKind,
+    /// The per-app lexicon key (product name).
+    pub app: Option<String>,
+    pub layout: Layout,
+    pub p_fr_prior: Option<f32>,
+}
+
+impl Default for Field {
+    fn default() -> Self {
+        Field { kind: FieldKind::Text, app: None, layout: Layout::UsIntl, p_fr_prior: None }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct WordStats {
+    backspaces: u8,
+    last_t: u64,
+    max_pause: u16,
+}
+
+impl WordStats {
+    fn letter(&mut self, t: u64, first: bool) {
+        if !first {
+            let pause = t.saturating_sub(self.last_t).min(u16::MAX as u64) as u16;
+            self.max_pause = self.max_pause.max(pause);
+        }
+        self.last_t = t;
+    }
+    fn stats(&self) -> TypingStats {
+        TypingStats { backspaces: self.backspaces, max_pause_ms: self.max_pause }
+    }
+}
+
+/// The decision for the word as it stands (the hook was armed with the last key's seq).
+#[derive(Clone, Debug)]
+struct Armed {
+    decision: Decision,
+}
+
+#[derive(Clone, Debug)]
+struct LastCorrection {
+    typed: String,
+    corrected: String,
+    boundary: char,
+    t_ms: u64,
+    /// Absolute position (chars) of the word's first character in the field text.
+    start: usize,
+    /// Backspace as the very next key still undoes it.
+    undo_armed: bool,
+    /// `Learn::Correction` was emitted (the next word started).
+    accepted: bool,
+}
+
+/// The machine.
+pub struct Machine {
+    field: Field,
+    incognito: bool,
+    filter: Filter,
+    /// Text typed in the field, the last `BEFORE_CAP` chars; `base` chars were dropped in front.
+    before: Vec<char>,
+    base: usize,
+    /// The text before `before` is unknown (after a reset): a neutral marker is prepended.
+    unknown: bool,
+    word: Vec<char>,
+    word_start: usize,
+    stats: WordStats,
+    armed: Option<Armed>,
+    last: Option<LastCorrection>,
+    ctx_buf: String,
+    typed_buf: String,
+}
+
+impl Default for Machine {
+    fn default() -> Self {
+        Machine::new()
+    }
+}
+
+/// A character that belongs to a word (letters, digits, apostrophes, hyphens, and the symbols
+/// that make a token the engine leaves alone: e-mail addresses, paths, tags).
+pub fn is_word_char(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '\'' | '’' | '-' | '_' | '@' | '/' | '\\' | '#' | '&' | '+' | '*' | '=' | '~' | '^' | '%' | '$' | '|' | '<' | '>')
+}
+
+/// A key the hook may swallow as the boundary of an armed word. The machine ends a word on any
+/// non-word character; these are the ones worth a correction (Enter is handled by its key).
+pub fn is_boundary_char(c: char) -> bool {
+    matches!(c, ' ' | '\n' | '\r' | '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '»' | '"' | '”' | '…')
+}
+
+impl Machine {
+    pub fn new() -> Machine {
+        Machine {
+            field: Field::default(),
+            incognito: false,
+            filter: Filter::default(),
+            before: Vec::new(),
+            base: 0,
+            unknown: true,
+            word: Vec::new(),
+            word_start: 0,
+            stats: WordStats::default(),
+            armed: None,
+            last: None,
+            ctx_buf: String::new(),
+            typed_buf: String::new(),
+        }
+    }
+
+    pub fn set_filter(&mut self, f: Filter) {
+        self.filter = f;
+    }
+
+    pub fn set_incognito(&mut self, on: bool) {
+        self.incognito = on;
+    }
+
+    pub fn field(&self) -> &Field {
+        &self.field
+    }
+
+    /// The layout changed under the same field (Win+Space).
+    pub fn set_layout(&mut self, layout: Layout) {
+        self.field.layout = layout;
+    }
+
+    /// The word being typed, as typed.
+    pub fn word(&self) -> String {
+        self.word.iter().collect()
+    }
+
+    /// The text typed in the field so far (what the engine sees as `before` plus the word).
+    pub fn text(&self) -> String {
+        self.before.iter().collect()
+    }
+
+    /// The field's length in characters when the model has followed it since it was empty
+    /// (an empty field at focus, or Enter in a chat box); None after a reset, when the text
+    /// before what was typed is unknown.
+    pub fn field_len(&self) -> Option<usize> {
+        (!self.unknown).then(|| self.abs_len())
+    }
+
+    /// Focus landed in a field: everything resets. `empty`: the caret is at the start of an
+    /// empty field (the first word takes a sentence capital); `None` = unknown.
+    pub fn focus(&mut self, field: Field, empty: Option<bool>, out: &mut Vec<Action>) {
+        self.field = field;
+        self.accept_pending(out);
+        self.before.clear();
+        self.base = 0;
+        self.unknown = empty != Some(true);
+        self.clear_word();
+        self.last = None;
+    }
+
+    /// Feed one key. Actions go to `out` in order.
+    pub fn key(&mut self, k: KeyIn, d: &dyn Decider, out: &mut Vec<Action>) {
+        match k.kind.clone() {
+            KeyKind::Text(s) => {
+                if k.swallowed {
+                    // the boundary of an armed word: one character, or nothing useful
+                    match s.chars().next() {
+                        Some(c) if !is_word_char(c) => self.end_word(c, &k, d, out),
+                        _ => out.push(Action::PassBoundary(Boundary::Key(k.raw))),
+                    }
+                    return;
+                }
+                if s.is_empty() {
+                    // a dead key or a key without a character: the hook disarmed on it
+                    self.disarm_key();
+                    return;
+                }
+                for c in s.chars() {
+                    if is_word_char(c) {
+                        self.letter(c, &k, d, out);
+                    } else {
+                        self.end_word(c, &k, d, out);
+                    }
+                }
+            }
+            KeyKind::Enter => self.end_word('\n', &k, d, out),
+            KeyKind::Backspace => self.backspace(&k, d, out),
+            KeyKind::Nav | KeyKind::Shortcut | KeyKind::Mouse | KeyKind::Reset => self.reset(out),
+        }
+    }
+
+    /// A correction was skipped by the engine thread after all (the field changed under us):
+    /// the model follows the field, which kept the typed word.
+    pub fn correction_skipped(&mut self, typed: &str, corrected: &str) {
+        let before: String = self.before.iter().collect();
+        if let Some(last) = &self.last
+            && last.typed == typed
+            && last.corrected == corrected
+        {
+            let n = corrected.chars().count() + 1;
+            let b = last.boundary;
+            let cut = before.chars().count().saturating_sub(n);
+            self.before.truncate(cut);
+            self.before.extend(typed.chars());
+            self.before.push(b);
+            self.last = None;
+        }
+    }
+
+    fn disarm_key(&mut self) {
+        self.armed = None;
+        if let Some(l) = &mut self.last {
+            l.undo_armed = false;
+        }
+    }
+
+    fn clear_word(&mut self) {
+        self.word.clear();
+        self.stats = WordStats::default();
+        self.armed = None;
+    }
+
+    fn accept_pending(&mut self, out: &mut Vec<Action>) {
+        if let Some(l) = &mut self.last
+            && !l.accepted
+        {
+            l.accepted = true;
+            l.undo_armed = false;
+            if !self.incognito {
+                out.push(Action::Learn(Learn::Correction { typed: l.typed.clone(), corrected: l.corrected.clone() }));
+            }
+        }
+    }
+
+    fn reset(&mut self, out: &mut Vec<Action>) {
+        self.accept_pending(out);
+        self.before.clear();
+        self.base = 0;
+        self.unknown = true;
+        self.clear_word();
+        self.last = None;
+    }
+
+    fn push_before(&mut self, c: char) {
+        self.before.push(c);
+        if self.before.len() > BEFORE_CAP {
+            let drop = self.before.len() - BEFORE_CAP;
+            self.before.drain(..drop);
+            self.base += drop;
+        }
+    }
+
+    fn abs_len(&self) -> usize {
+        self.base + self.before.len()
+    }
+
+    fn letter(&mut self, c: char, k: &KeyIn, d: &dyn Decider, out: &mut Vec<Action>) {
+        let first = self.word.is_empty();
+        if first {
+            self.accept_pending(out);
+            self.word_start = self.abs_len();
+        } else if let Some(l) = &mut self.last {
+            l.undo_armed = false;
+        }
+        self.stats.letter(k.t_ms, first);
+        self.word.push(c);
+        self.push_before(c);
+        self.decide(k.seq, k.caps_lock, d, out);
+    }
+
+    /// Run the engine on the word as it stands and arm the hook when it would change.
+    fn decide(&mut self, seq: u64, caps_lock: bool, d: &dyn Decider, out: &mut Vec<Action>) {
+        let n = self.word.len();
+        self.ctx_buf.clear();
+        if self.unknown {
+            self.ctx_buf.push_str(UNKNOWN_MARK);
+        }
+        self.ctx_buf.extend(self.before[..self.before.len() - n].iter());
+        self.typed_buf.clear();
+        self.typed_buf.extend(self.word.iter());
+        let ctx = Context {
+            before: &self.ctx_buf,
+            typed: &self.typed_buf,
+            boundary: ' ',
+            layout: self.field.layout,
+            field: self.field.kind,
+            caps_lock,
+            stats: Some(self.stats.stats()),
+            window_words: None,
+            app: self.field.app.as_deref(),
+            p_fr_prior: self.field.p_fr_prior,
+        };
+        let decision = self.filter.apply(d.decide(&ctx));
+        if decision.is_replace() {
+            out.push(Action::Arm(seq));
+            self.armed = Some(Armed { decision });
+        } else {
+            self.armed = None;
+        }
+    }
+
+    fn end_word(&mut self, c: char, k: &KeyIn, _d: &dyn Decider, out: &mut Vec<Action>) {
+        let boundary = if c == ' ' || c == '\n' { Boundary::Key(k.raw) } else { Boundary::Text(c) };
+        if self.word.is_empty() {
+            if k.swallowed {
+                out.push(Action::PassBoundary(boundary));
+            }
+            self.disarm_key();
+            self.push_boundary(c);
+            return;
+        }
+        let typed: String = self.word.iter().collect();
+        // a retype revert: the corrected word was deleted and the original typed at the same spot
+        let retype = self.last.as_ref().is_some_and(|l| l.start == self.word_start && l.typed == typed);
+        if retype {
+            let l = self.last.take().unwrap();
+            if !self.incognito {
+                out.push(Action::Learn(Learn::Revert { typed: l.typed, corrected: l.corrected }));
+            }
+            if k.swallowed {
+                out.push(Action::PassBoundary(boundary));
+            }
+            self.clear_word();
+            self.push_boundary(c);
+            return;
+        }
+        // (the hook swallowed only if the armed seq was the last decoded key: the machine's
+        // armed decision is for this very word)
+        let armed = self.armed.take();
+        let decision = if k.swallowed { armed.map(|a| a.decision) } else { None };
+        if let Some(Decision::Replace { text, kind, reason, .. }) = decision {
+            let corrected = text;
+            let prefix = common_prefix(&typed, &corrected);
+            let backspaces = typed.chars().count() - prefix;
+            let mut insert: String = corrected.chars().skip(prefix).collect();
+            if let Boundary::Text(b) = boundary {
+                insert.push(b);
+            }
+            // the model follows the field
+            let cut = self.before.len() - self.word.len();
+            self.before.truncate(cut);
+            for ch in corrected.chars() {
+                self.push_before(ch);
+            }
+            self.last = Some(LastCorrection { typed: typed.clone(), corrected: corrected.clone(), boundary: c, t_ms: k.t_ms, start: self.word_start, undo_armed: c != '\n', accepted: false });
+            out.push(Action::Correct { backspaces, insert, boundary, typed, corrected, kind, reason });
+        } else {
+            self.accept_pending(out);
+            if !self.incognito {
+                out.push(Action::Learn(Learn::WordTyped { word: typed, stats: self.stats.stats() }));
+            }
+            if k.swallowed {
+                out.push(Action::PassBoundary(boundary));
+            }
+            self.last = None;
+        }
+        self.clear_word();
+        self.push_boundary(c);
+    }
+
+    fn push_boundary(&mut self, c: char) {
+        if c == '\n' && self.field.kind == FieldKind::Chat {
+            // Enter sent the message: the box is empty now
+            self.before.clear();
+            self.base = 0;
+            self.unknown = false;
+            if let Some(l) = &mut self.last {
+                l.undo_armed = false;
+            }
+            return;
+        }
+        self.push_before(c);
+    }
+
+    fn backspace(&mut self, k: &KeyIn, d: &dyn Decider, out: &mut Vec<Action>) {
+        if k.swallowed {
+            let undo = self.last.as_ref().is_some_and(|l| l.undo_armed && !l.accepted && k.t_ms.saturating_sub(l.t_ms) <= UNDO_WINDOW_MS);
+            if undo {
+                let l = self.last.take().unwrap();
+                let prefix = common_prefix(&l.typed, &l.corrected);
+                let backspaces = l.corrected.chars().count() - prefix + 1;
+                let mut insert: String = l.typed.chars().skip(prefix).collect();
+                insert.push(l.boundary);
+                let cut = self.before.len().saturating_sub(l.corrected.chars().count() + 1);
+                self.before.truncate(cut);
+                for ch in l.typed.chars().chain(std::iter::once(l.boundary)) {
+                    self.push_before(ch);
+                }
+                self.clear_word();
+                out.push(Action::Undo { backspaces, insert, typed: l.typed.clone(), corrected: l.corrected.clone() });
+                if !self.incognito {
+                    out.push(Action::Learn(Learn::Revert { typed: l.typed, corrected: l.corrected }));
+                }
+                return;
+            }
+            out.push(Action::PassBackspace(k.raw));
+        }
+        self.disarm_key();
+        if !self.word.is_empty() {
+            self.word.pop();
+            self.before.pop();
+            self.stats.backspaces = self.stats.backspaces.saturating_add(1);
+        } else if self.before.pop().is_some() {
+            // deleting into earlier text: the word is whatever word characters now end the field
+            let mut n = 0;
+            while n < self.before.len() && is_word_char(self.before[self.before.len() - 1 - n]) {
+                n += 1;
+            }
+            self.word = self.before[self.before.len() - n..].to_vec();
+            self.word_start = self.abs_len() - n;
+            self.stats.backspaces = self.stats.backspaces.saturating_add(1);
+            self.stats.last_t = k.t_ms;
+        }
+        if self.word.is_empty() {
+            self.stats = WordStats::default();
+            self.armed = None;
+        } else {
+            // the word changed: decide again, so "tehx" Backspace Space still corrects "teh"
+            self.decide(k.seq, k.caps_lock, d, out);
+        }
+    }
+}
+
+/// Length in chars of the common prefix.
+pub fn common_prefix(a: &str, b: &str) -> usize {
+    a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count()
+}
+
+// --- the hook's decision, as a pure function -------------------------------------------------
+
+/// What the hook knows when a real key goes down.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HookState {
+    /// Sequence number the engine armed (`u64::MAX` = none).
+    pub armed_seq: u64,
+    /// Sequence number of the last decoded key-down.
+    pub last_char_seq: u64,
+    pub undo_armed: bool,
+    /// A correction is in flight.
+    pub holding: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HookVerdict {
+    Pass,
+    /// Queue it; the engine thread replays it after the correction.
+    Hold,
+    SwallowBoundary,
+    SwallowUndo,
+    Shortcut,
+}
+
+/// The one decision the hook makes for a real key-down. `boundary`: the key is Enter or decoded
+/// to a boundary character. `replay`: the key is one of ours coming back (never held again).
+pub fn hook_verdict(st: &HookState, boundary: bool, backspace: bool, shortcut: bool, replay: bool) -> HookVerdict {
+    if st.holding && !replay {
+        return HookVerdict::Hold;
+    }
+    if shortcut {
+        return HookVerdict::Shortcut;
+    }
+    if boundary && st.armed_seq != u64::MAX && st.armed_seq == st.last_char_seq {
+        return HookVerdict::SwallowBoundary;
+    }
+    if backspace && st.undo_armed {
+        return HookVerdict::SwallowUndo;
+    }
+    HookVerdict::Pass
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    /// A table of corrections: typed (lowercase) -> corrected.
+    struct Table(HashMap<&'static str, (&'static str, Kind, Reason)>);
+
+    impl Decider for Table {
+        fn decide(&self, ctx: &Context) -> Decision {
+            let lower = ctx.typed.to_lowercase();
+            if let Some((to, kind, reason)) = self.0.get(lower.as_str()) {
+                return Decision::Replace { text: to.to_string(), kind: *kind, confidence: 0.9, reason: *reason };
+            }
+            // a sentence capital when the engine sees a sentence start
+            if ctx.before.trim().is_empty() || ctx.before.trim_end().ends_with(['.', '\n']) {
+                let mut cs = ctx.typed.chars();
+                if let Some(f) = cs.next()
+                    && f.is_lowercase()
+                    && ctx.typed.chars().count() > 2
+                {
+                    let text: String = f.to_uppercase().chain(cs).collect();
+                    return Decision::Replace { text, kind: Kind::Caps, confidence: 0.9, reason: Reason::SentenceStart };
+                }
+            }
+            Decision::Leave
+        }
+    }
+
+    fn table() -> Table {
+        let mut m = HashMap::new();
+        m.insert("teh", ("the", Kind::Typo, Reason::Distance1));
+        m.insert("ecole", ("école", Kind::Accent, Reason::AccentSkeleton));
+        m.insert("thorne", ("Throne", Kind::Typo, Reason::Distance1));
+        m.insert("ios", ("iOS", Kind::Caps, Reason::ForcedCasing));
+        Table(m)
+    }
+
+    /// A tiny driver: types text through the machine with a hook model, applying the actions
+    /// to a fake field. Keys arrive 100 ms apart unless the test moves the clock.
+    struct Drive {
+        m: Machine,
+        d: Table,
+        seq: u64,
+        t: u64,
+        hook: HookState,
+        field: String,
+        actions: Vec<Action>,
+    }
+
+    impl Drive {
+        fn new() -> Drive {
+            let mut m = Machine::new();
+            let mut out = vec![];
+            m.focus(Field::default(), Some(true), &mut out);
+            Drive { m, d: table(), seq: 0, t: 0, hook: HookState { armed_seq: u64::MAX, ..Default::default() }, field: String::new(), actions: vec![] }
+        }
+
+        fn feed(&mut self, kind: KeyKind) {
+            self.seq += 1;
+            self.t += 100;
+            let decoded = matches!(kind, KeyKind::Text(_) | KeyKind::Enter | KeyKind::Backspace);
+            let boundary = match &kind {
+                KeyKind::Enter => true,
+                KeyKind::Text(s) => s.chars().next().is_some_and(is_boundary_char),
+                _ => false,
+            };
+            let v = hook_verdict(&self.hook, boundary, kind == KeyKind::Backspace, kind == KeyKind::Shortcut, false);
+            // the hook's own bookkeeping
+            self.hook.undo_armed = false;
+            if decoded {
+                self.hook.last_char_seq = self.seq;
+            }
+            let swallowed = matches!(v, HookVerdict::SwallowBoundary | HookVerdict::SwallowUndo);
+            if !swallowed {
+                self.hook.armed_seq = u64::MAX;
+                // the app gets the key
+                match &kind {
+                    KeyKind::Text(s) => self.field.push_str(s),
+                    KeyKind::Enter => self.field.push('\n'),
+                    KeyKind::Backspace => {
+                        self.field.pop();
+                    }
+                    _ => {}
+                }
+            }
+            // (the real key the hook saw: vk 13 is Enter, 32 is Space)
+            let vk = if kind == KeyKind::Enter { 13 } else { 32 };
+            let k = KeyIn { seq: self.seq, t_ms: self.t, kind, swallowed, caps_lock: false, raw: RawKey { vk, scan: 7, extended: false } };
+            let mut out = vec![];
+            self.m.key(k, &self.d, &mut out);
+            let key_char = |r: &RawKey| if r.vk == 13 { '\n' } else { ' ' };
+            for a in &out {
+                match a {
+                    Action::Arm(s) => self.hook.armed_seq = *s,
+                    Action::Disarm => self.hook.armed_seq = u64::MAX,
+                    Action::Correct { backspaces, insert, boundary, .. } => {
+                        self.hook.armed_seq = u64::MAX;
+                        for _ in 0..*backspaces {
+                            self.field.pop();
+                        }
+                        self.field.push_str(insert);
+                        if let Boundary::Key(r) = boundary {
+                            self.field.push(key_char(r));
+                        }
+                        self.hook.undo_armed = true;
+                    }
+                    Action::PassBoundary(b) => match b {
+                        Boundary::Key(r) => self.field.push(key_char(r)),
+                        Boundary::Text(c) => self.field.push(*c),
+                    },
+                    Action::Undo { backspaces, insert, .. } => {
+                        for _ in 0..*backspaces {
+                            self.field.pop();
+                        }
+                        self.field.push_str(insert);
+                    }
+                    Action::PassBackspace(_) => {
+                        self.field.pop();
+                    }
+                    Action::Learn(_) => {}
+                }
+            }
+            self.actions.extend(out);
+        }
+
+        fn type_str(&mut self, s: &str) {
+            for c in s.chars() {
+                match c {
+                    '\n' => self.feed(KeyKind::Enter),
+                    '\u{8}' => self.feed(KeyKind::Backspace),
+                    _ => self.feed(KeyKind::Text(c.to_string())),
+                }
+            }
+        }
+
+        fn learns(&self) -> Vec<Learn> {
+            self.actions.iter().filter_map(|a| if let Action::Learn(l) = a { Some(l.clone()) } else { None }).collect()
+        }
+
+        fn corrections(&self) -> usize {
+            self.actions.iter().filter(|a| matches!(a, Action::Correct { .. })).count()
+        }
+    }
+
+    #[test]
+    fn a_typo_is_corrected_at_the_space_with_only_the_differing_tail() {
+        let mut d = Drive::new();
+        d.type_str("teh ");
+        assert_eq!(d.field, "the ");
+        let c = d.actions.iter().find(|a| matches!(a, Action::Correct { .. })).unwrap();
+        match c {
+            Action::Correct { backspaces, insert, boundary, typed, corrected, .. } => {
+                assert_eq!(*backspaces, 2, "t stays, eh goes");
+                assert_eq!(insert, "he");
+                assert!(matches!(boundary, Boundary::Key(_)), "the space is replayed as the real key");
+                assert_eq!(typed, "teh");
+                assert_eq!(corrected, "the");
+            }
+            _ => unreachable!(),
+        }
+        assert_eq!(d.m.text(), "the ");
+    }
+
+    #[test]
+    fn a_word_left_alone_is_learned_as_typed_with_its_stats() {
+        let mut d = Drive::new();
+        // (after a click the sentence start is unknown: no capital for the fake to add)
+        d.feed(KeyKind::Mouse);
+        d.type_str("cat ");
+        assert_eq!(d.field, "cat ");
+        assert_eq!(d.corrections(), 0);
+        assert_eq!(d.learns(), vec![Learn::WordTyped { word: "cat".into(), stats: TypingStats { backspaces: 0, max_pause_ms: 100 } }]);
+    }
+
+    #[test]
+    fn the_hook_swallows_only_the_boundary_right_after_the_armed_letter() {
+        let st = HookState { armed_seq: 5, last_char_seq: 5, undo_armed: false, holding: false };
+        assert_eq!(hook_verdict(&st, true, false, false, false), HookVerdict::SwallowBoundary);
+        let late = HookState { armed_seq: 5, last_char_seq: 6, ..st };
+        assert_eq!(hook_verdict(&late, true, false, false, false), HookVerdict::Pass, "a key came between: the engine fell behind");
+        assert_eq!(hook_verdict(&st, false, false, false, false), HookVerdict::Pass, "a letter is never swallowed");
+        let none = HookState { armed_seq: u64::MAX, last_char_seq: u64::MAX, ..st };
+        assert_eq!(hook_verdict(&none, true, false, false, false), HookVerdict::Pass);
+        assert_eq!(hook_verdict(&st, true, false, true, false), HookVerdict::Shortcut, "Ctrl+Space is a shortcut");
+        let undo = HookState { undo_armed: true, ..none };
+        assert_eq!(hook_verdict(&undo, false, true, false, false), HookVerdict::SwallowUndo);
+        assert_eq!(hook_verdict(&none, false, true, false, false), HookVerdict::Pass, "a plain Backspace");
+        let holding = HookState { holding: true, ..st };
+        assert_eq!(hook_verdict(&holding, false, false, false, false), HookVerdict::Hold);
+        let replaying = HookState { holding: true, ..none };
+        assert_eq!(hook_verdict(&replaying, true, false, false, true), HookVerdict::Pass, "a replayed key is never held again");
+    }
+
+    #[test]
+    fn a_boundary_the_hook_did_not_swallow_corrects_nothing() {
+        let mut d = Drive::new();
+        d.type_str("teh");
+        // the engine fell behind: pretend the hook saw another key
+        d.hook.last_char_seq += 1;
+        d.feed(KeyKind::Text(" ".into()));
+        assert_eq!(d.field, "teh ");
+        assert_eq!(d.corrections(), 0);
+        assert!(matches!(d.learns()[0], Learn::WordTyped { .. }));
+    }
+
+    #[test]
+    fn punctuation_is_typed_as_text_and_enter_is_replayed_as_the_key() {
+        let mut d = Drive::new();
+        d.type_str("teh.");
+        assert_eq!(d.field, "the.");
+        match d.actions.iter().find(|a| matches!(a, Action::Correct { .. })).unwrap() {
+            Action::Correct { insert, boundary, .. } => {
+                assert_eq!(insert, "he.");
+                assert_eq!(*boundary, Boundary::Text('.'));
+            }
+            _ => unreachable!(),
+        }
+        let mut d = Drive::new();
+        d.type_str("teh\n");
+        assert_eq!(d.field, "the\n");
+        match d.actions.iter().find(|a| matches!(a, Action::Correct { .. })).unwrap() {
+            Action::Correct { insert, boundary, .. } => {
+                assert_eq!(insert, "he");
+                assert!(matches!(boundary, Boundary::Key(_)));
+            }
+            _ => unreachable!(),
+        }
+        // no undo after Enter: the line may be gone
+        d.feed(KeyKind::Backspace);
+        assert!(d.actions.iter().all(|a| !matches!(a, Action::Undo { .. })));
+        assert_eq!(d.field, "the");
+    }
+
+    #[test]
+    fn backspace_right_after_a_correction_restores_what_was_typed() {
+        let mut d = Drive::new();
+        d.type_str("teh ");
+        assert_eq!(d.field, "the ");
+        d.feed(KeyKind::Backspace);
+        assert_eq!(d.field, "teh ", "the typed word and the space come back");
+        assert_eq!(d.m.text(), "teh ");
+        match d.actions.iter().find(|a| matches!(a, Action::Undo { .. })).unwrap() {
+            Action::Undo { backspaces, insert, .. } => {
+                assert_eq!(*backspaces, 3, "he + space");
+                assert_eq!(insert, "eh ");
+            }
+            _ => unreachable!(),
+        }
+        assert_eq!(d.learns(), vec![Learn::Revert { typed: "teh".into(), corrected: "the".into() }]);
+        // an undo is not undoable
+        d.feed(KeyKind::Backspace);
+        assert_eq!(d.field, "teh");
+        assert_eq!(d.actions.iter().filter(|a| matches!(a, Action::Undo { .. })).count(), 1);
+    }
+
+    #[test]
+    fn backspace_after_five_seconds_is_a_plain_backspace() {
+        let mut d = Drive::new();
+        d.type_str("teh ");
+        d.t += UNDO_WINDOW_MS;
+        d.feed(KeyKind::Backspace);
+        assert_eq!(d.field, "the");
+        assert!(d.actions.iter().any(|a| matches!(a, Action::PassBackspace(_))));
+        assert!(d.learns().iter().all(|l| !matches!(l, Learn::Revert { .. })));
+    }
+
+    #[test]
+    fn the_next_word_accepts_the_correction_once() {
+        let mut d = Drive::new();
+        d.type_str("teh cat ");
+        let accepts: Vec<_> = d.learns().into_iter().filter(|l| matches!(l, Learn::Correction { .. })).collect();
+        assert_eq!(accepts, vec![Learn::Correction { typed: "teh".into(), corrected: "the".into() }]);
+        // and Backspace is no longer an undo
+        d.feed(KeyKind::Backspace);
+        assert_eq!(d.field, "the cat");
+    }
+
+    #[test]
+    fn retyping_the_original_at_the_same_spot_is_a_revert() {
+        let mut d = Drive::new();
+        d.type_str("teh x");
+        assert_eq!(d.field, "the x");
+        // delete back through the correction (not the very next key: plain backspaces)
+        d.type_str("\u{8}\u{8}\u{8}\u{8}\u{8}");
+        assert_eq!(d.field, "");
+        d.type_str("teh ");
+        assert_eq!(d.field, "teh ", "the retyped original stays");
+        assert!(d.learns().contains(&Learn::Revert { typed: "teh".into(), corrected: "the".into() }));
+        // the next time the engine arms again (a fresh table knows nothing of the revert); fine
+    }
+
+    #[test]
+    fn shortcuts_navigation_and_clicks_reset_the_word() {
+        for kind in [KeyKind::Shortcut, KeyKind::Nav, KeyKind::Mouse, KeyKind::Reset] {
+            let mut d = Drive::new();
+            d.type_str("teh");
+            d.feed(kind.clone());
+            d.feed(KeyKind::Text(" ".into()));
+            assert_eq!(d.corrections(), 0, "{kind:?}");
+            assert_eq!(d.field, "teh ", "{kind:?}");
+            assert_eq!(d.m.text(), " ", "{kind:?}: the model forgot the field");
+        }
+    }
+
+    #[test]
+    fn after_a_reset_the_sentence_start_is_unknown_so_nothing_is_capitalised() {
+        let mut d = Drive::new();
+        d.type_str("hello ");
+        assert_eq!(d.field, "Hello ", "an empty field starts a sentence");
+        d.feed(KeyKind::Mouse);
+        d.type_str("hello ");
+        assert_eq!(d.field, "Hello hello ", "after a click we do not know where we are");
+        d.type_str("one. two ");
+        assert_eq!(d.field, "Hello hello one. Two ");
+    }
+
+    #[test]
+    fn a_dead_key_disarms_without_a_boundary() {
+        let mut d = Drive::new();
+        d.type_str("teh");
+        d.feed(KeyKind::Text(String::new()));
+        assert_eq!(d.hook.armed_seq, u64::MAX);
+        d.feed(KeyKind::Text(" ".into()));
+        assert_eq!(d.corrections(), 0);
+    }
+
+    #[test]
+    fn deleting_a_letter_and_ending_the_word_still_corrects_it() {
+        let mut d = Drive::new();
+        d.type_str("tehx\u{8} ");
+        assert_eq!(d.field, "the ");
+        let stats = d.learns().iter().find_map(|l| if let Learn::WordTyped { .. } = l { Some(()) } else { None });
+        assert!(stats.is_none(), "a corrected word is not learned as typed");
+    }
+
+    #[test]
+    fn typing_stats_count_backspaces_and_the_longest_pause() {
+        let mut d = Drive::new();
+        d.feed(KeyKind::Mouse);
+        d.type_str("ca");
+        d.t += 2000;
+        d.type_str("ts\u{8} ");
+        match &d.learns()[0] {
+            Learn::WordTyped { word, stats } => {
+                assert_eq!(word, "cat");
+                assert_eq!(stats.backspaces, 1);
+                assert_eq!(stats.max_pause_ms, 2100);
+                assert!(!stats.confident());
+            }
+            l => panic!("{l:?}"),
+        }
+    }
+
+    #[test]
+    fn incognito_corrects_but_learns_nothing() {
+        let mut d = Drive::new();
+        d.m.set_incognito(true);
+        d.type_str("teh cat ");
+        assert_eq!(d.field, "the cat ");
+        assert!(d.learns().is_empty());
+        d.feed(KeyKind::Backspace);
+        assert!(d.learns().is_empty());
+    }
+
+    #[test]
+    fn the_filter_switches_kinds_off() {
+        let mut d = Drive::new();
+        d.m.set_filter(Filter { capitals: false, ..Filter::default() });
+        d.type_str("hello teh ios ");
+        assert_eq!(d.field, "hello the ios ");
+        let mut d = Drive::new();
+        d.m.set_filter(Filter { typos: false, ..Filter::default() });
+        d.type_str("hello teh ");
+        assert_eq!(d.field, "Hello teh ");
+        let mut d = Drive::new();
+        d.m.set_filter(Filter { sentence_capitals: false, ..Filter::default() });
+        d.type_str("hello ios ");
+        assert_eq!(d.field, "hello iOS ");
+    }
+
+    #[test]
+    fn the_before_text_is_capped_and_positions_survive_the_trim() {
+        let mut d = Drive::new();
+        for _ in 0..40 {
+            d.type_str("word word ");
+        }
+        assert_eq!(d.m.text().chars().count(), BEFORE_CAP);
+        d.type_str("teh x\u{8}\u{8}\u{8}\u{8}\u{8}teh ");
+        assert!(d.learns().contains(&Learn::Revert { typed: "teh".into(), corrected: "the".into() }));
+    }
+
+    #[test]
+    fn in_a_chat_field_enter_empties_the_box() {
+        let mut d = Drive::new();
+        let mut out = vec![];
+        d.m.focus(Field { kind: FieldKind::Chat, ..Field::default() }, Some(true), &mut out);
+        d.type_str("hello\nthere ");
+        assert_eq!(d.field, "Hello\nThere ");
+        assert_eq!(d.m.text(), "There ", "the sent line is gone from the model");
+        // the WoW link's length check: known after Enter emptied the box, unknown after a reset
+        assert_eq!(d.m.field_len(), Some(6));
+        d.type_str("teh");
+        assert_eq!(d.m.field_len(), Some(9), "the word counts");
+        d.feed(KeyKind::Mouse);
+        assert_eq!(d.m.field_len(), None, "a click: the text before the caret is unknown");
+        d.type_str("x");
+        assert_eq!(d.m.field_len(), None);
+    }
+
+    #[test]
+    fn a_swallowed_boundary_with_nothing_to_correct_passes() {
+        let mut d = Drive::new();
+        d.type_str("teh");
+        // the engine thread skipped the correction because the field changed: the machine is told
+        d.hook.armed_seq = d.seq; // (the hook will swallow)
+        d.feed(KeyKind::Text(" ".into()));
+        assert_eq!(d.field, "the ");
+        d.m.correction_skipped("teh", "the");
+        assert_eq!(d.m.text(), "teh ");
+    }
+
+    #[test]
+    fn word_and_boundary_characters_are_what_the_engine_expects() {
+        for c in ['a', 'é', '9', '\'', '’', '-', '_', '@', '/'] {
+            assert!(is_word_char(c), "{c}");
+        }
+        for c in [' ', '\n', '.', ',', ';', ':', '!', '?', ')', '"', '»'] {
+            assert!(!is_word_char(c) && is_boundary_char(c), "{c}");
+        }
+        assert!(!is_boundary_char('('), "an opener ends a word but is not worth a correction");
+        assert_eq!(common_prefix("teh", "the"), 1);
+        assert_eq!(common_prefix("école", "ecole"), 0);
+        assert_eq!(common_prefix("ecole", "école"), 0);
+    }
+}
