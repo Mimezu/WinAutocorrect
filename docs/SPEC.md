@@ -168,7 +168,7 @@ Your own WoW names score 10.4 per 1,000 on first sighting (short names one lette
 
 ### 6.2 Your words and spellings
 
-- **Confident use:** an unknown word typed unchanged 3 times across 2+ sessions joins your dictionary with its casing.
+- ~~**Confident use:** an unknown word typed unchanged 3 times across 2+ sessions joins your dictionary with its casing.~~ **Dropped 2026-12-06 (your decision):** typing alone teaches nothing; a word becomes yours only when you undo its correction (the reverts above) or put it in your list. Fast typing was no proof: `tyo` was learned that way.
 - **Your casing:** after 2 sightings, "BridgeControl", "iOS", "WoW" are kept that way (only outside code-like tokens).
 - **Your fixes:** if you fix the same typo the same way 3 times, it offers to add the rule.
 - **Explicit lists**, plain text, editable in the app or by hand:

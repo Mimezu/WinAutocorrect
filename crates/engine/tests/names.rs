@@ -106,8 +106,28 @@ fn thorne_at_a_sentence_start_is_the_documented_hard_case_and_reverts_make_it_st
 }
 
 #[test]
+fn typing_alone_teaches_nothing_by_default() {
+    let mut e = engine();
+    for _ in 0..6 {
+        e.on_word_typed("tyo", Some(TypingStats::default()), Some("Claude"));
+    }
+    assert!(!e.personal().is_user_or_learned_word("tyo"));
+    let (_, trace) = e.explain(&Context::new("the app ", "tyo"));
+    assert!(!matches!(trace.gate, Some(engine::gates::Gate::PersonalWord | engine::gates::Gate::SessionWord | engine::gates::Gate::AppWord)), "{:?}", trace.gate);
+    // a word learned that way before is dropped at the next session start; an undone one stays
+    e.personal_mut().add_learned("tyo", engine::personal::Source::ConfidentUse, false, None, 0);
+    e.personal_mut().add_learned("Thorne", engine::personal::Source::Reverted, false, None, 0);
+    e.on_session_start();
+    assert!(!e.personal().is_user_or_learned_word("tyo"));
+    assert!(e.personal().is_user_or_learned_word("thorne"));
+}
+
+#[test]
 fn a_name_typed_once_confidently_is_protected_the_second_time() {
     let mut e = engine();
+    let mut p = e.params().clone();
+    p.learn_from_typing = true;
+    e.set_params(p);
     e.on_word_typed("Thorne", Some(TypingStats::default()), None);
     assert_eq!(decide(&e, "I saw ", "Thorne"), Decision::Leave);
     e.on_word_typed("Thorne", Some(TypingStats::default()), None);

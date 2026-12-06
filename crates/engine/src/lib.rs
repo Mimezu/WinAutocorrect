@@ -141,6 +141,9 @@ impl Engine {
     // --- the app's learning calls ----------------------------------------------------------
 
     pub fn on_session_start(&mut self) {
+        if !self.params.learn_from_typing {
+            self.personal.forget_typed();
+        }
         self.personal.on_session_start();
     }
 
@@ -157,6 +160,9 @@ impl Engine {
     /// A word was typed and left as is. Known words are ignored; unknown ones are counted toward
     /// promotion (02 §3.6) and the app lexicon (02 §4.4).
     pub fn on_word_typed(&mut self, word: &str, stats: Option<TypingStats>, app: Option<&str>) -> TypedOutcome {
+        if !self.params.learn_from_typing {
+            return TypedOutcome::Nothing;
+        }
         let core = word.trim_matches(|c: char| !c.is_alphanumeric());
         if core.is_empty() {
             return TypedOutcome::Nothing;

@@ -147,6 +147,12 @@ pub struct Params {
     // --- learning ---
     /// Reverts of the same pair before it is learned permanently.
     pub reverts_to_learn: u32,
+    /// Learn from typing alone: an unknown word typed confidently becomes a word of the user's
+    /// (`confident_*`), of an app (`app_sightings`), or of the session (`session_seen_gate`).
+    /// Off since 2026-12-06: fast typing is no proof (the user's own `tyo`, typed fast four
+    /// times while talking about it, was learned as a word). Only an undone correction teaches
+    /// a word now; with this off, `Engine::on_session_start` drops what typing alone taught.
+    pub learn_from_typing: bool,
     /// Confident sightings before an unknown word is learned.
     pub confident_to_learn: u32,
     /// ... across at least this many sessions.
@@ -282,6 +288,7 @@ impl Default for Params {
             caps_chat_continuation: true,
 
             reverts_to_learn: 2,
+            learn_from_typing: false,
             confident_to_learn: 3,
             confident_sessions: 2,
             confident_one_session: 5,

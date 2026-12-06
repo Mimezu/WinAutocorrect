@@ -540,6 +540,17 @@ impl Personal {
 
     // --- management ------------------------------------------------------------------------
 
+    /// Forget everything typing alone taught (words learned from confident use, the sightings
+    /// counted toward it, the app words). What reverts, imports and the user's list taught stays.
+    /// Returns the number of learned words dropped.
+    pub fn forget_typed(&mut self) -> usize {
+        let before = self.learned.len();
+        self.learned.retain(|_, l| l.source != Source::ConfidentUse);
+        self.sightings.clear();
+        self.app_words.clear();
+        before - self.learned.len()
+    }
+
     pub fn add_learned(&mut self, word: &str, source: Source, forced_casing: bool, group: Option<&str>, now: u64) {
         if password_like(word) {
             return;
