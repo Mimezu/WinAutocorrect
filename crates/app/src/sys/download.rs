@@ -88,6 +88,16 @@ pub fn start(shared: Arc<Shared>) {
         .ok();
 }
 
+/// `--download-data`: the same download on this thread, without the tray (scripted installs,
+/// tests). Returns the folder it filled.
+pub fn run_blocking() -> Result<PathBuf, String> {
+    let shared = Arc::new(Shared::new(crate::settings::Settings::load()));
+    let url = shared.settings.lock().map(|s| s.effective_data_url()).unwrap_or_else(|_| crate::settings::DEFAULT_DATA_URL.to_string());
+    log!("download: from {url}");
+    run(&shared, &url)?;
+    Ok(target_dir())
+}
+
 fn set(shared: &Shared, f: impl FnOnce(&mut Progress)) {
     let mut p = shared.download.lock().unwrap_or_else(|e| e.into_inner());
     f(&mut p);
