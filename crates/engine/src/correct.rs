@@ -43,7 +43,7 @@ pub struct Cand {
     pub lang: u8,
 }
 
-pub type Cands = SmallVec<[Cand; 24]>;
+pub type Cands = SmallVec<[Cand; 64]>;
 
 /// The frequency (per million) of `id` in language `lang`: the lexicon's, or when the lexicon
 /// has none (378k French forms carry 0), the n-gram corpus count (so a rare inflection the corpus
@@ -68,22 +68,40 @@ fn p_uni(data: &DataSet, id: u32, lang: u8, p: &Params) -> f32 {
     if fpm > 0.0 { fpm / 1e6 } else { p.log_p_oov_lang.exp() }
 }
 
-/// ln of the mixture (1 − p_fr)·P_en(w | prev) + p_fr·P_fr(w | prev).
-pub fn lm_logp(data: &DataSet, p: &Params, id: u32, prev: Option<u32>, p_fr: f32) -> f32 {
+/// Precomputed EN/FR mixture weights for scoring many candidates against the same context.
+#[derive(Clone, Copy, Debug)]
+pub struct LangMix {
+    pub log_w_en: f32,
+    pub log_w_fr: f32,
+}
+
+impl LangMix {
+    #[inline]
+    pub fn new(p_fr: f32, sharpness: f32) -> Self {
+        let a_fr = p_fr.clamp(1e-3, 1.0 - 1e-3).powf(sharpness);
+        let a_en = (1.0 - p_fr).clamp(1e-3, 1.0 - 1e-3).powf(sharpness);
+        let w_fr = a_fr / (a_fr + a_en);
+        let w_en = 1.0 - w_fr;
+        LangMix { log_w_en: w_en.ln(), log_w_fr: w_fr.ln() }
+    }
+}
+
+/// ln of the mixture (1 − p_fr)·P_en(w | prev) + p_fr·P_fr(w | prev), using precomputed weights.
+#[inline]
+pub fn lm_logp_mixed(data: &DataSet, p: &Params, id: u32, prev: Option<u32>, mix: LangMix) -> f32 {
     let en = data.lm_en.logp(id, prev, p_uni(data, id, LANG_EN, p), p.log_backoff);
     let fr = data.lm_fr.logp(id, prev, p_uni(data, id, LANG_FR, p), p.log_backoff);
-    // (the estimate is sharpened: at P(fr) = 0.1 the French model weighs 1/81, not 1/9, so a
-    // French word one adjacent key away does not beat the English word the context wants)
-    let g = p.lang_sharpness;
-    let a_fr = p_fr.clamp(1e-3, 1.0 - 1e-3).powf(g);
-    let a_en = (1.0 - p_fr).clamp(1e-3, 1.0 - 1e-3).powf(g);
-    let w_fr = a_fr / (a_fr + a_en);
-    let w_en = 1.0 - w_fr;
-    // (log-sum-exp of the two weighted terms)
-    let a = en + w_en.ln();
-    let b = fr + w_fr.ln();
+    let a = en + mix.log_w_en;
+    let b = fr + mix.log_w_fr;
     let m = a.max(b);
     m + ((a - m).exp() + (b - m).exp()).ln()
+}
+
+/// ln of the mixture (1 − p_fr)·P_en(w | prev) + p_fr·P_fr(w | prev).
+pub fn lm_logp(data: &DataSet, p: &Params, id: u32, prev: Option<u32>, p_fr: f32) -> f32 {
+    // (the estimate is sharpened: at P(fr) = 0.1 the French model weighs 1/81, not 1/9, so a
+    // French word one adjacent key away does not beat the English word the context wants)
+    lm_logp_mixed(data, p, id, prev, LangMix::new(p_fr, p.lang_sharpness))
 }
 
 /// The alignment of two words with one skeleton: one accent cost per differing letter, no
@@ -155,8 +173,13 @@ impl Scorer<'_> {
         // (two independent slips are rarer than their costs add up to: Damerau's 80 % single errors)
         let cost = if dist >= 2 { cost + p.cost_d2_penalty } else { cost };
         let gain = p.lambda_lm * (lm - p.log_p_unknown) - cost;
-        if out.len() < out.inline_size() {
-            out.push(Cand { id, id2, dist, src, align, lm, gain, fpm, lang });
+        let cand = Cand { id, id2, dist, src, align, lm, gain, fpm, lang };
+        if out.len() < 64 {
+            out.push(cand);
+        } else if let Some((min_i, min_c)) = out.iter().enumerate().min_by(|a, b| a.1.gain.total_cmp(&b.1.gain))
+            && gain > min_c.gain
+        {
+            out[min_i] = cand;
         }
     }
 
@@ -173,7 +196,8 @@ impl Scorer<'_> {
         let mut acc: SmallVec<[u32; 8]> = SmallVec::new();
         data.accent.candidates(&data.lexicon, typed, &mut acc);
         if !acc.is_empty() {
-            if before.p_fr >= p.accent_exclusive_min_p_fr || !allow_sym {
+            let all_ascii = typed.iter().all(|c| c.is_ascii());
+            if (before.p_fr >= p.accent_exclusive_min_p_fr && (all_ascii || acc.iter().any(|&id| data.lexicon.fpm_fr(id) >= 1.0))) || !allow_sym {
                 // (French enough: the accent candidates are the whole story)
                 let mut fr = before.clone();
                 fr.p_fr = fr.p_fr.max(p.accent_as_french_p_fr);
@@ -276,7 +300,7 @@ impl Scorer<'_> {
         data.symspell.candidates_verified_at(&data.lexicon, typed, max_d, verify_d, &mut hits);
         // (02 §1.5: a long word with a distance-1 hit does not need distance-2 candidates; one
         // with a hit at 1 or 2 does not need distance 3)
-        let has_d1 = hits.iter().any(|h| h.1 == 1) || out.iter().any(|c| c.dist == 1);
+        let has_d1 = hits.iter().any(|h| h.1 == 1 && (data.lexicon.flags(h.0) & FLAG_NOSUGGEST == 0)) || out.iter().any(|c| c.dist == 1);
         let has_d12 = has_d1 || hits.iter().any(|h| h.1 == 2) || out.iter().any(|c| c.dist == 2);
         hits.retain(|h| h.1 < 3 || !has_d12);
         hits.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| data.lexicon.fpm(b.0).partial_cmp(&data.lexicon.fpm(a.0)).unwrap_or(std::cmp::Ordering::Equal)));
@@ -295,15 +319,47 @@ impl Scorer<'_> {
             }
         }
 
+        // 3b. compound accent + 1-char delete (e.g. ecolle -> école, developement -> développement)
+        if before.p_fr >= 0.35 && n >= 4 && !has_d1 {
+            let mut v: SmallVec<[char; MAX_WORD]> = SmallVec::new();
+            let mut acc2: SmallVec<[u32; 8]> = SmallVec::new();
+            let mut fbuf = [' '; MAX_WORD];
+            for i in 0..n {
+                v.clear();
+                v.extend_from_slice(&typed[..i]);
+                v.extend_from_slice(&typed[i + 1..]);
+                acc2.clear();
+                data.accent.candidates(&data.lexicon, &v, &mut acc2);
+                for &id in &acc2 {
+                    let fn_len = form_chars(data, id, &mut fbuf);
+                    let d = osa_distance(&fbuf[..fn_len], typed, 2);
+                    if (1..=2).contains(&d) {
+                        self.push(out, id, None, d as u8, Src::SymSpell, typed, typed_str, before);
+                    }
+                }
+            }
+        }
+
         // 4. missing space: both halves known and frequent, bigram attested in either language
-        if allow_split && n >= p.min_len_split {
+        if allow_split && n >= p.min_len_split.min(4) {
             let mut b1 = [0u8; MAX_WORD * 4];
             let mut b2 = [0u8; MAX_WORD * 4];
-            for i in 2..n - 1 {
+            for i in 1..n {
+                let short_side = i == 1 || n - i == 1;
+                if !short_side && n < p.min_len_split {
+                    continue;
+                }
                 let left = Chars::from_slice(&typed[..i]);
                 let right = Chars::from_slice(&typed[i..]);
+                if short_side {
+                    let ok1 = |c: &Chars| matches!(c.as_slice(), ['a'] | ['i'] | ['à'] | ['y']);
+                    if (i == 1 && !ok1(&left)) || (n - i == 1 && !ok1(&right)) {
+                        continue;
+                    }
+                }
                 let (Some(a), Some(b)) = (data.lexicon.lookup(left.utf8(&mut b1)), data.lexicon.lookup(right.utf8(&mut b2))) else { continue };
-                if data.lexicon.fpm(a) < p.min_fpm_split || data.lexicon.fpm(b) < p.min_fpm_split {
+                let min_fpm = if short_side { 25.0 } else { p.min_fpm_split };
+                if data.lexicon.fpm(a) < min_fpm || data.lexicon.fpm(b) < min_fpm {
                     continue;
                 }
                 if (data.lexicon.flags(a) | data.lexicon.flags(b)) & FLAG_NOSUGGEST != 0 {
@@ -487,7 +543,11 @@ pub fn decide(p: &Params, data: &DataSet, personal: &Personal, typed_str: &str, 
                 continue;
             }
         }
-        if personal.pair_suppressed(typed_str, data.lexicon.form(c.id), p) {
+        let suppressed = match c.id2 {
+            None => personal.pair_suppressed(typed_str, data.lexicon.form(c.id), p),
+            Some(b) => personal.pair_suppressed(typed_str, &format!("{} {}", data.lexicon.form(c.id), data.lexicon.form(b)), p),
+        };
+        if suppressed {
             verdict = Verdict::Suppressed;
             continue;
         }

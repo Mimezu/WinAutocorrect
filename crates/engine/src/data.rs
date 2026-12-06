@@ -152,13 +152,18 @@ const HDR: usize = 12 + 24;
 /// Builder: collect (hash, id) pairs, then `finish`.
 #[derive(Default)]
 pub struct HashIndexBuilder {
-    pairs: Vec<(u64, u32)>,
+    /// (key, weight, id)
+    pairs: Vec<(u64, u32, u32)>,
 }
 
 impl HashIndexBuilder {
     pub fn insert(&mut self, hash: u64, id: u32) {
+        self.insert_weighted(hash, id, 0);
+    }
+
+    pub fn insert_weighted(&mut self, hash: u64, id: u32, weight: u32) {
         // (0 marks an empty slot, so a real hash of 0 moves to 1)
-        self.pairs.push((if hash == 0 { 1 } else { hash }, id));
+        self.pairs.push((if hash == 0 { 1 } else { hash }, weight, id));
     }
 
     pub fn len(&self) -> usize {
@@ -171,8 +176,9 @@ impl HashIndexBuilder {
 
     /// Serialise with the given load factor (0.5–0.9).
     pub fn finish(mut self, load: f32) -> Vec<u8> {
-        self.pairs.sort_unstable();
-        self.pairs.dedup();
+        self.pairs.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| a.2.cmp(&b.2)).then_with(|| b.1.cmp(&a.1)));
+        self.pairs.dedup_by(|a, b| a.0 == b.0 && a.2 == b.2);
+        self.pairs.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(&a.1)).then_with(|| a.2.cmp(&b.2)));
         // group by key
         let mut groups: Vec<(u64, usize, usize)> = Vec::new(); // (key, start, len)
         let mut i = 0;
@@ -193,11 +199,11 @@ impl HashIndexBuilder {
         let mut ids: Vec<u32> = Vec::new();
         for &(k, s, len) in &groups {
             let value = if len == 1 {
-                0x8000_0000 | self.pairs[s].1
+                0x8000_0000 | self.pairs[s].2
             } else {
                 let off = ids.len() as u32;
                 ids.push(len as u32);
-                ids.extend(self.pairs[s..s + len].iter().map(|p| p.1));
+                ids.extend(self.pairs[s..s + len].iter().map(|p| p.2));
                 off
             };
             let mut pos = (mix(k) & (cap - 1)) as usize;
@@ -238,17 +244,32 @@ pub struct HashIndex {
     bytes: Bytes,
     cap: u64,
     ids_off: usize,
+    n_ids: usize,
 }
 
 impl HashIndex {
     pub fn open(bytes: Bytes, what: &str) -> io::Result<HashIndex> {
         check_magic(&bytes, INDEX_MAGIC, INDEX_VERSION, what)?;
         let cap = u64_at(&bytes, 12);
-        if !cap.is_power_of_two() || bytes.len() < HDR + cap as usize * SLOT {
+        let n_ids_u64 = u64_at(&bytes, 28);
+        let slot_bytes = usize::try_from(cap)
+            .ok()
+            .and_then(|c| c.checked_mul(SLOT))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("{what}: overflow")))?;
+        let ids_off = HDR
+            .checked_add(slot_bytes)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("{what}: overflow")))?;
+        let n_ids = usize::try_from(n_ids_u64)
+            .ok()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("{what}: overflow")))?;
+        let ids_bytes = n_ids
+            .checked_mul(4)
+            .and_then(|b| ids_off.checked_add(b))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("{what}: overflow")))?;
+        if !cap.is_power_of_two() || bytes.len() < ids_bytes {
             return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{what}: truncated")));
         }
-        let ids_off = HDR + cap as usize * SLOT;
-        Ok(HashIndex { bytes, cap, ids_off })
+        Ok(HashIndex { bytes, cap, ids_off, n_ids })
     }
 
     pub fn keys(&self) -> u64 {
@@ -266,7 +287,7 @@ impl HashIndex {
         let b: &[u8] = &self.bytes;
         let mask = (self.cap - 1) as usize;
         let mut pos = (mix(k) as usize) & mask;
-        loop {
+        for _ in 0..self.cap {
             let off = HDR + pos * SLOT;
             let key = u64_at(b, off);
             if key == 0 {
@@ -278,15 +299,21 @@ impl HashIndex {
                     f(v & 0x7fff_ffff);
                     return 1;
                 }
-                let base = self.ids_off + v as usize * 4;
+                let v_idx = v as usize;
+                if v_idx >= self.n_ids {
+                    return 0;
+                }
+                let base = self.ids_off + v_idx * 4;
                 let n = u32_at(b, base) as usize;
-                for i in 0..n {
+                let count = n.min(self.n_ids - v_idx - 1);
+                for i in 0..count {
                     f(u32_at(b, base + 4 + i * 4));
                 }
-                return n;
+                return count;
             }
             pos = (pos + 1) & mask;
         }
+        0
     }
 }
 

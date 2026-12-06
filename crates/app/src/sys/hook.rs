@@ -15,10 +15,13 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, AtomicU8, O
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::Input::{GetRawInputData, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE, RIM_TYPEMOUSE, RegisterRawInputDevices};
 use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::w;
 
 use crate::core::Msg;
 use crate::settings::{CycleKeys, TakeKey};
@@ -49,6 +52,30 @@ pub static HOLD_ABORTED: AtomicBool = AtomicBool::new(false);
 pub static HOLD_ABORT_US: AtomicU32 = AtomicU32::new(40_000);
 /// Serialises "hook pushes a Held event" against "engine drains the queue and clears HOLDING".
 static HOLD_LOCK: AtomicBool = AtomicBool::new(false);
+const HELD_CAP: usize = 64;
+const ZERO_EV: Ev = Ev { t: 0, seq: 0, vk: 0, scan: 0, flags: 0, up: false, kind: Kind::Held, ret: i32::MIN, chars: [0; 4], caps: false, shift: false, hkl: 0, fg: 0 };
+/// Fixed-size ring buffer of held keys, written under `HOLD_LOCK` with zero heap allocations.
+static mut HELD_BUF: [Ev; HELD_CAP] = [ZERO_EV; HELD_CAP];
+static mut HELD_LEN: usize = 0;
+
+/// Drain up to `HELD_CAP` held keys under `HOLD_LOCK`. If empty, clears `HOLDING` before
+/// unlocking and returns `(0, true)`.
+pub fn drain_held(out: &mut [Ev; HELD_CAP]) -> (usize, bool) {
+    hold_lock();
+    // SAFETY: `HELD_BUF` and `HELD_LEN` are only accessed while `HOLD_LOCK` is held.
+    let n = unsafe { HELD_LEN };
+    if n == 0 {
+        HOLDING.store(false, Ordering::Release);
+        hold_unlock();
+        return (0, true);
+    }
+    unsafe {
+        out[..n].copy_from_slice(&HELD_BUF[..n]);
+        HELD_LEN = 0;
+    }
+    hold_unlock();
+    (n, false)
+}
 pub static PROBES_SEEN: AtomicU64 = AtomicU64::new(0);
 /// A suggestion shows for the key with this sequence number: Tab right after it takes it.
 pub static SUGGEST_SEQ: AtomicU64 = AtomicU64::new(u64::MAX);
@@ -154,6 +181,8 @@ pub struct Mods {
     pub lwin: bool,
     pub rwin: bool,
     pub caps: bool,
+    /// Caps Lock is down now (its auto-repeat does not toggle again).
+    pub caps_held: bool,
 }
 
 impl Mods {
@@ -219,8 +248,30 @@ impl Mods {
             VK_RMENU => self.ralt = down,
             VK_LWIN => self.lwin = down,
             VK_RWIN => self.rwin = down,
-            VK_CAPITAL if down => self.caps = !self.caps,
+            // (a low-level hook sees the key before Windows toggles the light, so the OS state
+            // read here would be the old one: flip ours on the first down)
+            VK_CAPITAL => {
+                if down && !self.caps_held {
+                    self.caps = !self.caps;
+                }
+                self.caps_held = down;
+            }
             _ => {}
+        }
+    }
+    fn sync_from_os(&mut self) {
+        unsafe {
+            let down = |vk: VIRTUAL_KEY| (GetAsyncKeyState(vk.0 as i32) as u16) & 0x8000 != 0;
+            self.lshift = down(VK_LSHIFT);
+            self.rshift = down(VK_RSHIFT);
+            self.lctrl = down(VK_LCONTROL);
+            self.rctrl = down(VK_RCONTROL);
+            self.lalt = down(VK_LMENU);
+            self.ralt = down(VK_RMENU);
+            self.lwin = down(VK_LWIN);
+            self.rwin = down(VK_RWIN);
+            self.caps = GetKeyState(VK_CAPITAL.0 as i32) & 1 != 0;
+            self.caps_held = down(VK_CAPITAL);
         }
     }
 }
@@ -241,6 +292,7 @@ pub struct Ev {
     pub ret: i32,
     pub chars: [u16; 4],
     pub caps: bool,
+    pub shift: bool,
     /// The foreground thread's layout the key was decoded with.
     pub hkl: isize,
     /// The foreground window when the key came (0 when not read): the engine checks it against
@@ -251,11 +303,28 @@ pub struct Ev {
 struct Local {
     mods: Mods,
     seq: u64,
-    swallow_up: Option<u32>,
+    swallow_up: [u64; 4],
+}
+
+impl Local {
+    fn set_swallow_up(&mut self, vk: u32) {
+        let i = (vk as usize) & 0xff;
+        self.swallow_up[i >> 6] |= 1u64 << (i & 63);
+    }
+
+    fn take_swallow_up(&mut self, vk: u32) -> bool {
+        let i = (vk as usize) & 0xff;
+        let bit = 1u64 << (i & 63);
+        let had = self.swallow_up[i >> 6] & bit != 0;
+        if had {
+            self.swallow_up[i >> 6] &= !bit;
+        }
+        had
+    }
 }
 
 thread_local! {
-    static LOCAL: RefCell<Local> = const { RefCell::new(Local { mods: Mods { lshift: false, rshift: false, lctrl: false, rctrl: false, lalt: false, ralt: false, lwin: false, rwin: false, caps: false }, seq: 0, swallow_up: None }) };
+    static LOCAL: RefCell<Local> = const { RefCell::new(Local { mods: Mods { lshift: false, rshift: false, lctrl: false, rctrl: false, lalt: false, ralt: false, lwin: false, rwin: false, caps: false, caps_held: false }, seq: 0, swallow_up: [0; 4] }) };
 }
 
 static TX: OnceLock<Sender<Msg>> = OnceLock::new();
@@ -316,7 +385,7 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
         let mut l = l.borrow_mut();
         l.seq += 1;
         let seq = l.seq;
-        let mut ev = Ev { t: t0, seq, vk, scan: k.scanCode, flags: k.flags.0, up, kind: Kind::Real, ret: i32::MIN, chars: [0; 4], caps: l.mods.caps, hkl: 0, fg: 0 };
+        let mut ev = Ev { t: t0, seq, vk, scan: k.scanCode, flags: k.flags.0, up, kind: Kind::Real, ret: i32::MIN, chars: [0; 4], caps: l.mods.caps, shift: l.mods.shift(), hkl: 0, fg: 0 };
 
         // 1. our own injections and probes: never held, never decoded, never swallowed
         if injected && (extra == MARK_OURS || extra == MARK_PROBE) {
@@ -330,8 +399,7 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
         let replay = injected && extra == MARK_REPLAY;
 
         // 2. the up of a key we swallowed on the way down
-        if up && l.swallow_up == Some(vk) {
-            l.swallow_up = None;
+        if up && l.take_swallow_up(vk) {
             swallow = true;
             return;
         }
@@ -350,7 +418,13 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
                 if still {
                     STATS.held_keys.fetch_add(1, Ordering::Relaxed);
                     ev.kind = Kind::Held;
-                    push(ev);
+                    // SAFETY: `HELD_BUF` and `HELD_LEN` are protected by `HOLD_LOCK`.
+                    unsafe {
+                        if HELD_LEN < HELD_CAP {
+                            HELD_BUF[HELD_LEN] = ev;
+                            HELD_LEN += 1;
+                        }
+                    }
                 }
                 hold_unlock();
                 if still {
@@ -363,7 +437,14 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
 
         l.mods.update(vk, !up);
         ev.caps = l.mods.caps;
-        if !up && matches!(VIRTUAL_KEY(vk as u16), VK_LCONTROL | VK_RCONTROL | VK_CONTROL) && SUGGEST_SEQ.swap(u64::MAX, Ordering::AcqRel) != u64::MAX {
+        ev.shift = l.mods.shift();
+        let is_altgr_ctrl = vk == VK_LCONTROL.0 as u32
+            && (k.scanCode == 0x21D || unsafe { (GetAsyncKeyState(VK_RMENU.0 as i32) as u16) & 0x8000 != 0 });
+        if !up
+            && !is_altgr_ctrl
+            && matches!(VIRTUAL_KEY(vk as u16), VK_LCONTROL | VK_RCONTROL | VK_CONTROL)
+            && SUGGEST_SEQ.swap(u64::MAX, Ordering::AcqRel) != u64::MAX
+        {
             // (a tap of Ctrl: the safe way to say "no" to a suggestion; the key passes)
             ev.kind = Kind::Dismiss;
             push(ev);
@@ -411,7 +492,7 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
                 let pick = if dir == BubbleKey::Next { (at + 1) % n } else { (at + n - 1) % n };
                 SUGGEST_PICK.store(pick, Ordering::Release);
                 SUGGEST_SEQ.store(seq, Ordering::Release);
-                l.swallow_up = Some(vk);
+                l.set_swallow_up(vk);
                 ev.kind = Kind::Cycle;
                 push(ev);
                 swallow = true;
@@ -419,7 +500,7 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
             }
             Some(BubbleKey::Take) => {
                 // (the suggestion is for the very key before this one)
-                l.swallow_up = Some(vk);
+                l.set_swallow_up(vk);
                 ARMED_SEQ.store(u64::MAX, Ordering::Relaxed);
                 start_hold(t0);
                 ev.kind = Kind::Accept;
@@ -431,7 +512,7 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
         }
         match hook_verdict(&st, boundary, backspace, false, replay) {
             HookVerdict::SwallowBoundary => {
-                l.swallow_up = Some(vk);
+                l.set_swallow_up(vk);
                 ARMED_SEQ.store(u64::MAX, Ordering::Relaxed);
                 start_hold(t0);
                 ev.kind = Kind::Boundary;
@@ -439,7 +520,7 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
                 swallow = true;
             }
             HookVerdict::SwallowUndo => {
-                l.swallow_up = Some(vk);
+                l.set_swallow_up(vk);
                 start_hold(t0);
                 ev.kind = Kind::Undo;
                 push(ev);
@@ -475,15 +556,53 @@ fn start_hold(t0: i64) {
     HOLDING.store(true, Ordering::Release);
 }
 
-unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    if code >= 0 {
-        let msg = wp.0 as u32;
-        if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN) {
-            SUGGEST_SEQ.store(u64::MAX, Ordering::Release);
-            push(Ev { t: qpc::now(), seq: 0, vk: 0, scan: 0, flags: 0, up: false, kind: Kind::Mouse, ret: i32::MIN, chars: [0; 4], caps: false, hkl: 0, fg: 0 });
+const RI_MOUSE_DOWN_MASK: u16 = (RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_RIGHT_BUTTON_DOWN | RI_MOUSE_MIDDLE_BUTTON_DOWN | RI_MOUSE_BUTTON_4_DOWN | RI_MOUSE_BUTTON_5_DOWN) as u16;
+
+unsafe extern "system" fn raw_mouse_wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if msg == WM_INPUT {
+        let mut raw = RAWINPUT::default();
+        let mut size = size_of::<RAWINPUT>() as u32;
+        let got = unsafe { GetRawInputData(HRAWINPUT(lp.0 as *mut _), RID_INPUT, Some(&mut raw as *mut _ as *mut _), &mut size, size_of::<RAWINPUTHEADER>() as u32) };
+        if got != u32::MAX && raw.header.dwType == RIM_TYPEMOUSE.0 {
+            let flags = unsafe { raw.data.mouse.Anonymous.Anonymous.usButtonFlags };
+            if flags & RI_MOUSE_DOWN_MASK != 0 {
+                SUGGEST_SEQ.store(u64::MAX, Ordering::Release);
+                push(Ev { t: qpc::now(), seq: 0, vk: 0, scan: 0, flags: 0, up: false, kind: Kind::Mouse, ret: i32::MIN, chars: [0; 4], caps: false, shift: false, hkl: 0, fg: 0 });
+            }
         }
+        return LRESULT(0);
     }
-    unsafe { CallNextHookEx(None, code, wp, lp) }
+    unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+}
+
+unsafe fn create_raw_mouse_window() -> Option<HWND> {
+    unsafe {
+        let hinst = GetModuleHandleW(None).ok()?;
+        let cls = w!("WinAutocorrectRawMouse");
+        let wc = WNDCLASSEXW {
+            cbSize: size_of::<WNDCLASSEXW>() as u32,
+            lpfnWndProc: Some(raw_mouse_wnd_proc),
+            hInstance: hinst.into(),
+            lpszClassName: cls,
+            ..Default::default()
+        };
+        RegisterClassExW(&wc);
+        let hwnd = CreateWindowExW(WINDOW_EX_STYLE(0), cls, w!(""), WINDOW_STYLE(0), 0, 0, 0, 0, Some(HWND_MESSAGE), None, Some(hinst.into()), None).ok()?;
+        let dev = RAWINPUTDEVICE { usUsagePage: 0x01, usUsage: 0x02, dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd };
+        if RegisterRawInputDevices(&[dev], size_of::<RAWINPUTDEVICE>() as u32).is_err() {
+            let _ = DestroyWindow(hwnd);
+            return None;
+        }
+        Some(hwnd)
+    }
+}
+
+unsafe fn destroy_raw_mouse_window(hwnd: HWND) {
+    unsafe {
+        let dev = RAWINPUTDEVICE { usUsagePage: 0x01, usUsage: 0x02, dwFlags: RIDEV_REMOVE, hwndTarget: HWND::default() };
+        let _ = RegisterRawInputDevices(&[dev], size_of::<RAWINPUTDEVICE>() as u32);
+        let _ = DestroyWindow(hwnd);
+    }
 }
 
 // ---- the hook thread -------------------------------------------------------------------------
@@ -514,14 +633,15 @@ pub fn start(tx: Sender<Msg>) -> HookThread {
             let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
             LOCAL.with(|l| l.borrow_mut().mods.caps = GetKeyState(VK_CAPITAL.0 as i32) & 1 != 0);
             let _ = tx_tid.send(GetCurrentThreadId());
-            let mut hooks: Option<(HHOOK, Option<HHOOK>)> = None;
+            let mut hooks: Option<(HHOOK, Option<HWND>)> = None;
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 match msg.message {
                     WM_INSTALL => {
                         if hooks.is_none() {
+                            LOCAL.with(|l| l.borrow_mut().mods.sync_from_os());
                             match SetWindowsHookExW(WH_KEYBOARD_LL, Some(key_proc), None, 0) {
                                 Ok(h) => {
-                                    let m = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), None, 0).ok();
+                                    let m = create_raw_mouse_window();
                                     hooks = Some((h, m));
                                     inst2.store(true, Ordering::Release);
                                     ack2.store(1, Ordering::Release);
@@ -536,13 +656,16 @@ pub fn start(tx: Sender<Msg>) -> HookThread {
                         let ok = match hooks.take() {
                             Some((h, m)) => {
                                 if let Some(m) = m {
-                                    let _ = UnhookWindowsHookEx(m);
+                                    destroy_raw_mouse_window(m);
                                 }
                                 UnhookWindowsHookEx(h).is_ok()
                             }
                             None => true,
                         };
                         HOLDING.store(false, Ordering::Release);
+                        hold_lock();
+                        HELD_LEN = 0;
+                        hold_unlock();
                         ARMED_SEQ.store(u64::MAX, Ordering::Relaxed);
                         UNDO_ARMED.store(false, Ordering::Relaxed);
                         SUGGEST_SEQ.store(u64::MAX, Ordering::Relaxed);
@@ -557,7 +680,7 @@ pub fn start(tx: Sender<Msg>) -> HookThread {
             }
             if let Some((h, m)) = hooks {
                 if let Some(m) = m {
-                    let _ = UnhookWindowsHookEx(m);
+                    destroy_raw_mouse_window(m);
                 }
                 let _ = UnhookWindowsHookEx(h);
             }
@@ -624,6 +747,14 @@ pub fn arm_suggest(seq: u64, count: usize) {
     SUGGEST_SEQ.store(seq, Ordering::Release);
 }
 
+/// The suggestion armed for key `seq` now has `count` words (more joined it); the highlight
+/// stays. Nothing when it is no longer armed.
+pub fn extend_suggest(seq: u64, count: usize) {
+    if SUGGEST_SEQ.load(Ordering::Acquire) == seq {
+        SUGGEST_COUNT.store(count.min(9) as u8, Ordering::Release);
+    }
+}
+
 /// A correction just stood: the very next Backspace undoes it.
 pub fn arm_undo(on: bool) {
     UNDO_ARMED_AT.store(qpc::now(), Ordering::Relaxed);
@@ -659,6 +790,23 @@ mod tests {
         assert_eq!(bubble_key(up, true, t, c), Some(Prev));
         assert_eq!(bubble_key(down, false, t, c), None);
         assert_eq!(bubble_key(tab, true, TakeKey::Tab, CycleKeys::Off), None);
+    }
+
+    #[test]
+    fn caps_lock_flips_once_per_press_whatever_the_repeat() {
+        let mut m = Mods::default();
+        let caps = VK_CAPITAL.0 as u32;
+        m.update(caps, true);
+        assert!(m.caps);
+        // (held: auto-repeat downs do not toggle again)
+        m.update(caps, true);
+        m.update(caps, true);
+        assert!(m.caps);
+        m.update(caps, false);
+        assert!(m.caps);
+        m.update(caps, true);
+        m.update(caps, false);
+        assert!(!m.caps);
     }
 
     #[test]

@@ -82,3 +82,56 @@ fn unknown_words_and_punctuation_break_the_runs() {
     }
     assert!(e.phrases().followers("", "to").iter().all(|(w, _)| w != "teh"));
 }
+
+#[test]
+fn french_elisions_do_not_break_phrase_runs() {
+    let mut e = engine();
+    e.learn_phrases("c'est l'école", true, None);
+    assert!(e.phrases().followers("", "c'").iter().any(|(w, _)| w == "est"));
+    assert!(e.phrases().followers("", "est").iter().any(|(w, _)| w == "l'"));
+    assert!(e.phrases().followers("", "l'").iter().any(|(w, _)| w == "école"));
+}
+
+#[test]
+fn phrases_after_an_elision_are_found_and_an_elision_is_offered_whole() {
+    let mut e = engine();
+    for _ in 0..4 {
+        e.learn_phrases("c'est l'école", true, None);
+    }
+    // (looked up as learned: "c'" then "est"; the follower "l'" comes with its word)
+    let after = words(&e, "Alors c'est ", "", None);
+    assert!(after.iter().any(|w| w == "l'école"), "{after:?}");
+    assert!(!after.iter().any(|w| w == "l'"), "{after:?}");
+    let curly = words(&e, "Alors c’est ", "", None);
+    assert!(curly.iter().any(|w| w == "l'école"), "{curly:?}");
+}
+
+#[test]
+fn a_phrase_learned_in_english_is_not_offered_in_french_text() {
+    let mut e = engine();
+    for _ in 0..6 {
+        e.learn_phrases("I went there", true, None);
+    }
+    // (a sentence start in English text: "I")
+    let en = words(&e, "they went there. ", "", None);
+    assert!(en.iter().any(|w| w == "I"), "{en:?}");
+    // (the same context, "^", in French text: not "I")
+    let fr = words(&e, "je vais à la école. ", "", None);
+    assert!(!fr.iter().any(|w| w == "I"), "{fr:?}");
+}
+
+#[test]
+fn accent_folded_elision_personal_and_typo_completions() {
+    let mut e = engine();
+    // Accent-folded completion ("ec" -> "école")
+    assert!(words(&e, "à ", "ec", None).contains(&"école".to_string()));
+    // French elision completion ("l'ec" -> "l'école")
+    assert!(words(&e, "je vais à ", "l'ec", None).contains(&"l'école".to_string()));
+    // Personal word completion
+    e.personal_mut().load_user_list("WinAutocorrect");
+    // (in the user's casing)
+    let w = words(&e, "using ", "wi", None);
+    assert!(w.contains(&"WinAutocorrect".to_string()), "{w:?}");
+    // 1-swap typo-tolerant completion ("schol" -> not needed if "shco" -> "school")
+    assert!(words(&e, "we went to ", "shco", None).contains(&"school".to_string()));
+}

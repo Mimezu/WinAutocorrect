@@ -310,7 +310,14 @@ impl KeyboardModel {
     /// (both lowercase or not; case differences are free). Transpositions count once.
     pub fn align(&self, intended: &[char], typed: &[char]) -> Alignment {
         let (n, m) = (intended.len(), typed.len());
-        debug_assert!(n <= MAX_WORD && m <= MAX_WORD);
+        if n > MAX_WORD || m > MAX_WORD {
+            return Alignment {
+                cost: self.cost_sub_far * n.abs_diff(m).max(1) as f32,
+                first_letter: false,
+                far_key: true,
+                accents_only: false,
+            };
+        }
         // (cost and flag per cell; three rows kept for the transposition)
         let mut rows = [[(0.0f32, 0u8); MAX_WORD + 1]; 3];
         let first_pen = |i: usize, j: usize| if i <= 1 || j <= 1 { self.cost_first_letter } else { 0.0 };
@@ -340,7 +347,8 @@ impl KeyboardModel {
                 let (sub_pen, sub_flag) = if sc > 0.0 && sf & F_NON_ACCENT != 0 { (first_pen(i, j) + last_pen(i, j), first_flag(i, j)) } else if sc > 0.0 { (0.0, first_flag(i, j)) } else { (0.0, 0) };
                 let mut best = (rows[prev][j - 1].0 + sc + sub_pen, rows[prev][j - 1].1 | sf | sub_flag);
                 // deletion: the intended char was not typed
-                let d = rows[prev][j].0 + self.cost_delete + first_pen(i, j) + last_pen(i, j);
+                let del_cost = if i >= 2 && lower(intended[i - 1]) == lower(intended[i - 2]) { self.cost_delete * 0.75 } else { self.cost_delete };
+                let d = rows[prev][j].0 + del_cost + first_pen(i, j) + last_pen(i, j);
                 if d < best.0 {
                     best = (d, rows[prev][j].1 | F_NON_ACCENT | first_flag(i, j));
                 }

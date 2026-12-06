@@ -224,7 +224,7 @@ pub fn hash_chars(s: &[char]) -> u64 {
 /// cut off at `max` (returns `max + 1` when the words are further apart).
 pub fn osa_distance(a: &[char], b: &[char], max: usize) -> usize {
     let (n, m) = (a.len(), b.len());
-    if n.abs_diff(m) > max {
+    if n > MAX_WORD || m > MAX_WORD || n.abs_diff(m) > max {
         return max + 1;
     }
     if n == 0 {
@@ -233,32 +233,37 @@ pub fn osa_distance(a: &[char], b: &[char], max: usize) -> usize {
     if m == 0 {
         return n;
     }
-    // (three rows of the DP, on the stack: words are at most MAX_WORD chars)
-    let mut prev2 = [0usize; MAX_WORD + 1];
-    let mut prev = [0usize; MAX_WORD + 1];
-    let mut cur = [0usize; MAX_WORD + 1];
-    for j in 0..=m {
-        prev[j] = j;
+    // (three rotating rows of the DP, banded to |i - j| <= max)
+    let inf = max + 1;
+    let mut rows = [[inf; MAX_WORD + 1]; 3];
+    for j in 0..=m.min(max) {
+        rows[0][j] = j;
     }
     for i in 1..=n {
-        cur[0] = i;
-        let mut row_min = cur[0];
-        for j in 1..=m {
+        let cur = i % 3;
+        let prev = (i + 2) % 3;
+        let prev2 = (i + 1) % 3;
+        let j_lo = i.saturating_sub(max).max(1);
+        let j_hi = (i + max).min(m);
+        rows[cur][j_lo - 1] = if j_lo == 1 { i } else { inf };
+        if j_hi < m {
+            rows[cur][j_hi + 1] = inf;
+        }
+        let mut row_min = if j_lo == 1 { i } else { inf };
+        for j in j_lo..=j_hi {
             let cost = if a[i - 1] == b[j - 1] { 0 } else { 1 };
-            let mut v = (prev[j] + 1).min(cur[j - 1] + 1).min(prev[j - 1] + cost);
+            let mut v = (rows[prev][j] + 1).min(rows[cur][j - 1] + 1).min(rows[prev][j - 1] + cost);
             if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
-                v = v.min(prev2[j - 2] + 1);
+                v = v.min(rows[prev2][j - 2] + 1);
             }
-            cur[j] = v;
+            rows[cur][j] = v;
             row_min = row_min.min(v);
         }
         if row_min > max {
-            return max + 1;
+            return inf;
         }
-        prev2[..=m].copy_from_slice(&prev[..=m]);
-        prev[..=m].copy_from_slice(&cur[..=m]);
     }
-    prev[m].min(max + 1)
+    rows[n % 3][m].min(inf)
 }
 
 /// Shape of a word's casing, decided once per call.
@@ -401,5 +406,12 @@ mod tests {
         assert!(pronounceable(&cs("Veyrith")));
         assert!(!pronounceable(&cs("xkcdq")));
         assert!(!pronounceable(&cs("bcdfg")));
+    }
+
+    #[test]
+    fn osa_distance_handles_overlong_words_without_panicking() {
+        let a: Vec<char> = std::iter::repeat_n('a', MAX_WORD + 5).collect();
+        let b: Vec<char> = std::iter::repeat_n('a', MAX_WORD + 5).collect();
+        assert_eq!(osa_distance(&a, &b, 2), 3);
     }
 }

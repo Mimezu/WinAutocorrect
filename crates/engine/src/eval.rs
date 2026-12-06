@@ -378,7 +378,7 @@ pub fn run_rows(engine: &mut Engine, file: &str, rows: &[Row], opts: &Options, e
                 }
                 let a: Vec<char> = row.typed.chars().map(crate::token::lower).collect();
                 let b: Vec<char> = row.expected.chars().map(crate::token::lower).collect();
-                if is_letters_ge(&row.typed, 4) && osa_distance(&a, &b, 2) == 1 && !same_ignoring_case(&row.typed, &row.expected) && Chars::new(&row.typed).is_some() {
+                if is_letters_ge(&row.typed, 4) && Chars::new(&row.typed).is_some() && osa_distance(&a, &b, 2) == 1 && !same_ignoring_case(&row.typed, &row.expected) {
                     m.gold_d1_4 += 1;
                     if right {
                         m.gold_d1_4_fixed += 1;

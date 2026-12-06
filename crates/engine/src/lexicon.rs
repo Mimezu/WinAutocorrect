@@ -220,15 +220,16 @@ impl Lexicon {
         let n_cased = u32_at(&side, 16) as usize;
         let blob_len = u32_at(&side, 20) as usize;
         let cased_blob_len = u32_at(&side, 24) as usize;
-        let o_lang = 28;
-        let o_fen = o_lang + n;
-        let o_ffr = o_fen + 2 * n;
-        let o_flags = o_ffr + 2 * n;
-        let o_form_off = o_flags + n;
-        let o_form_blob = o_form_off + 4 * (n + 1);
-        let o_cased = o_form_blob + blob_len;
-        let o_cased_blob = o_cased + 8 * (n_cased + 1);
-        if side.len() < o_cased_blob + cased_blob_len || map.len() != n {
+        let o_lang = 28usize;
+        let o_fen = o_lang.checked_add(n).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "lexicon.side: overflow"))?;
+        let o_ffr = 2usize.checked_mul(n).and_then(|x| o_fen.checked_add(x)).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "lexicon.side: overflow"))?;
+        let o_flags = 2usize.checked_mul(n).and_then(|x| o_ffr.checked_add(x)).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "lexicon.side: overflow"))?;
+        let o_form_off = o_flags.checked_add(n).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "lexicon.side: overflow"))?;
+        let o_form_blob = n.checked_add(1).and_then(|x| x.checked_mul(4)).and_then(|x| o_form_off.checked_add(x)).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "lexicon.side: overflow"))?;
+        let o_cased = o_form_blob.checked_add(blob_len).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "lexicon.side: overflow"))?;
+        let o_cased_blob = n_cased.checked_add(1).and_then(|x| x.checked_mul(8)).and_then(|x| o_cased.checked_add(x)).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "lexicon.side: overflow"))?;
+        let end = o_cased_blob.checked_add(cased_blob_len).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "lexicon.side: overflow"))?;
+        if side.len() < end || map.len() != n {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "lexicon.side: size does not match lexicon.fst"));
         }
         Ok(Lexicon { map, side, n, n_cased, o_lang, o_fen, o_ffr, o_flags, o_form_off, o_form_blob, o_cased, o_cased_blob })
@@ -283,11 +284,22 @@ impl Lexicon {
         self.fpm_en(id).max(self.fpm_fr(id))
     }
 
+    /// Byte length of the lowercase form (O(1), no UTF-8 validation).
+    #[inline]
+    pub fn form_byte_len(&self, id: u32) -> usize {
+        let s = u32_at(&self.side, self.o_form_off + 4 * id as usize) as usize;
+        let e = u32_at(&self.side, self.o_form_off + 4 * (id as usize + 1)) as usize;
+        e.saturating_sub(s)
+    }
+
     /// The lowercase form.
     #[inline]
     pub fn form(&self, id: u32) -> &str {
         let s = u32_at(&self.side, self.o_form_off + 4 * id as usize) as usize;
         let e = u32_at(&self.side, self.o_form_off + 4 * (id as usize + 1)) as usize;
+        if s > e || self.o_form_blob + e > self.side.len() {
+            return "";
+        }
         // (the builder wrote valid UTF-8; a corrupt file would have failed the size check)
         std::str::from_utf8(&self.side[self.o_form_blob + s..self.o_form_blob + e]).unwrap_or("")
     }

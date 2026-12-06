@@ -43,6 +43,19 @@ touched).
 | 8 | `lib.rs` | Casing of the result: forced casing, dictionary casing, else the typed shape or the sentence capital | |
 | | | **Whole call** | **p50 2.2 µs, p99 0.2–0.35 ms, max 1–2.7 ms (first touch of a mapped page)** |
 
+Added 2026-12-06 (the Neon pass, reviewed):
+- Only brackets, quotes and sentence punctuation are stripped around a word: `@teh`, `#teh`,
+  `teh_` are left. `i`, two capitals and contractions are skipped inside quotes; `(i)` stays.
+- French elisions typed without the apostrophe, when P(fr) ≥ 0.55: `cest` -> `c'est`, `jai`
+  -> `j'ai` (14 forms, `Reason::Contraction`).
+- A missing space with a one-letter half (`a`, `i`, `à`, `y`), both halves ≥ 25 per million,
+  4+ letters: `alot` -> `a lot`. A reverted split stays reverted.
+- Accent plus one dropped letter when P(fr) ≥ 0.35 and nothing is one edit away: `ecolle` ->
+  `école`. Leaving out one letter of a double costs 0.75 of a delete.
+- A capitalised word at a sentence start gets SymSpell candidates. Up to 64 candidates kept.
+- `index_min_fpm` 0.05: words with no frequency in the lexicon or the corpus are no longer
+  correction targets (symspell.idx 50 -> 35 MB). Data files read with checked arithmetic.
+
 ## 3. Candidates and the edit model
 
 **Lexicon** (`lexicon.rs`): one `fst::Map` from the lowercase form to an id (622k forms, 1.4 MB),
@@ -173,24 +186,40 @@ reset per file and per name row so no run learns the test set.
 ## 9. Suggestions (`predict.rs`, `phrases.rs`)
 
 `Engine::suggest(before, prefix, app, p_fr_prior, layout, n)`: up to `n` words for the caret.
-- **Completion** (`prefix` of 2+ letters): every lexicon word with that prefix (an fst range,
-  at most 40 000 read), skipping `nosuggest` and abbreviations, and proper names unless the
-  prefix has a capital. Each is scored by the bigram mixture `lm_logp(word | previous word)` and
-  normalised over all of them, the typed word itself included (so `in` does not become
-  `information`). Kept: words that add 2+ letters.
-- **Next word** (empty prefix): the 3 000 most frequent suggestible words (built once, ~40 ms),
-  scored by `exp(lm_logp)`.
-- **The user's phrases** (`Phrases`): the followers of "previous two words", else of "previous
-  word", in the app's table and in the global one, filtered by the prefix. Mixed as
-  P = a·P_app + g·P_global + (1 − a − g)·P_lm with a = 0.75·n_app/(n_app + 2) and
-  g = (1 − a)·0.7·n_global/(n_global + 2) (n = counts seen in that context).
+- **Completion** (`prefix` of 2+ letters): a lazy index (built on the first call) holds the 96
+  most frequent words per 2-letter prefix, plus an accent-folded copy (`ec` finds `école`); the
+  fst range (at most 2 000 read) runs only when the index gives fewer than 16 hits. Skipped:
+  `nosuggest`, abbreviations, proper names unless the prefix has a capital. Scored by the
+  bigram mixture `lm_logp(word | previous word)`, normalised over all of them, the typed word
+  itself included (so `in` does not become `information`). Kept: words that add 2+ letters.
+  After an elision the stem completes (`l'ec` -> `l'école`); with nothing found from 4 letters
+  on, one swapped pair of letters is tried (`shco` -> `school`). The user's own and learned
+  words join with the share the dictionary leaves (0.35 x (1 - best)), in their own casing
+  when the dictionary does not know them (`WinAutocorrect`).
+- **Next word** (empty prefix): the corpus's 24 most frequent followers of the previous word
+  in each language (`lm_*.bin` v2; a v1 file has none) plus the 64 most frequent words, scored
+  by `exp(lm_logp)`. An elision (`d'`, `qu'`) is never a next word: it is glued to its word.
+- **The user's phrases** (`Phrases`): the followers of "previous two words" blended with those
+  of "previous word", in the app's table and in the global one, filtered by the prefix. Mixed
+  as P = a·P_app + g·P_global + (1 − a − g)·P_lm with a = 0.75·n_app/(n_app + 2) and
+  g = (1 − a)·0.7·n_global/(n_global + 2) (n = counts seen in that context). Phrases hold both
+  languages: in clearly French text (P(fr) ≥ 0.8) a follower the dictionary knows only in
+  English, or 20+ times more often in English (`i`), is not offered, and the other way round.
+  A learned elision follower comes with its own most frequent follower (`l'` -> `l'école`).
 - Shown when the best reaches `suggest_min_p` (0.30; `suggest_next_min_p` for a next word),
   alternatives from `suggest_alt_min_p` (0.06). Casing: the dictionary's (Paris), the prefix's
   (PROD -> PRODUCTION, Prod -> Production), a sentence capital for a next word.
-- Cost on the real data: 0.1 to 1.6 ms per call.
+- `eval --suggest` (clean_en, clean_fr, clean_mixed in that order, learning each line after it
+  is read): how often a suggestion shows, top-1 and top-3 hits, keystrokes saved, latency.
+  2026-12-06: 2 letters 23 % shown / 53 % top-1; 3 letters 44 % / 76 %, 13.6 % of keystrokes
+  saved; next word 11 % / 39 % (French 35 %, was 9 % before the language filter). p50 20-40 µs,
+  p99 under 0.4 ms.
 
 `Engine::learn_phrases(text, sentence_start, app)`: runs of known words (lexicon, or the user's
 own) in finished text; an unknown word, a number or punctuation ends a run, a sentence end
-starts the next one with `^`. Each run counts (a b) -> c and b -> c in the global table and in
+starts the next one with `^`. A French elision is two words, as the lookup reads them:
+`c'est` is `c'` then `est`. Each run counts (a b) -> c and b -> c in the global table and in
 the app's. Caps: 8 followers per context, 30 000 contexts globally, 8 000 per app, 40 apps (the
-least used go first). Correction never reads these tables.
+least used go first). A full follower list takes a new word by wearing its weakest down by half
+each time; at one use or less the newcomer takes its place, so lists never freeze. Correction
+never reads these tables.

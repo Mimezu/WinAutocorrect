@@ -6,7 +6,7 @@
 
 use std::io;
 
-use crate::data::{Bytes, Out, check_magic, u32_at, u64_at};
+use crate::data::{Bytes, Out, u32_at, u64_at};
 
 /// The pseudo word id for a sentence start (`<s>` in the bigram files).
 pub const SENT_START: u32 = u32::MAX - 1;
@@ -14,7 +14,8 @@ pub const SENT_START: u32 = u32::MAX - 1;
 pub const NUM: u32 = u32::MAX - 2;
 
 const LM_MAGIC: &[u8; 8] = b"WACBGLM1";
-const LM_VERSION: u32 = 1;
+const LM_VERSION: u32 = 2;
+const TOP_K: usize = 24;
 const SLOT: usize = 12;
 const HDR: usize = 12 + 8 + 4 + 8 + 8 + 8; // total, n, start_count, num_count, cap
 
@@ -100,6 +101,37 @@ impl LmBuilder {
                 pos = (pos + 1) & (cap as usize - 1);
             }
         }
+        // build inverted top-K followers per w1 (slot n = SENT_START) for O(1) next-word prediction
+        let mut by_w1: Vec<Vec<(u32, u32)>> = vec![Vec::new(); self.n + 1];
+        for &(k, c) in &merged {
+            let raw = k.wrapping_sub(1);
+            let w1 = (raw >> 32) as u32;
+            let w2 = raw as u32;
+            if (w2 as usize) >= self.n {
+                continue;
+            }
+            let slot = if w1 == SENT_START {
+                self.n
+            } else if (w1 as usize) < self.n {
+                w1 as usize
+            } else {
+                continue;
+            };
+            by_w1[slot].push((c, w2));
+        }
+        let mut top_off: Vec<u32> = Vec::with_capacity(self.n + 2);
+        let mut top_ids: Vec<u32> = Vec::new();
+        for followers in &mut by_w1 {
+            top_off.push(top_ids.len() as u32);
+            if followers.len() > TOP_K {
+                followers.select_nth_unstable_by(TOP_K, |a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+                followers.truncate(TOP_K);
+            }
+            followers.sort_unstable_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+            top_ids.extend(followers.iter().map(|&(_, w2)| w2));
+        }
+        top_off.push(top_ids.len() as u32);
+
         let mut out = Out::default();
         out.magic(LM_MAGIC, LM_VERSION);
         out.u64(self.total);
@@ -111,6 +143,12 @@ impl LmBuilder {
             out.u32(*c);
         }
         out.bytes(&slots);
+        for o in &top_off {
+            out.u32(*o);
+        }
+        for id in &top_ids {
+            out.u32(*id);
+        }
         out.0
     }
 }
@@ -124,21 +162,54 @@ pub struct BigramLm {
     num_count: u64,
     cap: u64,
     o_slots: usize,
+    o_top_off: usize,
+    o_top_ids: usize,
 }
 
 impl BigramLm {
     pub fn open(bytes: Bytes, what: &str) -> io::Result<BigramLm> {
-        check_magic(&bytes, LM_MAGIC, LM_VERSION, what)?;
+        if bytes.len() < HDR || &bytes[..8] != LM_MAGIC {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{what}: bad magic")));
+        }
+        let ver = u32_at(&bytes, 8);
+        if ver != 1 && ver != LM_VERSION {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{what}: unsupported version {ver}")));
+        }
         let total = u64_at(&bytes, 12);
         let n = u32_at(&bytes, 20) as usize;
         let start_count = u64_at(&bytes, 24);
         let num_count = u64_at(&bytes, 32);
         let cap = u64_at(&bytes, 40);
-        let o_slots = HDR + 4 * n;
-        if !cap.is_power_of_two() || bytes.len() < o_slots + cap as usize * SLOT {
+        let o_slots = 4usize
+            .checked_mul(n)
+            .and_then(|b| HDR.checked_add(b))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("{what}: overflow")))?;
+        let slot_bytes = usize::try_from(cap)
+            .ok()
+            .and_then(|c| c.checked_mul(SLOT))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("{what}: overflow")))?;
+        let end = o_slots
+            .checked_add(slot_bytes)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("{what}: overflow")))?;
+        if !cap.is_power_of_two() || bytes.len() < end {
             return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{what}: truncated")));
         }
-        Ok(BigramLm { bytes, n, total, start_count, num_count, cap, o_slots })
+        let (o_top_off, o_top_ids) = if ver == 2 {
+            let off_bytes = n.checked_add(2).and_then(|x| x.checked_mul(4)).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("{what}: overflow")))?;
+            let o_ids = end.checked_add(off_bytes).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("{what}: overflow")))?;
+            if bytes.len() < o_ids {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{what}: truncated top_off")));
+            }
+            let total_top = u32_at(&bytes, end + (n + 1) * 4) as usize;
+            let ids_end = total_top.checked_mul(4).and_then(|b| o_ids.checked_add(b)).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("{what}: overflow")))?;
+            if bytes.len() < ids_end {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{what}: truncated top_ids")));
+            }
+            (end, o_ids)
+        } else {
+            (0, 0)
+        };
+        Ok(BigramLm { bytes, n, total, start_count, num_count, cap, o_slots, o_top_off, o_top_ids })
     }
 
     /// An empty model (no counts): every lookup backs off to the lexicon frequency.
@@ -172,7 +243,7 @@ impl BigramLm {
         let b: &[u8] = &self.bytes;
         let mask = (self.cap - 1) as usize;
         let mut pos = (mix(k) as usize) & mask;
-        loop {
+        for _ in 0..self.cap {
             let off = self.o_slots + pos * SLOT;
             let kk = u64_at(b, off);
             if kk == 0 {
@@ -183,11 +254,36 @@ impl BigramLm {
             }
             pos = (pos + 1) & mask;
         }
+        0
     }
 
     /// True when the bigram (w1, w2) was seen in the corpus.
     pub fn attested(&self, w1: u32, w2: u32) -> bool {
         self.bigram_count(w1, w2) > 0
+    }
+
+    /// Top followers of `w1` (or `SENT_START`) ordered by corpus count descending.
+    pub fn top_followers(&self, w1: u32) -> impl Iterator<Item = u32> + '_ {
+        let range = if self.o_top_off == 0 {
+            0..0
+        } else {
+            let slot = if w1 == SENT_START {
+                Some(self.n)
+            } else if (w1 as usize) < self.n {
+                Some(w1 as usize)
+            } else {
+                None
+            };
+            match slot {
+                Some(s) => {
+                    let a = u32_at(&self.bytes, self.o_top_off + 4 * s) as usize;
+                    let b = u32_at(&self.bytes, self.o_top_off + 4 * (s + 1)) as usize;
+                    a..b.max(a)
+                }
+                None => 0..0,
+            }
+        };
+        range.map(move |i| u32_at(&self.bytes, self.o_top_ids + 4 * i))
     }
 
     /// ln P(w2 | w1) with `p_uni` = the unigram probability of w2 (from the lexicon frequency)

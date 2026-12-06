@@ -12,12 +12,12 @@
 use std::collections::HashMap;
 
 use crate::caps;
-use crate::correct::lm_logp;
+use crate::correct::{LangMix, lm_logp_mixed};
 use crate::keyboard::Layout;
 use crate::lang;
-use crate::lexicon::{FLAG_ABBR, FLAG_NOSUGGEST, FLAG_PROPER};
+use crate::lexicon::{FLAG_ABBR, FLAG_NOSUGGEST, FLAG_PROPER, LANG_EN, LANG_FR};
 use crate::phrases::{GLOBAL, START};
-use crate::token::lower;
+use crate::token::{lower, strip_accent};
 use crate::Engine;
 
 /// One suggestion.
@@ -30,12 +30,24 @@ pub struct Suggestion {
     pub personal: bool,
 }
 
-/// Lexicon words read for one completion, at most.
-const MAX_SCAN: usize = 40_000;
-/// The next-word pool: the most frequent words.
-const POOL: usize = 3_000;
+/// FST fallback cap when `n_pre >= 3` and `prefix2` returned few matches.
+const MAX_SCAN: usize = 2_000;
+/// Top frequent suggestible words kept as next-word fallback.
+const TOP_UNI: usize = 256;
+/// Max frequency-ordered words cached per 2-char prefix bucket.
+const PREFIX2_CAP: usize = 96;
 /// Candidates kept from the lexicon side.
 const KEEP: usize = 40;
+
+pub(crate) struct SuggestIndex {
+    top_uni: Vec<u32>,
+    prefix2: HashMap<[char; 2], Vec<u32>>,
+    prefix2_folded: HashMap<[char; 2], Vec<u32>>,
+}
+
+fn fold_str(s: &str) -> String {
+    s.chars().map(strip_accent).collect()
+}
 
 /// Strip punctuation around a token (letters, digits and inner apostrophes and hyphens stay).
 fn core(tok: &str) -> &str {
@@ -54,6 +66,20 @@ fn lc(s: &str) -> String {
 fn wordlike(s: &str) -> bool {
     let n = s.chars().count();
     (1..=30).contains(&n) && s.chars().all(|c| c.is_alphabetic() || c == '\'' || c == '’' || c == '-') && s.chars().next().is_some_and(|c| c.is_alphabetic())
+}
+
+/// A lowercase word as the phrase tables hold it: ’ becomes ', and a French elision is two
+/// words, "c'est" -> ("c'", "est"); anything else is one, (None, word).
+fn phrase_parts(w: &str) -> (Option<String>, String) {
+    let w: String = w.chars().map(|ch| if ch == '’' { '\'' } else { ch }).collect();
+    if let Some(pos) = w.find('\'')
+        && pos > 0
+        && pos + 1 < w.len()
+        && lang::ELISIONS.contains(&&w[..pos])
+    {
+        return (Some(w[..=pos].to_string()), w[pos + 1..].to_string());
+    }
+    (None, w)
 }
 
 /// The context words before the caret: (the word before the last, the last word), lowercase;
@@ -88,6 +114,11 @@ pub fn context_words(before: &str) -> (Option<String>, Option<String>) {
     if !wordlike(&w2) {
         return (None, None);
     }
+    // (learned as two words: "c'est" is "c'" then "est")
+    let (head, w2) = phrase_parts(&w2);
+    if head.is_some() {
+        return (head, Some(w2));
+    }
     let w1 = match toks.len().checked_sub(2).map(|i| toks[i]) {
         None => (start == 0).then(|| START.to_string()),
         Some(t) => {
@@ -98,7 +129,7 @@ pub fn context_words(before: &str) -> (Option<String>, Option<String>) {
             } else if is_sentence_end(e) {
                 Some(START.to_string())
             } else if e.is_alphanumeric() && wordlike(core(t)) {
-                Some(lc(core(t)))
+                Some(phrase_parts(&lc(core(t))).1)
             } else {
                 None
             }
@@ -116,19 +147,56 @@ struct Cand {
 }
 
 impl Engine {
-    /// The most frequent suggestible words, for next-word candidates (computed once).
-    fn pool(&self) -> &[u32] {
-        self.pool.get_or_init(|| {
+    /// Frequency-ordered prefix and top-unigram suggestion index (computed once).
+    fn suggest_idx(&self) -> &SuggestIndex {
+        self.suggest_idx.get_or_init(|| {
             let lex = &self.data.lexicon;
-            let mut ids: Vec<(f32, u32)> = (0..lex.len() as u32)
-                .filter(|&id| lex.flags(id) & (FLAG_NOSUGGEST | FLAG_ABBR | FLAG_PROPER) == 0 && wordlike(lex.form(id)))
-                .map(|id| (lex.fpm(id), id))
-                .collect();
-            if ids.len() > POOL {
-                ids.select_nth_unstable_by(POOL, |a, b| b.0.total_cmp(&a.0));
-                ids.truncate(POOL);
+            let mut all: Vec<(f32, u32)> = Vec::with_capacity(lex.len() / 2);
+            let mut by_p2: HashMap<[char; 2], Vec<(f32, u32)>> = HashMap::new();
+            let mut by_p2_folded: HashMap<[char; 2], Vec<(f32, u32)>> = HashMap::new();
+            for id in 0..lex.len() as u32 {
+                let fl = lex.flags(id);
+                if fl & (FLAG_NOSUGGEST | FLAG_ABBR) != 0 {
+                    continue;
+                }
+                let form = lex.form(id);
+                if !wordlike(form) {
+                    continue;
+                }
+                let fpm = lex.fpm(id);
+                if fl & FLAG_PROPER == 0 {
+                    all.push((fpm, id));
+                }
+                let mut chs = form.chars();
+                if let (Some(c0), Some(c1)) = (chs.next(), chs.next()) {
+                    by_p2.entry([c0, c1]).or_default().push((fpm, id));
+                    let (f0, f1) = (strip_accent(c0), strip_accent(c1));
+                    if form.chars().any(|c| strip_accent(c) != c) {
+                        by_p2_folded.entry([f0, f1]).or_default().push((fpm, id));
+                    }
+                }
             }
-            ids.into_iter().map(|(_, id)| id).collect()
+            if all.len() > TOP_UNI {
+                all.select_nth_unstable_by(TOP_UNI, |a, b| b.0.total_cmp(&a.0));
+                all.truncate(TOP_UNI);
+            }
+            all.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+            let top_uni: Vec<u32> = all.into_iter().map(|(_, id)| id).collect();
+            let cap_map = |m: HashMap<[char; 2], Vec<(f32, u32)>>| -> HashMap<[char; 2], Vec<u32>> {
+                let mut out = HashMap::with_capacity(m.len());
+                for (k, mut v) in m {
+                    if v.len() > PREFIX2_CAP {
+                        v.select_nth_unstable_by(PREFIX2_CAP, |a, b| b.0.total_cmp(&a.0));
+                        v.truncate(PREFIX2_CAP);
+                    }
+                    v.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+                    out.insert(k, v.into_iter().map(|(_, id)| id).collect());
+                }
+                out
+            };
+            let prefix2 = cap_map(by_p2);
+            let prefix2_folded = cap_map(by_p2_folded);
+            SuggestIndex { top_uni, prefix2, prefix2_folded }
         })
     }
 
@@ -149,6 +217,7 @@ impl Engine {
         if b.in_code {
             return vec![];
         }
+        let mix = LangMix::new(b.p_fr, p.lang_sharpness);
         let pre = lc(prefix);
         let capital_typed = prefix.chars().next().is_some_and(|c| c.is_uppercase());
         let mut cands: HashMap<String, Cand> = HashMap::new();
@@ -156,69 +225,235 @@ impl Engine {
         // the lexicon and the bigram model
         let mut lm_total = 0f32;
         let mut top: Vec<(f32, u32)> = Vec::with_capacity(KEEP + 1);
-        let keep = |lp: f32, id: u32, top: &mut Vec<(f32, u32)>| {
+        let mut min_idx = 0usize;
+        let mut keep = |lp: f32, id: u32| {
             if top.len() < KEEP {
+                if top.is_empty() || lp < top[min_idx].0 {
+                    min_idx = top.len();
+                }
                 top.push((lp, id));
-            } else if let Some(i) = top.iter().enumerate().min_by(|a, b| a.1.0.total_cmp(&b.1.0)).map(|(i, _)| i)
-                && top[i].0 < lp
-            {
-                top[i] = (lp, id);
+            } else if lp > top[min_idx].0 {
+                top[min_idx] = (lp, id);
+                min_idx = 0;
+                for (i, &(v, _)) in top.iter().enumerate().skip(1) {
+                    if v < top[min_idx].0 {
+                        min_idx = i;
+                    }
+                }
             }
         };
-        if n_pre > 0 {
-            use fst::Streamer;
-            let mut s = lex.prefix_stream(&pre);
-            let mut n = 0;
-            while let Some((form, id)) = s.next() {
-                n += 1;
-                if n > MAX_SCAN {
-                    break;
+        let idx = self.suggest_idx();
+        let (elision_head, match_pre) = match pre.find(['\'', '’']) {
+            Some(pos) if pos > 0 && pos < pre.len() - 1 => {
+                let apos_len = pre[pos..].chars().next().map_or(1, |c| c.len_utf8());
+                let (h, t) = pre.split_at(pos + apos_len);
+                (Some(h), t)
+            }
+            _ => (None, pre.as_str()),
+        };
+        let n_match = match_pre.chars().count();
+        let match_pre_folded = fold_str(match_pre);
+        let mut elision_top: Vec<(f32, u32)> = Vec::new();
+        if n_pre > 0 && n_match >= 2 {
+            let mut scan_prefix = |needle: &str, penalty: f32| -> usize {
+                let needle_folded = fold_str(needle);
+                let mut chs = needle_folded.chars();
+                let mut hits = 0usize;
+                let mut seen_ids: smallvec::SmallVec<[u32; 128]> = smallvec::SmallVec::new();
+                if let (Some(c0), Some(c1)) = (chs.next(), chs.next()) {
+                    for bucket in [idx.prefix2.get(&[c0, c1]), idx.prefix2_folded.get(&[c0, c1])].into_iter().flatten() {
+                        for &id in bucket {
+                            if seen_ids.contains(&id) {
+                                continue;
+                            }
+                            let fl = lex.flags(id);
+                            if fl & FLAG_PROPER != 0 && !capital_typed {
+                                continue;
+                            }
+                            let form = lex.form(id);
+                            let exact = form.starts_with(needle);
+                            let folded = !exact && fold_str(form).starts_with(&needle_folded);
+                            if !exact && !folded {
+                                continue;
+                            }
+                            seen_ids.push(id);
+                            let lp = lm_logp_mixed(&self.data, p, id, b.prev1_id, mix) + if exact { 0.0 } else { (penalty * 0.85f32).ln() };
+                            lm_total += lp.exp();
+                            if form.chars().count() >= n_match + p.suggest_min_added {
+                                if elision_head.is_some() {
+                                    elision_top.push((lp, id));
+                                } else {
+                                    keep(lp, id);
+                                }
+                                hits += 1;
+                            }
+                        }
+                    }
                 }
-                let id = id as u32;
-                let fl = lex.flags(id);
-                if fl & (FLAG_NOSUGGEST | FLAG_ABBR) != 0 || (fl & FLAG_PROPER != 0 && !capital_typed) {
-                    continue;
+                if n_match >= 3 && hits < 16 {
+                    use fst::Streamer;
+                    let mut s = lex.prefix_stream(needle);
+                    let mut n = 0;
+                    while let Some((form, id)) = s.next() {
+                        n += 1;
+                        if n > MAX_SCAN {
+                            break;
+                        }
+                        let id = id as u32;
+                        if seen_ids.contains(&id) {
+                            continue;
+                        }
+                        let fl = lex.flags(id);
+                        if fl & (FLAG_NOSUGGEST | FLAG_ABBR) != 0 || (fl & FLAG_PROPER != 0 && !capital_typed) {
+                            continue;
+                        }
+                        let lp = lm_logp_mixed(&self.data, p, id, b.prev1_id, mix) + if penalty < 1.0 { penalty.ln() } else { 0.0 };
+                        lm_total += lp.exp();
+                        if std::str::from_utf8(form).is_ok_and(|f| f.chars().count() >= n_match + p.suggest_min_added) {
+                            if elision_head.is_some() {
+                                elision_top.push((lp, id));
+                            } else {
+                                keep(lp, id);
+                            }
+                        }
+                    }
                 }
-                let lp = lm_logp(&self.data, p, id, b.prev1_id, b.p_fr);
-                lm_total += lp.exp();
-                if std::str::from_utf8(form).is_ok_and(|f| f.chars().count() >= n_pre + p.suggest_min_added) {
-                    keep(lp, id, &mut top);
+                hits
+            };
+            let got = scan_prefix(match_pre, 1.0);
+            // 1-swap typo-tolerant completion when exact+folded prefix returned nothing
+            if n_match >= 4 && elision_head.is_none() && got == 0 {
+                let mut chars: Vec<char> = match_pre.chars().collect();
+                for i in 0..chars.len() - 1 {
+                    if chars[i] == chars[i + 1] {
+                        continue;
+                    }
+                    chars.swap(i, i + 1);
+                    let swapped: String = chars.iter().collect();
+                    scan_prefix(&swapped, 0.75);
+                    chars.swap(i, i + 1);
                 }
             }
-        } else {
-            for &id in self.pool() {
-                let lp = lm_logp(&self.data, p, id, b.prev1_id, b.p_fr);
-                keep(lp, id, &mut top);
+        } else if n_pre == 0 {
+            let mut next_ids: smallvec::SmallVec<[u32; 128]> = smallvec::SmallVec::new();
+            if let Some(prev) = b.prev1_id {
+                for id in self.data.lm_en.top_followers(prev).chain(self.data.lm_fr.top_followers(prev)) {
+                    let fl = lex.flags(id);
+                    // (an elision, "d'", is glued to its word: never a next word with a space)
+                    if fl & (FLAG_NOSUGGEST | FLAG_ABBR) != 0 || lex.form(id).ends_with(['\'', '’']) {
+                        continue;
+                    }
+                    if !next_ids.contains(&id) {
+                        next_ids.push(id);
+                    }
+                }
+            }
+            for &id in idx.top_uni.iter().take(64) {
+                if !next_ids.contains(&id) && !lex.form(id).ends_with(['\'', '’']) {
+                    next_ids.push(id);
+                }
+            }
+            for id in next_ids {
+                let lp = lm_logp_mixed(&self.data, p, id, b.prev1_id, mix);
+                keep(lp, id);
             }
         }
         let lm_p = |lp: f32| if n_pre > 0 { if lm_total > 0.0 { lp.exp() / lm_total } else { 0.0 } } else { lp.exp() };
-        for (lp, id) in top {
-            cands.insert(lex.form(id).to_string(), Cand { id: Some(id), lm: lm_p(lp), ..Default::default() });
+        if let Some(head) = elision_head {
+            elision_top.sort_by(|a, b| b.0.total_cmp(&a.0));
+            for (lp, id) in elision_top.into_iter().take(KEEP) {
+                cands.insert(format!("{head}{}", lex.form(id)), Cand { id: Some(id), lm: lm_p(lp), ..Default::default() });
+            }
+        } else {
+            for (lp, id) in top {
+                cands.insert(lex.form(id).to_string(), Cand { id: Some(id), lm: lm_p(lp), ..Default::default() });
+            }
         }
-
-        // the user's phrases: the trigram context when it has followers, else the bigram one
-        let (w1, w2) = context_words(before);
-        let tri = w1.as_ref().zip(w2.as_ref()).map(|(a, b)| format!("{a} {b}"));
-        let mut personal = |table: &str| -> f32 {
-            let pick = |ctx: Option<&String>| -> Vec<(String, f32)> {
-                let Some(ctx) = ctx else { return vec![] };
-                self.phrases.followers(table, ctx).iter().filter(|(w, _)| w.starts_with(&pre) && w.chars().count() >= n_pre + if n_pre > 0 { p.suggest_min_added } else { 1 }).cloned().collect()
-            };
-            let mut f = pick(tri.as_ref());
-            if f.iter().map(|x| x.1).sum::<f32>() < 2.0 {
-                let bi = pick(w2.as_ref());
-                if bi.iter().map(|x| x.1).sum::<f32>() > f.iter().map(|x| x.1).sum::<f32>() {
-                    f = bi;
+        // Personal user & learned words in prefix completion
+        // (a word of the user's gets the share the dictionary leaves: shown when the dictionary
+        // has nothing likely for the prefix, never over a word it is sure of; kept in the
+        // user's casing, "WinAutocorrect", when the dictionary does not know it)
+        if n_pre >= 2 && elision_head.is_none() {
+            let best = cands.values().map(|c| c.lm).fold(0.0f32, f32::max);
+            let share = 0.35 * (1.0 - best).max(0.0);
+            if share > 0.0 {
+                for w in self.personal.all_words() {
+                    let w_lc = lc(w);
+                    if w_lc.chars().count() < n_pre + p.suggest_min_added {
+                        continue;
+                    }
+                    let hit = w_lc.starts_with(&pre) || fold_str(&w_lc).starts_with(&match_pre_folded);
+                    if !hit || cands.contains_key(&w_lc) {
+                        continue;
+                    }
+                    let key = if lex.lookup_str(&w_lc).is_none() && w != w_lc { w.to_string() } else { w_lc };
+                    cands.entry(key).or_insert(Cand { id: None, lm: share, ..Default::default() });
                 }
             }
-            let n: f32 = f.iter().map(|x| x.1).sum();
-            for (w, c) in f {
+        }
+
+        // the user's phrases: smooth interpolation between trigram and bigram context
+        let (w1, w2) = context_words(before);
+        let tri = w1.as_ref().zip(w2.as_ref()).map(|(a, b)| format!("{a} {b}"));
+        let min_len = n_pre + if n_pre > 0 { p.suggest_min_added } else { 1 };
+        // (the phrase tables hold both languages: in text that is clearly one of them, a
+        // follower the dictionary knows only in the other is not offered; "the" after "^"
+        // learned in English text stays out of a French sentence start)
+        // ("i" is in both dictionaries but 20+ times more common in English: English)
+        let in_lang = |w: &str| {
+            let Some(id) = lex.lookup_str(w) else { return true };
+            let l = lex.lang(id);
+            let (en, fr) = (if l & LANG_EN != 0 { lex.fpm_en(id) } else { 0.0 }, if l & LANG_FR != 0 { lex.fpm_fr(id) } else { 0.0 });
+            if b.p_fr >= 0.8 {
+                l & LANG_FR != 0 && en <= 20.0 * fr.max(0.01)
+            } else if b.p_fr <= 0.2 {
+                l & LANG_EN != 0 && fr <= 20.0 * en.max(0.01)
+            } else {
+                true
+            }
+        };
+        let mut personal = |table: &str| -> f32 {
+            let pick = |ctx: Option<&String>| -> (Vec<(String, f32)>, f32) {
+                let Some(ctx) = ctx else { return (vec![], 0.0) };
+                let tot = self.phrases.total_for(table, ctx);
+                let matched = self
+                    .phrases
+                    .followers(table, ctx)
+                    .iter()
+                    .filter(|(w, _)| in_lang(w))
+                    .filter_map(|(w, c)| {
+                        // (an elision is learned as its own word, "l'": offered with the word
+                        // that most often follows it, "l'école", never alone)
+                        let w = if w.ends_with('\'') {
+                            let (next, _) = self.phrases.followers(table, w).iter().max_by(|a, b| a.1.total_cmp(&b.1))?;
+                            format!("{w}{next}")
+                        } else {
+                            w.clone()
+                        };
+                        (w.starts_with(&pre) && w.chars().count() >= min_len).then_some((w, *c))
+                    })
+                    .collect();
+                (matched, tot)
+            };
+            let (f_tri, tot_tri) = pick(tri.as_ref());
+            let (f_bi, tot_bi) = pick(w2.as_ref());
+            let w_tri = if tot_tri > 0.0 { tot_tri / (tot_tri + 2.0) } else { 0.0 };
+            let mut combined: HashMap<String, f32> = HashMap::new();
+            for (w, c) in &f_tri {
+                let share = w_tri * (*c / (tot_tri + 0.5));
+                *combined.entry(w.clone()).or_default() += share;
+            }
+            for (w, c) in &f_bi {
+                let share = (1.0 - w_tri) * (*c / (tot_bi + 0.5));
+                *combined.entry(w.clone()).or_default() += share;
+            }
+            let n = if tot_tri > 0.0 { tot_tri.max(tot_bi * 0.5) } else { tot_bi };
+            for (w, share) in combined {
                 let e = cands.entry(w.clone()).or_insert_with(|| {
                     let id = lex.lookup_str(&w);
-                    let lm = id.map(|id| lm_p(lm_logp(&self.data, p, id, b.prev1_id, b.p_fr))).unwrap_or(0.0);
+                    let lm = id.map(|id| lm_p(lm_logp_mixed(&self.data, p, id, b.prev1_id, mix))).unwrap_or(0.0);
                     Cand { id, lm, ..Default::default() }
                 });
-                let share = c / (n + 0.5);
                 if table == GLOBAL {
                     e.glob = share;
                 } else {
@@ -296,19 +531,32 @@ impl Engine {
                 run.push(START.to_string());
             }
         };
+        let is_known = |w: &str| {
+            wordlike(w)
+                && (self.data.lexicon.lookup_str(w).is_some_and(|id| self.data.lexicon.flags(id) & FLAG_NOSUGGEST == 0)
+                    || self.personal.is_user_or_learned_word(w))
+        };
         for tok in text.split_whitespace() {
             let c = core(tok);
             let lead = tok.starts_with(|ch: char| !ch.is_alphanumeric());
             let trail = tok.chars().next_back().unwrap_or(' ');
-            let w = lc(c);
-            let known = wordlike(&w) && (self.data.lexicon.lookup_str(&w).is_some_and(|id| self.data.lexicon.flags(id) & FLAG_NOSUGGEST == 0) || self.personal.is_user_or_learned_word(&w));
-            if lead || !known {
+            if lead {
                 flush(&mut run, &mut self.phrases, false);
             }
-            if !known {
-                continue;
+            // (the same split as the lookup's `context_words`)
+            let (el, w) = phrase_parts(&lc(c));
+            if let Some(el) = el {
+                if is_known(&el) && is_known(&w) {
+                    run.push(el);
+                    run.push(w);
+                } else {
+                    flush(&mut run, &mut self.phrases, false);
+                }
+            } else if is_known(&w) {
+                run.push(w);
+            } else {
+                flush(&mut run, &mut self.phrases, false);
             }
-            run.push(w);
             if !trail.is_alphanumeric() {
                 flush(&mut run, &mut self.phrases, is_sentence_end(trail));
             }
@@ -338,6 +586,11 @@ mod tests {
         assert_eq!(context_words("Done. "), (None, Some("^".into())));
         assert_eq!(context_words("yes, "), (None, None));
         assert_eq!(context_words("a, thanks for "), (Some("thanks".into()), Some("for".into())));
+        // (French elisions are two words, as learned)
+        assert_eq!(context_words("Alors c'est "), (Some("c'".into()), Some("est".into())));
+        assert_eq!(context_words("Alors c’est "), (Some("c'".into()), Some("est".into())));
+        assert_eq!(context_words("l'école est "), (Some("école".into()), Some("est".into())));
+        assert_eq!(context_words("I don't "), (Some("i".into()), Some("don't".into())));
         assert_eq!(context_words("see (for "), (None, Some("for".into())));
         assert_eq!(context_words("line\n"), (None, Some("^".into())));
         assert_eq!(context_words("the"), (None, None), "glued: the word is still being typed");

@@ -34,12 +34,21 @@ impl Table {
             Some(i) => list[i].1 += 1.0,
             None => {
                 if list.len() >= MAX_FOLLOWERS {
-                    list.pop();
+                    // (full: a new word wears the weakest down by half, and takes its place
+                    // once it is down to one use, so a list never freezes on old phrases)
+                    if let Some(last) = list.last_mut() {
+                        if last.1 <= 1.0 {
+                            *last = (word.to_string(), 1.0);
+                        } else {
+                            last.1 = (last.1 * 0.5).max(1.0);
+                        }
+                    }
+                } else {
+                    list.push((word.to_string(), 1.0));
                 }
-                list.push((word.to_string(), 1.0));
             }
         }
-        list.sort_by(|a, b| b.1.total_cmp(&a.1));
+        list.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         self.total += 1.0;
         if self.ctx.len() > cap {
             self.prune(cap * 9 / 10);
@@ -49,7 +58,7 @@ impl Table {
     /// Keep the `keep` contexts with the most counts.
     fn prune(&mut self, keep: usize) {
         let mut sums: Vec<(f32, String)> = self.ctx.iter().map(|(k, v)| (v.iter().map(|x| x.1).sum(), k.clone())).collect();
-        sums.sort_by(|a, b| b.0.total_cmp(&a.0));
+        sums.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
         for (_, k) in sums.into_iter().skip(keep) {
             self.ctx.remove(&k);
         }
@@ -98,7 +107,12 @@ impl Phrases {
     }
 
     fn drop_least_used_app(&mut self) {
-        let least = self.tables.iter().filter(|(k, _)| !k.is_empty()).min_by(|a, b| a.1.total.total_cmp(&b.1.total)).map(|(k, _)| k.clone());
+        let least = self
+            .tables
+            .iter()
+            .filter(|(k, _)| !k.is_empty())
+            .min_by(|a, b| a.1.total.total_cmp(&b.1.total).then_with(|| a.0.cmp(b.0)))
+            .map(|(k, _)| k.clone());
         if let Some(k) = least {
             self.tables.remove(&k);
         }
@@ -107,6 +121,36 @@ impl Phrases {
     /// The followers of a context ("b" or "a b") in a table (`GLOBAL` or an app key).
     pub fn followers(&self, table: &str, ctx: &str) -> &[(String, f32)] {
         self.tables.get(table).and_then(|t| t.ctx.get(ctx)).map(|v| v.as_slice()).unwrap_or(&[])
+    }
+
+    /// Total count of all followers of `ctx` in `table`.
+    pub fn total_for(&self, table: &str, ctx: &str) -> f32 {
+        self.followers(table, ctx).iter().map(|x| x.1).sum()
+    }
+
+    /// Decay all counts by `factor`, dropping entries below 0.1 and empty contexts.
+    pub fn decay(&mut self, factor: f32) {
+        if !(0.0..1.0).contains(&factor) {
+            return;
+        }
+        for t in self.tables.values_mut() {
+            let mut new_total = 0.0f32;
+            t.ctx.retain(|_, list| {
+                for (_, c) in list.iter_mut() {
+                    *c *= factor;
+                }
+                list.retain(|(_, c)| *c >= 0.1);
+                if list.is_empty() {
+                    false
+                } else {
+                    new_total += list.iter().map(|(_, c)| *c).sum::<f32>();
+                    true
+                }
+            });
+            t.total = new_total;
+        }
+        self.tables.retain(|k, t| k == GLOBAL || !t.ctx.is_empty());
+        self.dirty = true;
     }
 
     pub fn is_empty(&self) -> bool {
@@ -139,13 +183,22 @@ impl Phrases {
         let mut out = String::from("# WinAutocorrect phrases\n");
         let mut keys: Vec<&String> = self.tables.keys().collect();
         keys.sort();
+        let clean = |s: &str| !s.contains(['\t', '\n', '\r']);
         for k in keys {
+            if !clean(k) {
+                continue;
+            }
             let t = &self.tables[k];
             let mut ctxs: Vec<&String> = t.ctx.keys().collect();
             ctxs.sort();
             for c in ctxs {
+                if !clean(c) {
+                    continue;
+                }
                 for (w, n) in &t.ctx[c] {
-                    out.push_str(&format!("P\t{k}\t{c}\t{w}\t{n}\n"));
+                    if clean(w) && n.is_finite() && *n > 0.0 {
+                        out.push_str(&format!("P\t{k}\t{c}\t{w}\t{n}\n"));
+                    }
                 }
             }
         }
@@ -161,16 +214,32 @@ impl Phrases {
                 continue;
             }
             let Ok(n) = f[4].parse::<f32>() else { continue };
-            if n.is_nan() || n <= 0.0 || f[2].is_empty() || f[3].is_empty() {
+            if !n.is_finite() || n <= 0.0 || f[2].is_empty() || f[3].is_empty() {
                 continue;
             }
+            if f[1] != GLOBAL && !p.tables.contains_key(f[1]) && p.tables.len() > MAX_APPS {
+                p.drop_least_used_app();
+            }
+            let cap = if f[1] == GLOBAL { CAP_GLOBAL } else { CAP_APP };
             let t = p.tables.entry(f[1].to_string()).or_default();
             let list = t.ctx.entry(f[2].to_string()).or_default();
-            if list.len() < MAX_FOLLOWERS {
+            if let Some(existing) = list.iter_mut().find(|(w, _)| w == f[3]) {
+                existing.1 += n;
+                t.total += n;
+            } else if list.len() < MAX_FOLLOWERS {
                 list.push((f[3].to_string(), n));
-                list.sort_by(|a, b| b.1.total_cmp(&a.1));
+                t.total += n;
+            } else if list.last().is_some_and(|(_, c)| *c < n) {
+                if let Some((_, old)) = list.pop() {
+                    t.total = (t.total - old).max(0.0);
+                }
+                list.push((f[3].to_string(), n));
+                t.total += n;
             }
-            t.total += n;
+            list.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            if t.ctx.len() > cap {
+                t.prune(cap * 9 / 10);
+            }
         }
         p
     }
@@ -227,5 +296,51 @@ mod tests {
             t.add(format!("c{i}"), "w", 100);
         }
         assert!(t.ctx.len() <= 100);
+    }
+
+    #[test]
+    fn established_slot8_follower_is_not_evicted_by_hapax() {
+        let mut p = Phrases::new();
+        for w in ["a", "b", "c", "d", "e", "f", "g", "h"] {
+            p.learn(&run(&format!("x {w}")), None);
+            p.learn(&run(&format!("x {w}")), None);
+        }
+        p.learn(&run("x hapax"), None);
+        let f = p.followers(GLOBAL, "x");
+        assert_eq!(f.len(), MAX_FOLLOWERS);
+        assert!(f.iter().all(|(w, _)| w != "hapax"));
+    }
+
+    #[test]
+    fn a_full_list_still_takes_a_new_phrase_typed_again_and_again() {
+        let mut p = Phrases::new();
+        for w in ["a", "b", "c", "d", "e", "f", "g", "h"] {
+            for _ in 0..6 {
+                p.learn(&run(&format!("x {w}")), None);
+            }
+        }
+        for _ in 0..5 {
+            p.learn(&run("x new"), None);
+        }
+        let f = p.followers(GLOBAL, "x");
+        assert_eq!(f.len(), MAX_FOLLOWERS);
+        assert!(f.iter().any(|(w, _)| w == "new"), "{f:?}");
+        // (the seven strongest are untouched)
+        assert_eq!(f.iter().filter(|(_, c)| *c == 6.0).count(), 7);
+    }
+
+    #[test]
+    fn decay_and_total_for_work() {
+        let mut p = Phrases::new();
+        for _ in 0..4 {
+            p.learn(&run("see you tomorrow"), None);
+        }
+        p.learn(&run("see you soon"), None);
+        assert!((p.total_for(GLOBAL, "see you") - 5.0).abs() < 1e-5);
+        p.decay(0.5);
+        assert!((p.total_for(GLOBAL, "see you") - 2.5).abs() < 1e-5);
+        p.decay(0.1);
+        assert_eq!(p.followers(GLOBAL, "see you").len(), 1);
+        assert_eq!(p.followers(GLOBAL, "see you")[0].0, "tomorrow");
     }
 }

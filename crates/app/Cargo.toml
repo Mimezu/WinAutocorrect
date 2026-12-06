@@ -45,6 +45,7 @@ features = [
   "Win32_System_Performance",                    # QPC for the hook timing
   "Win32_System_Registry",                       # the Run key (autostart)
   "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input",
   "Win32_UI_Input_KeyboardAndMouse",             # hook, SendInput, hotkeys
   "Win32_UI_Accessibility",                      # UI Automation and WinEvent hooks
   "Win32_UI_Shell",                              # tray icon, ShellExecute

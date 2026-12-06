@@ -160,6 +160,8 @@ nofam en even evening morning during nothing something anything everything
 nofam en one ones the these those there here where when then than that what which who whom whose
 nofam en and but for not nor yet with from into onto over under about after before
 nofam en will would can could shall should may might must
+nofam en her hers herring near nearing right rights well wells still stills back backs
+nofam en just most more much very also only such same both each every many some any few own other another
 nofam en being                   # (a human being; \"is being\" is rare in typing)
 
 # French: forms no ending class gives
@@ -346,7 +348,36 @@ impl Families {
     /// per million when the lexicon knows it. Forms below `min_fpm` are not offered. Number
     /// partners (dog / dogs, is / are) come first, then the most frequent forms.
     pub fn english(&self, word: &str, fpm: &dyn Fn(&str) -> Option<f32>, min_fpm: f32) -> Vec<Member> {
-        if word.is_empty() || !word.chars().all(|c| c.is_ascii_lowercase()) || self.blocked(Lang::En, word) {
+        if word.is_empty() || self.blocked(Lang::En, word) {
+            return Vec::new();
+        }
+        let norm: String = word.chars().map(|c| if c == '’' { '\'' } else { c }).collect();
+        if !norm.chars().all(|c| c.is_ascii_lowercase() || c == '\'') {
+            return Vec::new();
+        }
+        if let Some(pair) = match norm.as_str() {
+            "don't" => Some("doesn't"),
+            "doesn't" => Some("don't"),
+            "isn't" => Some("aren't"),
+            "aren't" => Some("isn't"),
+            "wasn't" => Some("weren't"),
+            "weren't" => Some("wasn't"),
+            "hasn't" => Some("haven't"),
+            "haven't" => Some("hasn't"),
+            _ => None,
+        } {
+            let mut out = Vec::new();
+            if fpm(pair).is_some_and(|f| f >= min_fpm) {
+                let to = if word.contains('’') && !word.contains('\'') {
+                    pair.replace('\'', "’")
+                } else {
+                    pair.to_string()
+                };
+                out.push(Member { to, kind: Kind::Number });
+            }
+            return out;
+        }
+        if norm.contains('\'') {
             return Vec::new();
         }
         let mut out: Vec<(Member, f32)> = Vec::new();
@@ -471,7 +502,7 @@ fn number_only(a: &str, b: &str) -> bool {
 /// Number partners first, English -ing forms last (they are the least often meant: the caller
 /// keeps the first few), then by frequency.
 fn rank(mut out: Vec<(Member, f32)>) -> Vec<Member> {
-    let class = |m: &Member| if m.kind == Kind::Number { 0 } else if m.kind == Kind::VerbForm && m.to.ends_with("ing") { 2 } else { 1 };
+    let class = |m: &Member| if matches!(m.kind, Kind::Number | Kind::Accord) { 0 } else if m.kind == Kind::VerbForm && m.to.ends_with("ing") { 2 } else { 1 };
     out.sort_by(|a, b| class(&a.0).cmp(&class(&b.0)).then(b.1.total_cmp(&a.1)));
     out.into_iter().map(|(m, _)| m).collect()
 }
@@ -738,5 +769,15 @@ mod tests {
         assert_eq!(ing_forms("lie"), ["lying"]);
         assert_eq!(ing_forms("see"), ["seing", "seeing"]);
         assert_eq!(ing_forms("run"), ["runing", "running"]);
+    }
+
+    #[test]
+    fn english_negated_contractions_pair_up() {
+        let fpm = |w: &str| match w {
+            "don't" | "doesn't" | "isn't" | "aren't" | "wasn't" | "weren't" | "hasn't" | "haven't" => Some(50.0),
+            _ => None,
+        };
+        assert_eq!(Families::shipped().english("doesn't", &fpm, 1.0), vec![Member { to: "don't".into(), kind: Kind::Number }]);
+        assert_eq!(Families::shipped().english("wasn’t", &fpm, 1.0), vec![Member { to: "weren’t".into(), kind: Kind::Number }]);
     }
 }

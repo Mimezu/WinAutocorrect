@@ -85,6 +85,21 @@ set en than then
 set en that than
 set en lose loose
 set en affect effect
+set en form from
+set en were where
+set en of off
+set en quiet quite
+set en weather whether
+set en hear here
+set en know no
+set en new knew
+set en right write
+set en whose who's
+set en passed past
+set en accept except
+set en advice advise
+set en peace piece
+set en want went
 
 # English: missing apostrophes (one way)
 fix en im I'm
@@ -127,6 +142,20 @@ set fr ces ses
 set fr et est
 set fr son sont
 set fr on ont
+set fr ce se
+set fr c'est s'est
+set fr la là
+set fr mais mes
+set fr ça sa
+set fr sans s'en
+set fr quand quant
+set fr ni n'y
+set fr si s'y
+fix fr cest c'est
+fix fr jai j'ai
+fix fr quil qu'il
+fix fr daccord d'accord
+fix fr aujourdhui aujourd'hui
 keep fr a est | il elle on qui ce cela ça tout
 keep fr ont sont | ils elles qui
 ";

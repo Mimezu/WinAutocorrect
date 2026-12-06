@@ -30,6 +30,17 @@ pub trait Lm {
 
     /// The token every text starts with (so the first word has something before it).
     fn start_token(&self) -> Token;
+
+    /// True when `score_next` runs in O(1) shared-prefix cost (single token pass, no variant forks).
+    fn has_fast_next(&self) -> bool {
+        false
+    }
+
+    /// Log-probabilities `ln P(t | prefix)` for each `t` in `tokens`.
+    fn score_next(&mut self, prefix: &[Token], tokens: &[Token]) -> Result<Vec<f32>, String> {
+        let variants: Vec<Vec<Token>> = tokens.iter().map(|&t| vec![t]).collect();
+        Ok(self.score(prefix, &variants)?.into_iter().map(|r| r.into_iter().next().unwrap_or(f32::NEG_INFINITY)).collect())
+    }
 }
 
 /// e^x for x <= 0, within 3e-6 of the true value (relative). No library call, so the loop over
@@ -44,25 +55,47 @@ fn exp_neg(x: f32) -> f32 {
     p * f32::from_bits(((n + 127) as u32) << 23)
 }
 
-/// ln softmax(logits)[token].
-pub fn log_prob(logits: &[f32], token: Token) -> f32 {
-    let Some(&x) = logits.get(token as usize) else { return f32::NEG_INFINITY };
-    let max = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+/// `max + ln(sum exp(x - max))` over `logits`, computed once so multiple tokens can be read in O(1).
+pub fn log_softmax_norm(logits: &[f32]) -> f32 {
+    let mut max_acc = [f32::NEG_INFINITY; 8];
+    let (lanes, rest) = logits.as_chunks::<8>();
+    for lane in lanes {
+        for i in 0..8 {
+            if lane[i] > max_acc[i] {
+                max_acc[i] = lane[i];
+            }
+        }
+    }
+    let mut max = max_acc.into_iter().fold(f32::NEG_INFINITY, f32::max);
+    for &v in rest {
+        if v > max {
+            max = v;
+        }
+    }
+    let cut = max - 22.0;
     let mut sum = 0.0f64;
-    // (eight partial sums, so the additions do not wait for each other; folded into f64 every
-    // block so 152k small terms do not round away)
     for block in logits.chunks(4096) {
         let mut acc = [0.0f32; 8];
         let (lanes, rest) = block.as_chunks::<8>();
         for lane in lanes {
-            for i in 0..8 {
-                acc[i] += exp_neg(lane[i] - max);
+            if lane.iter().any(|&v| v > cut) {
+                for i in 0..8 {
+                    if lane[i] > cut {
+                        acc[i] += exp_neg(lane[i] - max);
+                    }
+                }
             }
         }
-        let rest: f32 = rest.iter().map(|v| exp_neg(v - max)).sum();
+        let rest: f32 = rest.iter().filter(|&&v| v > cut).map(|v| exp_neg(v - max)).sum();
         sum += (acc.iter().sum::<f32>() + rest) as f64;
     }
-    x - max - sum.ln() as f32
+    max + sum.ln() as f32
+}
+
+/// ln softmax(logits)[token].
+pub fn log_prob(logits: &[f32], token: Token) -> f32 {
+    let Some(&x) = logits.get(token as usize) else { return f32::NEG_INFINITY };
+    x - log_softmax_norm(logits)
 }
 
 /// Length of the common prefix of two token lists.
@@ -354,6 +387,12 @@ impl Llama {
     }
 
     /// One pass for all variants (false after a fallback to per-sequence buffers).
+    /// The prefix's new tokens and its last token are decoded once for all variants (false
+    /// once this library refused it: one more pass per look).
+    pub fn shares_prefix(&self) -> bool {
+        self.share_new_prefix
+    }
+
     pub fn is_batched(&self) -> bool {
         self.batched
     }
@@ -391,6 +430,125 @@ impl Llama {
         // SAFETY: `ctx` is live.
         unsafe { (self.api.memory_clear)((self.api.get_memory)(self.ctx), false) };
         self.cached.clear();
+    }
+
+    /// Predict the top next word (and optional 2-word continuation) reusing sequence 0's KV cache.
+    pub fn predict_next(&mut self, prefix: &[Token], max_words: usize, top_k: usize) -> Result<Vec<(String, f32)>, String> {
+        if top_k == 0 {
+            return Ok(Vec::new());
+        }
+        let Some((&last, keep)) = prefix.split_last() else { return Err("empty prefix".to_string()) };
+        if prefix.len() + 4 > self.n_ctx {
+            return Err(format!("{} tokens do not fit the context of {}", prefix.len(), self.n_ctx));
+        }
+        self.trim_prefix(keep);
+        if keep.len() - self.cached.len() + 1 > self.n_batch {
+            self.sync_prefix(keep)?;
+        }
+        let have = self.cached.len();
+        let mut items: Vec<(Token, i32, i32, i32, bool)> = (have..keep.len()).map(|i| (keep[i], i as i32, 0, 0, false)).collect();
+        let last_idx = items.len();
+        items.push((last, keep.len() as i32, 0, 0, true));
+        if let Err(e) = self.decode(&items) {
+            self.reset();
+            return Err(e);
+        }
+        self.cached.extend_from_slice(&keep[have..]);
+        self.cached.push(last);
+
+        let n_keep = top_k.clamp(12, 32);
+        let mut top: Vec<(f32, Token)> = Vec::with_capacity(n_keep + 1);
+        let norm = {
+            let logits = self.logits(last_idx)?;
+            let norm = log_softmax_norm(logits);
+            for (i, &v) in logits.iter().enumerate() {
+                if !v.is_finite() {
+                    continue;
+                }
+                if top.len() < n_keep || v > top.last().unwrap().0 {
+                    let pos = top.partition_point(|&(x, _)| x > v);
+                    top.insert(pos, (v, i as Token));
+                    if top.len() > n_keep {
+                        top.pop();
+                    }
+                }
+            }
+            norm
+        };
+
+        let valid_word = |s: &str, max_len: usize| {
+            let n = s.chars().count();
+            (2..=max_len).contains(&n) && s.chars().all(|c| c.is_alphabetic() || c == '\'' || c == '’' || c == '-') && s.chars().next().is_some_and(|c| c.is_alphabetic())
+        };
+
+        let mut cands: Vec<(String, f32, Token)> = Vec::with_capacity(top_k);
+        let mut seen: Vec<String> = Vec::with_capacity(top_k);
+        for (logit, tok) in top {
+            let p = (logit - norm).exp();
+            if p < 0.12 {
+                break;
+            }
+            let piece = self.piece(tok);
+            let Some(rest) = piece.strip_prefix(' ') else { continue };
+            if !valid_word(rest, 24) {
+                continue;
+            }
+            let lc = rest.to_lowercase();
+            if seen.contains(&lc) {
+                continue;
+            }
+            seen.push(lc);
+            cands.push((rest.to_string(), p, tok));
+            if cands.len() >= top_k {
+                break;
+            }
+        }
+
+        if max_words >= 2
+            && let Some((w1, p1, tok1)) = cands.first().cloned()
+            && p1 >= 0.45
+        {
+            // SAFETY: `ctx` is live; sequence 0 holds `0..prefix.len()`, sequence 1 is temporary.
+            let mem = unsafe { (self.api.get_memory)(self.ctx) };
+            unsafe { (self.api.memory_seq_cp)(mem, 0, 1, 0, prefix.len() as i32) };
+            let decoded = self.decode(&[(tok1, prefix.len() as i32, 1, 1, true)]);
+            let best_next = if decoded.is_ok() {
+                if let Ok(logits2) = self.logits(0) {
+                    let norm2 = log_softmax_norm(logits2);
+                    let mut best_v = f32::NEG_INFINITY;
+                    let mut best_t: Option<Token> = None;
+                    for (i, &v) in logits2.iter().enumerate() {
+                        if v > best_v {
+                            best_v = v;
+                            best_t = Some(i as Token);
+                        }
+                    }
+                    best_t.map(|t2| (t2, (best_v - norm2).exp()))
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            // SAFETY: remove temporary sequence 1.
+            unsafe { (self.api.memory_seq_rm)(mem, 1, -1, -1) };
+            if let Some((t2, p2)) = best_next
+                && p2 >= 0.50
+            {
+                let piece2 = self.piece(t2);
+                if let Some(w2) = piece2.strip_prefix(' ')
+                    && valid_word(w2, 18)
+                {
+                    let p12 = p1 * p2;
+                    if p12 >= 0.30 {
+                        cands.insert(0, (format!("{w1} {w2}"), p12, t2));
+                        cands.truncate(top_k);
+                    }
+                }
+            }
+        }
+
+        Ok(cands.into_iter().map(|(w, p, _)| (w, p)).collect())
     }
 
     /// Decode `items` = (token, position, first sequence, last sequence, wants logits) in one
@@ -472,6 +630,8 @@ impl Llama {
         // SAFETY: `ctx` is live.
         let mem = unsafe { (self.api.get_memory)(self.ctx) };
         let mut items: Vec<(Token, i32, i32, i32, bool)> = Vec::new();
+        let shared_last = self.batched && share_new_prefix;
+        let mut last_idx: Option<usize> = None;
         if self.batched {
             if have > 0 {
                 for k in 1..=n {
@@ -482,34 +642,73 @@ impl Llama {
             items.extend((have..keep.len()).map(|i| (keep[i], i as i32, 0, n, false)));
         }
         let new_prefix = items.len();
-        // each variant: the last prefix token again (its logits give the first token), then its
-        // own tokens; logits everywhere but on the last token
         let mut starts = Vec::with_capacity(chunk.len());
-        for (k, v) in chunk.iter().enumerate() {
-            let seq = if self.batched { k as i32 + 1 } else { 0 };
-            starts.push(items.len());
-            items.push((last, base, seq, seq, !v.is_empty()));
-            for (j, &t) in v.iter().enumerate() {
-                items.push((t, base + 1 + j as i32, seq, seq, j + 1 < v.len()));
+        if shared_last {
+            // Decode `last` ONCE across sequences 0..=n, reading its 152k-vocab logits & softmax ONCE.
+            let need_logits = chunk.iter().any(|v| !v.is_empty());
+            last_idx = Some(items.len());
+            items.push((last, base, 0, n, need_logits));
+            // Each variant then follows on its own sequence from position base + 1. Its last
+            // token is not decoded: nothing reads what comes after it. Token j's logits score
+            // token j + 1; the first token is scored by `last`'s logits.
+            for (k, v) in chunk.iter().enumerate() {
+                let seq = k as i32 + 1;
+                starts.push(items.len());
+                for (j, &t) in v.iter().take(v.len().saturating_sub(1)).enumerate() {
+                    items.push((t, base + 1 + j as i32, seq, seq, true));
+                }
+            }
+        } else {
+            // Fallback: each variant gets its own copy of `last`.
+            for (k, v) in chunk.iter().enumerate() {
+                let seq = if self.batched { k as i32 + 1 } else { 0 };
+                starts.push(items.len());
+                items.push((last, base, seq, seq, !v.is_empty()));
+                for (j, &t) in v.iter().enumerate() {
+                    items.push((t, base + 1 + j as i32, seq, seq, j + 1 < v.len()));
+                }
             }
         }
         let decoded = if items.len() <= self.n_batch { self.decode(&items) } else { Err(format!("{} tokens in one pass, the batch holds {}", items.len(), self.n_batch)) };
         let mut rows: Vec<Vec<f32>> = Vec::with_capacity(chunk.len());
-        if decoded.is_ok() {
+        let decoded = decoded.and_then(|()| {
             let t = std::time::Instant::now();
-            for (k, v) in chunk.iter().enumerate() {
-                let mut lp = Vec::with_capacity(v.len());
-                for (j, &t) in v.iter().enumerate() {
-                    lp.push(log_prob(self.logits(starts[k] + j)?, t));
+            if let Some(li) = last_idx {
+                let (first_norm, first_logits_ptr, first_len) = {
+                    let l0 = self.logits(li)?;
+                    (log_softmax_norm(l0), l0.as_ptr(), l0.len())
+                };
+                // SAFETY: `l0` stays valid until the next `decode`; no `decode` happens inside this loop.
+                let l0 = unsafe { std::slice::from_raw_parts(first_logits_ptr, first_len) };
+                for (k, v) in chunk.iter().enumerate() {
+                    let mut lp = Vec::with_capacity(v.len());
+                    if let Some(&t0) = v.first() {
+                        lp.push(l0.get(t0 as usize).map_or(f32::NEG_INFINITY, |&x| x - first_norm));
+                    }
+                    for (j, &tok) in v.iter().enumerate().skip(1) {
+                        lp.push(log_prob(self.logits(starts[k] + j - 1)?, tok));
+                    }
+                    rows.push(lp);
                 }
-                rows.push(lp);
+            } else {
+                for (k, v) in chunk.iter().enumerate() {
+                    let mut lp = Vec::with_capacity(v.len());
+                    for (j, &tok) in v.iter().enumerate() {
+                        lp.push(log_prob(self.logits(starts[k] + j)?, tok));
+                    }
+                    rows.push(lp);
+                }
             }
             self.logprob_s += t.elapsed().as_secs_f64();
             if new_prefix > 0 {
                 self.cached.extend_from_slice(&keep[have..]);
             }
-        }
-        // take the variants out again: sequence 0 keeps the prefix
+            if shared_last {
+                self.cached.push(last);
+            }
+            Ok(())
+        });
+        // take the variants out again (also after a failed read: sequence 0 keeps the prefix): sequence 0 keeps the prefix
         // SAFETY: `ctx` is live; whole-sequence and tail removals.
         unsafe {
             if self.batched {
@@ -531,6 +730,37 @@ impl Lm for Llama {
 
     fn start_token(&self) -> Token {
         self.start
+    }
+
+    fn has_fast_next(&self) -> bool {
+        true
+    }
+
+    fn score_next(&mut self, prefix: &[Token], tokens: &[Token]) -> Result<Vec<f32>, String> {
+        let Some((&last, keep)) = prefix.split_last() else { return Err("empty prefix".to_string()) };
+        if prefix.len() > self.n_ctx {
+            return Err(format!("{} tokens do not fit the context of {}", prefix.len(), self.n_ctx));
+        }
+        self.trim_prefix(keep);
+        if keep.len() - self.cached.len() + 1 > self.n_batch {
+            self.sync_prefix(keep)?;
+        }
+        let have = self.cached.len();
+        let mut items: Vec<(Token, i32, i32, i32, bool)> = (have..keep.len()).map(|i| (keep[i], i as i32, 0, 0, false)).collect();
+        let last_idx = items.len();
+        items.push((last, keep.len() as i32, 0, 0, true));
+        if let Err(e) = self.decode(&items) {
+            self.reset();
+            return Err(e);
+        }
+        self.cached.extend_from_slice(&keep[have..]);
+        self.cached.push(last);
+        let t = std::time::Instant::now();
+        let logits = self.logits(last_idx)?;
+        let norm = log_softmax_norm(logits);
+        let out = tokens.iter().map(|&tok| logits.get(tok as usize).map_or(f32::NEG_INFINITY, |&x| x - norm)).collect();
+        self.logprob_s += t.elapsed().as_secs_f64();
+        Ok(out)
     }
 
     fn score(&mut self, prefix: &[Token], variants: &[Vec<Token>]) -> Result<Vec<Vec<f32>>, String> {

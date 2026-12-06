@@ -49,7 +49,14 @@ Proven in M0 (`spikes/keys`), the numbers and rules kept (SPEC §4.2, §4.3, M0-
    Unicode inside the same call (exact whatever happened to Shift meanwhile). The hold spans the
    whole call; the hook aborts a hold after 40 ms (`hold_abort_ms`). Held keys are drained under
    the hold lock and replayed with `MARK_REPLAY` (real typing, never held again). Everything we
-   inject carries `MARK_OURS`, which the hook never decodes, holds or counts.
+   inject carries `MARK_OURS`, which the hook never decodes, holds or counts. Modifiers still
+   held (AltGr, Ctrl) are released around our Backspaces and pressed again after
+   (`inject::release_held_mods`), so AltGr+Backspace never deletes a word. When a hold was
+   aborted, keys typed after the swallowed one already reached the app: the edit is not made,
+   the swallowed key itself is still sent (the boundary, the Backspace of an undo, the
+   punctuation after a taken suggestion), and the field model starts over. A key is never lost.
+   Caps Lock: the hook flips its own flag on each press (a low-level hook sees the key before
+   Windows toggles the state).
 4. **Backspace undo.** After a correction with no held keys, the very next Backspace within 5 s
    restores exactly what was typed plus the boundary; `Engine::on_revert`; the "Learned" toast
    when the outcome says it became permanent. No undo after Enter: the line may be gone.
@@ -66,6 +73,12 @@ Proven in M0 (`spikes/keys`), the numbers and rules kept (SPEC §4.2, §4.3, M0-
    then sees `", "` before the word, so it neither capitalises nor reads a previous word. (A
    3-letter typo right after a click is therefore left alone: the engine wants an attested bigram
    for short words. A longer typo is still fixed.)
+
+**Address bars.** A field is `UrlBar` (nothing corrected, no bubble) when its UIA class is
+Chromium's omnibox, or when it is an ARIA combobox in a web browser (`uia::is_browser`: chrome,
+msedge, brave, vivaldi, opera, ...; a browser whose address bar is web UI, a site's search box).
+In other Chromium apps a combobox is a message box with @-mentions (Antigravity's agent input,
+VS Code's chat) and is corrected like any text field.
 
 **Verify (Tier 1).** When the engine arms, the engine thread asks the context thread for the 200
 characters before the caret (`CtxCmd::Verify`), read 15 ms later so the app has inserted the
@@ -394,6 +407,29 @@ back and suppresses those pairs for the session. A fix teaches the engine nothin
 listed under Recent corrections. Off in WoW, in code, address and password fields, and with
 Typos off. English only unless Settings › Correction › Sentence check in French is on.
 
+Added 2026-12-06 (the Neon pass, reviewed):
+- More confusion pairs: form/from, were/where, of/off, quiet/quite, weather/whether, hear/here,
+  know/no, new/knew, right/write, whose/who's, passed/past, accept/except, advice/advise,
+  peace/piece, want/went; ce/se, c'est/s'est, la/là, mais/mes, ça/sa, sans/s'en, quand/quant,
+  ni/n'y, si/s'y. `he don't` -> `he doesn't` (negated contractions pair by number). `a hour`
+  -> `an hour`, `an user` -> `a user` (by sound). An unknown two-letter word gets its
+  neighbours (`yu` -> `you`).
+- A function word typed twice is deleted (`the the dog` -> `the dog`), only with a word after
+  it to judge by, read in the language of the last look; repeats that are often right are
+  never touched (`that that`, `is is`, `had had`, `nous nous`, `vous vous`).
+- A look whose candidates are only other forms of the word first scores the word alone; with
+  no candidate close, it ends there (two passes saved). The language of the model's opening
+  line is sticky (French until P(fr) ≤ 0.35, English until ≥ 0.65), so its cache stays.
+- The words the user backspaced over are read again (`dirty_from`); a pair the user undid is
+  never proposed again in the session; a fix across a line break is refused.
+- One pass for every candidate: the text before the word and its last token are decoded once,
+  shared by all candidates, each candidate on its own sequence (`Llama::score_pass`; tested
+  against the one-pass-per-candidate reference, `tests/llama_paths.rs`). sent-eval
+  2026-12-06: p50 44 ms, p99 145 ms per asked boundary (was 69 / 179 ms), the same fixes and
+  false changes.
+- `second_look_gpu` (settings.json only: Auto, Off, On): Auto runs the model on the Vulkan GPU
+  unless a game is in front, where it reloads on the CPU.
+
 The model: `llama.dll` and one `.gguf` in `sentence\` beside the exe or in the data folder;
 an exe still in the repo's `target` uses the M0 bench download (`spikes\bench\dl`, git-ignored).
 It is not part of the data package yet (about 640 MB with the DLLs): a published exe without it
@@ -407,6 +443,13 @@ user's words mirrored from the engine thread at each learned-data save and words
 thread asks for up to three words for the caret (`Machine::suggest_context`: the text before the
 word and the word so far) and offers them with the key's hook sequence number, or takes the card
 down. Nothing is asked in games, under the WoW link, in code, address-bar or password fields.
+
+After a space, when the sentence model is loaded, the engine thread also asks it for the next
+word (`second_look::Job::Suggest`, `Reviewer::predict_next`: up to 3 words with p ≥ 0.18, or a
+two-word guess like "let me"). Its words come after the dictionary's (`Cmd::NeuralSuggest`) and
+are dropped when the user typed on, the field changed or the place no longer allows a bubble.
+For the key whose card is on screen they join it in place: the highlight and the armed keys
+stay (`hook::extend_suggest`). For a key the user has typed past they change nothing.
 
 The `bubble` thread shows the card after a 120 ms pause (at once when one is already up, so
 typing on updates it in place), under the caret (GetGUIThreadInfo, else UI Automation: the right

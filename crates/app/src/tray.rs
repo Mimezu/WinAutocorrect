@@ -304,7 +304,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             LRESULT(0)
         }
-        WM_CLOSE | WM_ENDSESSION => {
+        WM_CLOSE => {
+            unsafe { PostQuitMessage(0) };
+            LRESULT(0)
+        }
+        WM_ENDSESSION => {
+            if wp.0 != 0 {
+                crate::core::shutdown(&state().shared);
+            }
             unsafe { PostQuitMessage(0) };
             LRESULT(0)
         }

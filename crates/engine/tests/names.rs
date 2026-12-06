@@ -446,3 +446,13 @@ fn contractions_get_their_apostrophe_in_english_only() {
     let d = decide(&e, "I ", "dont");
     assert!(matches!(d, Decision::Replace { reason: Reason::Contraction, .. }), "{d:?}");
 }
+
+#[test]
+fn symbol_prefixed_and_suffixed_tokens_and_proper_ive_stay_untouched() {
+    let e = engine();
+    for tok in ["@teh", "#teh", "/teh", "teh_", "$teh"] {
+        assert_eq!(decide(&e, "hello ", tok), Decision::Leave, "{tok} must stay untouched");
+    }
+    assert_eq!(decide(&e, "Jony ", "Ive"), Decision::Leave);
+    assert_eq!(decide(&e, "see ", "(i)"), Decision::Leave);
+}

@@ -70,6 +70,28 @@ pub fn contraction(lower: &str) -> Option<&'static str> {
     })
 }
 
+/// French elisions typed without their apostrophe (cest -> c'est, jai -> j'ai), for unambiguous
+/// non-words only ("quelle" is omitted because it is a real word).
+pub fn french_elision(lower: &str) -> Option<&'static str> {
+    Some(match lower {
+        "cest" => "c'est",
+        "jai" => "j'ai",
+        "quil" => "qu'il",
+        "quils" => "qu'ils",
+        "daccord" => "d'accord",
+        "aujourdhui" => "aujourd'hui",
+        "sest" => "s'est",
+        "lhomme" => "l'homme",
+        "cetait" | "cétait" => "c'était",
+        "jetais" | "jétais" => "j'étais",
+        "netait" | "nétait" => "n'était",
+        "jy" => "j'y",
+        "ny" => "n'y",
+        "sils" => "s'ils",
+        _ => return None,
+    })
+}
+
 /// The word with its first letter in uppercase (the rest untouched).
 pub fn capitalise(w: &[char]) -> String {
     let mut s = String::with_capacity(w.len() * 2);

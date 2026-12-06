@@ -66,7 +66,7 @@ pub struct BuildOptions {
 
 impl Default for BuildOptions {
     fn default() -> Self {
-        BuildOptions { d2_min_fpm: 0.5, index_min_fpm: 0.0, corpus_min_fpm: 3.0 }
+        BuildOptions { d2_min_fpm: 0.5, index_min_fpm: 0.05, corpus_min_fpm: 3.0 }
     }
 }
 
@@ -117,28 +117,52 @@ pub fn build(tsv_dir: &Path, out_dir: &Path, opts: &BuildOptions) -> io::Result<
     let (fst_bytes, side_bytes) = lb.finish()?;
     let lexicon = Lexicon::open(Bytes::Owned(fst_bytes), Bytes::Owned(side_bytes))?;
 
+    // accent skeletons of accented French words: a corpus word that is one of these is a typo
+    // the corpus made ("ecole" for "école"), not a word to protect.
+    let mut skeletons: std::collections::HashSet<u64> = std::collections::HashSet::new();
+    for id in 0..lexicon.len() as u32 {
+        let form = lexicon.form(id);
+        let suggestable = lexicon.flags(id) & FLAG_NOSUGGEST == 0;
+        if suggestable && lexicon.lang(id) & LANG_FR != 0
+            && let Some(w) = crate::token::Chars::new(form)
+        {
+            let sk = w.skeleton();
+            if sk != w {
+                skeletons.insert(hash_chars(sk.as_slice()));
+            }
+        }
+    }
+
+    // language models first so SymSpell can see corpus unigram frequencies too
+    let mut corpus = HashIndexBuilder::default();
+    let (lm_en, n_en, sk_en) = build_lm(tsv_dir, "en", &lexicon, opts, &mut corpus, &skeletons)?;
+    let (lm_fr, n_fr, sk_fr) = build_lm(tsv_dir, "fr", &lexicon, opts, &mut corpus, &skeletons)?;
+    let lm_en_view = BigramLm::open(Bytes::Owned(lm_en.clone()), "lm_en.bin")?;
+    let lm_fr_view = BigramLm::open(Bytes::Owned(lm_fr.clone()), "lm_fr.bin")?;
+    report.bigrams_en = n_en;
+    report.bigrams_fr = n_fr;
+    report.skipped_bigram_rows = sk_en + sk_fr;
+    report.corpus_words = corpus.len();
+
     // symspell, accent, lid: one pass over the lexicon
     let mut sb = SymSpellBuilder::default();
     let mut ab = AccentBuilder::default();
     let mut lid = LidBuilder::default();
-    // (skeleton hashes of accented French words: a corpus word that is one of these is a typo
-    // the corpus made, "ecole" for "école", not a word to protect)
-    let mut skeletons: std::collections::HashSet<u64> = std::collections::HashSet::new();
+    let en_total = lm_en_view.total().max(1) as f32;
+    let fr_total = lm_fr_view.total().max(1) as f32;
     for id in 0..lexicon.len() as u32 {
         let form = lexicon.form(id);
-        let fpm = lexicon.fpm(id);
+        let en_uni_fpm = lm_en_view.uni_count(id) as f32 * 1e6 / en_total;
+        let fr_uni_fpm = lm_fr_view.uni_count(id) as f32 * 1e6 / fr_total;
+        let effective_fpm = lexicon.fpm(id).max(en_uni_fpm).max(fr_uni_fpm);
         let suggestable = lexicon.flags(id) & FLAG_NOSUGGEST == 0;
-        if suggestable && fpm >= opts.index_min_fpm {
-            sb.add(id, form, if fpm >= opts.d2_min_fpm { 2 } else { 1 });
+        if suggestable && effective_fpm >= opts.index_min_fpm {
+            let max_d = if effective_fpm >= opts.d2_min_fpm { 2 } else { 1 };
+            let weight = (effective_fpm * 100.0).min(u32::MAX as f32) as u32;
+            sb.add_weighted(id, form, max_d, weight);
         }
         if suggestable && lexicon.lang(id) & LANG_FR != 0 {
             ab.add(id, form);
-            if let Some(w) = crate::token::Chars::new(form) {
-                let sk = w.skeleton();
-                if sk != w {
-                    skeletons.insert(hash_chars(sk.as_slice()));
-                }
-            }
         }
         let w_en = if lexicon.fpm_en(id) > 0.0 { (1.0 + lexicon.fpm_en(id)).ln() } else { 0.1 };
         let w_fr = if lexicon.fpm_fr(id) > 0.0 { (1.0 + lexicon.fpm_fr(id)).ln() } else { 0.1 };
@@ -151,15 +175,6 @@ pub fn build(tsv_dir: &Path, out_dir: &Path, opts: &BuildOptions) -> io::Result<
     }
     report.symspell_entries = sb.entries();
     report.accent_entries = ab.entries();
-
-    // language models
-    let mut corpus = HashIndexBuilder::default();
-    let (lm_en, n_en, sk_en) = build_lm(tsv_dir, "en", &lexicon, opts, &mut corpus, &skeletons)?;
-    let (lm_fr, n_fr, sk_fr) = build_lm(tsv_dir, "fr", &lexicon, opts, &mut corpus, &skeletons)?;
-    report.bigrams_en = n_en;
-    report.bigrams_fr = n_fr;
-    report.skipped_bigram_rows = sk_en + sk_fr;
-    report.corpus_words = corpus.len();
 
     // write
     let outputs: [(&str, Vec<u8>); 8] = [

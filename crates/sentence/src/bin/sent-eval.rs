@@ -200,6 +200,18 @@ impl Lm for AnyLm {
             AnyLm::None(n) => n.start_token(),
         }
     }
+    fn has_fast_next(&self) -> bool {
+        match self {
+            AnyLm::Llama(l) => l.has_fast_next(),
+            AnyLm::None(n) => n.has_fast_next(),
+        }
+    }
+    fn score_next(&mut self, prefix: &[Token], tokens: &[Token]) -> Result<Vec<f32>, String> {
+        match self {
+            AnyLm::Llama(l) => l.score_next(prefix, tokens),
+            AnyLm::None(n) => n.score_next(prefix, tokens),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

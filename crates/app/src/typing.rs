@@ -21,7 +21,7 @@
 use engine::{Context, Decision, FieldKind, Kind, Layout, Reason, TypingStats};
 
 /// Characters of typed text kept per field (the engine reads at most this much).
-pub const BEFORE_CAP: usize = 300;
+pub const BEFORE_CAP: usize = 1024;
 /// Backspace undoes a correction only this soon after it.
 pub const UNDO_WINDOW_MS: u64 = 5_000;
 /// A sentence fix retypes from the changed word to the caret: never more than this many keys.
@@ -65,12 +65,13 @@ pub struct KeyIn {
     /// The hook swallowed it: an armed boundary, or Backspace while undo was armed.
     pub swallowed: bool,
     pub caps_lock: bool,
+    pub shift: bool,
     pub raw: RawKey,
 }
 
 impl KeyIn {
     pub fn new(seq: u64, t_ms: u64, kind: KeyKind) -> KeyIn {
-        KeyIn { seq, t_ms, kind, swallowed: false, caps_lock: false, raw: RawKey::default() }
+        KeyIn { seq, t_ms, kind, swallowed: false, caps_lock: false, shift: false, raw: RawKey::default() }
     }
     pub fn swallowed(mut self) -> KeyIn {
         self.swallowed = true;
@@ -119,7 +120,7 @@ pub enum Action {
     /// The boundary was swallowed but nothing changes: send it on.
     PassBoundary(Boundary),
     /// Restore what was typed: Backspace × `backspaces`, then `insert` (typed tail + boundary).
-    Undo { backspaces: usize, insert: String, typed: String, corrected: String },
+    Undo { backspaces: usize, insert: String, typed: String, corrected: String, pairs_count: usize },
     /// Backspace was swallowed but there is nothing to undo: send it on.
     PassBackspace(RawKey),
     /// A swallowed punctuation mark right after a taken suggestion: Backspace × `backspaces`
@@ -276,6 +277,8 @@ pub struct Machine {
     /// A suggestion was just taken: where the space it added ends, and whether the text is
     /// French (a space stays before ; : ! ? there).
     took: Option<(usize, bool)>,
+    /// Earliest absolute char position modified by Backspace since the last `take_snap`.
+    dirty_from: usize,
 }
 
 /// The text the sentence model reads: everything before the word being typed.
@@ -287,6 +290,8 @@ pub struct Snap {
     pub text: String,
     /// The text before `text` is unknown.
     pub unknown: bool,
+    /// Earliest absolute char position backspaced since the previous snap (`usize::MAX` = none).
+    pub dirty_from: usize,
 }
 
 /// What a sentence fix sends: Backspace × `backspaces`, then `insert`.
@@ -340,6 +345,7 @@ impl Machine {
             learn_start: false,
             sentence_close: None,
             took: None,
+            dirty_from: usize::MAX,
         }
     }
 
@@ -351,7 +357,14 @@ impl Machine {
     /// The text before the word being typed, for the sentence model.
     pub fn snap(&self) -> Snap {
         let end = self.before.len() - self.word.len().min(self.before.len());
-        Snap { epoch: self.epoch, abs0: self.base, text: self.before[..end].iter().collect(), unknown: self.unknown }
+        Snap { epoch: self.epoch, abs0: self.base, text: self.before[..end].iter().collect(), unknown: self.unknown, dirty_from: self.dirty_from }
+    }
+
+    /// Take a snapshot for the sentence model, resetting `dirty_from`.
+    pub fn take_snap(&mut self) -> Snap {
+        let mut s = self.snap();
+        s.dirty_from = std::mem::replace(&mut self.dirty_from, usize::MAX);
+        s
     }
 
     /// Apply a sentence fix: `old` is the text the model read from absolute position `at` to its
@@ -359,7 +372,7 @@ impl Machine {
     /// there is no longer `old`, or too much would be retyped. Whatever was typed since (the tail)
     /// is retyped after it. A pending correction is accepted first (its learning goes to `out`).
     pub fn sentence_fix(&mut self, epoch: u64, at: usize, old: &str, new: &str, pairs: Vec<(String, String)>, t_ms: u64, out: &mut Vec<Action>) -> Option<SentenceEdit> {
-        if epoch != self.epoch || at < self.base {
+        if epoch != self.epoch || at < self.base || old.contains('\n') || new.contains('\n') {
             return None;
         }
         let rel = at - self.base;
@@ -368,6 +381,9 @@ impl Machine {
             return None;
         }
         let tail: Vec<char> = self.before[rel + old_c.len()..].to_vec();
+        if tail.contains(&'\n') {
+            return None;
+        }
         let old_full = &self.before[rel..];
         let new_full: Vec<char> = new.chars().chain(tail.iter().copied()).collect();
         let p = old_full.iter().zip(new_full.iter()).take_while(|(a, b)| a == b).count();
@@ -377,6 +393,24 @@ impl Machine {
         }
         let insert: String = new_full[p..].iter().collect();
         self.accept_pending(out);
+        if self.armed.take().is_some() {
+            out.push(Action::Disarm);
+        }
+        let new_len = new.chars().count();
+        let delta = new_len as isize - old_c.len() as isize;
+        let shift_pos = |pos: usize| -> usize {
+            if pos >= at + old_c.len() {
+                (pos as isize + delta).max(at as isize) as usize
+            } else if pos > at {
+                at + new_len.min(pos - at)
+            } else {
+                pos
+            }
+        };
+        self.learn_mark = shift_pos(self.learn_mark);
+        if let Some(sc) = self.sentence_close {
+            self.sentence_close = Some(shift_pos(sc));
+        }
         self.before.truncate(rel);
         for &c in &new_full {
             self.push_before(c);
@@ -441,6 +475,7 @@ impl Machine {
         self.sentence_close = None;
         self.clear_word();
         self.last = None;
+        self.dirty_from = usize::MAX;
     }
 
     /// Feed one key. Actions go to `out` in order.
@@ -468,7 +503,7 @@ impl Machine {
                 out.push(Action::Retype { backspaces: 2, insert: c.to_string() });
             }
             self.disarm_key();
-            self.push_boundary(c);
+            self.push_boundary_key(c, k.shift);
             return;
         }
         match k.kind.clone() {
@@ -574,12 +609,24 @@ impl Machine {
         self.unknown = true;
         self.clear_word();
         self.last = None;
+        self.dirty_from = usize::MAX;
     }
 
     fn push_before(&mut self, c: char) {
         self.before.push(c);
         if self.before.len() > BEFORE_CAP {
-            let drop = self.before.len() - BEFORE_CAP;
+            let min_drop = self.before.len() - BEFORE_CAP;
+            let max_drop = (self.before.len() - self.word.len()).min(min_drop + 350);
+            let mut drop = min_drop;
+            if let Some(p) = (min_drop..max_drop).find(|&i| matches!(self.before[i], '.' | '!' | '?' | '\n')) {
+                let mut k = p + 1;
+                while k < max_drop && self.before[k].is_whitespace() {
+                    k += 1;
+                }
+                if k < self.before.len() - self.word.len() {
+                    drop = k;
+                }
+            }
             self.before.drain(..drop);
             self.base += drop;
         }
@@ -645,7 +692,7 @@ impl Machine {
                 out.push(Action::PassBoundary(boundary));
             }
             self.disarm_key();
-            self.push_boundary(c);
+            self.push_boundary_key(c, k.shift);
             return;
         }
         self.words_ended += 1;
@@ -673,7 +720,7 @@ impl Machine {
                 out.push(Action::PassBoundary(boundary));
             }
             self.clear_word();
-            self.push_boundary(c);
+            self.push_boundary_key(c, k.shift);
             return;
         }
         // (the hook swallowed only if the armed seq was the last decoded key: the machine's
@@ -707,11 +754,15 @@ impl Machine {
             self.last = None;
         }
         self.clear_word();
-        self.push_boundary(c);
+        self.push_boundary_key(c, k.shift);
     }
 
     fn push_boundary(&mut self, c: char) {
-        if c == '\n' && self.field.kind == FieldKind::Chat {
+        self.push_boundary_key(c, false);
+    }
+
+    fn push_boundary_key(&mut self, c: char, shift: bool) {
+        if c == '\n' && self.field.kind == FieldKind::Chat && !shift {
             // Enter sent the message: the box is empty now
             let mut out = vec![];
             self.settle_revert(&mut out);
@@ -789,7 +840,7 @@ impl Machine {
         for c in word.chars() {
             self.push_before(c);
         }
-        self.words_ended += 1;
+        self.words_ended += word.split_whitespace().count().max(1) as u64;
         self.last = None;
         self.clear_word();
         self.push_boundary(' ');
@@ -814,7 +865,8 @@ impl Machine {
                     self.push_before(ch);
                 }
                 self.clear_word();
-                out.push(Action::Undo { backspaces, insert, typed: l.typed.clone(), corrected: l.corrected.clone() });
+                let pairs_count = l.pairs.len().max(1);
+                out.push(Action::Undo { backspaces, insert, typed: l.typed.clone(), corrected: l.corrected.clone(), pairs_count });
                 if l.pairs.is_empty() {
                     // (the change stops now; "keep as typed" waits until the word is kept)
                     out.push(Action::Learn(Learn::Reject { typed: l.typed.clone(), corrected: l.corrected.clone() }));
@@ -850,8 +902,10 @@ impl Machine {
         if !self.word.is_empty() {
             self.word.pop();
             self.before.pop();
+            self.dirty_from = self.dirty_from.min(self.abs_len());
             self.stats.backspaces = self.stats.backspaces.saturating_add(1);
         } else if self.before.pop().is_some() {
+            self.dirty_from = self.dirty_from.min(self.abs_len());
             // deleting into earlier text: the word is whatever word characters now end the field
             let mut n = 0;
             while n < self.before.len() && is_word_char(self.before[self.before.len() - 1 - n]) {
@@ -1007,7 +1061,7 @@ mod tests {
             }
             // (the real key the hook saw: vk 13 is Enter, 32 is Space)
             let vk = if kind == KeyKind::Enter { 13 } else { 32 };
-            let k = KeyIn { seq: self.seq, t_ms: self.t, kind, swallowed, caps_lock: false, raw: RawKey { vk, scan: 7, extended: false } };
+            let k = KeyIn { seq: self.seq, t_ms: self.t, kind, swallowed, caps_lock: false, shift: false, raw: RawKey { vk, scan: 7, extended: false } };
             let mut out = vec![];
             self.m.key(k, &self.d, &mut out);
             let key_char = |r: &RawKey| if r.vk == 13 { '\n' } else { ' ' };
@@ -1334,7 +1388,7 @@ mod tests {
     #[test]
     fn the_before_text_is_capped_and_positions_survive_the_trim() {
         let mut d = Drive::new();
-        for _ in 0..40 {
+        for _ in 0..120 {
             d.type_str("word word ");
         }
         assert_eq!(d.m.text().chars().count(), BEFORE_CAP);
@@ -1590,5 +1644,39 @@ mod tests {
         take(&mut d, "school", false);
         d.type_str("?");
         assert_eq!(d.field, "so is it school?");
+    }
+
+    #[test]
+    fn shift_enter_in_chat_keeps_context_and_dirty_from_tracks_backspace() {
+        let mut d = Drive::new();
+        d.m.focus(Field { kind: FieldKind::Chat, ..Default::default() }, Some(true), &mut vec![]);
+        let e0 = d.m.snap().epoch;
+        d.type_str("hello ");
+        let mut out = vec![];
+        let mut k = KeyIn::new(99, 100, KeyKind::Enter);
+        k.shift = true;
+        d.m.key(k, &d.d, &mut out);
+        assert_eq!(d.m.snap().epoch, e0, "Shift+Enter must not clear chat context");
+        assert_eq!(d.m.text(), "Hello \n");
+
+        // Backspace updates dirty_from for the second look
+        let _ = d.m.take_snap();
+        let bs = KeyIn::new(100, 110, KeyKind::Backspace);
+        d.m.key(bs, &d.d, &mut out);
+        let snap = d.m.take_snap();
+        assert!(snap.dirty_from < 7, "dirty_from should rewind on Backspace: {}", snap.dirty_from);
+
+        // sentence_fix refuses edits spanning newlines
+        assert!(d.m.sentence_fix(e0, 0, "hello \n", "Hello \n", vec![], 120, &mut out).is_none());
+    }
+
+    #[test]
+    fn accept_suggestion_handles_multi_word_continuations() {
+        let mut d = Drive::new();
+        d.type_str("please ");
+        let w0 = d.m.words_ended();
+        take(&mut d, "let me", false);
+        assert_eq!(d.field, "Please let me ");
+        assert_eq!(d.m.words_ended(), w0 + 2);
     }
 }

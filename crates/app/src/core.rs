@@ -75,6 +75,8 @@ pub enum Cmd {
     SentenceFix(crate::second_look::Fix),
     /// The same, again after keys that were already in the field (count of tries).
     SentenceFixRetry(crate::second_look::Fix, u32),
+    /// Neural next-word prediction ready for the suggestion bubble.
+    NeuralSuggest { seq: u64, epoch: u64, words: Vec<String> },
 }
 
 /// What `Cmd::Forget` forgets.
@@ -340,21 +342,24 @@ pub struct Core {
     last_health_s: u64,
     last_probe: Instant,
     learned: Debounce,
+    ever_dirty: bool,
     words: FileWatch,
-    cipher: crate::sys::secret::Dpapi,
     /// The second look's thread (None: off, or no model files).
     second: Option<crate::second_look::Handle>,
     /// `machine.words_ended()` when the second look was last asked.
     second_words: u64,
     /// Word pairs (typed, fixed) the user undid this session: the second look leaves them.
     second_reverted: HashSet<(String, String)>,
-    /// The second look is wanted (settings: on, typos on); its French setting.
+    /// The second look is wanted (settings: on, typos on); its French & GPU settings.
     second_on: bool,
     second_french: bool,
+    second_gpu: crate::settings::GpuMode,
+    second_in_game: bool,
     /// The suggestion bubble (settings), and whether one was offered (to take it down).
     suggest_on: bool,
     suggest_next: bool,
     bubble_up: bool,
+    last_suggest_seq: u64,
 }
 
 /// Start the engine thread. `engine` is `None` when the data is missing (`problem` says why).
@@ -387,16 +392,19 @@ pub fn start(shared: Arc<Shared>, rx: Receiver<Msg>, hook: HookThread, engine: O
         last_health_s: 0,
         last_probe: Instant::now(),
         learned: Debounce::new(5_000, 60_000),
+        ever_dirty: false,
         words: FileWatch::new(store::words_path(), 5_000),
-        cipher: crate::sys::secret::Dpapi,
         second: None,
         second_words: 0,
         second_reverted: HashSet::new(),
         second_on: false,
         second_french: false,
+        second_gpu: crate::settings::GpuMode::Auto,
+        second_in_game: false,
         suggest_on: false,
         suggest_next: false,
         bubble_up: false,
+        last_suggest_seq: 0,
     };
     std::thread::Builder::new()
         .name("engine".into())
@@ -420,9 +428,13 @@ impl Core {
         loop {
             let msg = match self.pending.pop_front() {
                 Some(m) => m,
-                None => match self.rx.recv() {
+                None => match self.rx.recv_timeout(Duration::from_secs(2)) {
                     Ok(m) => m,
-                    Err(_) => return,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                        self.housekeeping();
+                        continue;
+                    }
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
                 },
             };
             match msg {
@@ -472,7 +484,10 @@ impl Core {
             log!("sentence check: off (model unloaded)");
         }
         if self.second_on && self.second.is_none() && let Some(e) = &self.engine {
-            self.second = crate::second_look::start(self.shared.clone(), e.params().clone(), s.sentence_french);
+            let in_game = self.snapshot.kind == RuleKind::Game;
+            self.second_gpu = s.second_look_gpu;
+            self.second_in_game = in_game;
+            self.second = crate::second_look::start(self.shared.clone(), e.params().clone(), s.sentence_french, s.second_look_gpu, in_game);
             self.second_french = s.sentence_french;
             self.sync_second();
         }
@@ -480,6 +495,12 @@ impl Core {
             self.second_french = s.sentence_french;
             if let Some(h) = &self.second {
                 h.send(crate::second_look::Job::French(s.sentence_french));
+            }
+        }
+        if self.second_gpu != s.second_look_gpu {
+            self.second_gpu = s.second_look_gpu;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::GpuMode(s.second_look_gpu));
             }
         }
         {
@@ -531,6 +552,14 @@ impl Core {
         match c {
             Cmd::SentenceFix(f) => self.second_fix(f, 0),
             Cmd::SentenceFixRetry(f, tries) => self.second_fix(f, tries),
+            Cmd::NeuralSuggest { seq, epoch, words } => {
+                let snap = &self.snapshot;
+                let place_ok = !snap.via_link() && snap.kind != crate::apps::RuleKind::Game && !snap.password && matches!(self.machine.field().kind, FieldKind::Text | FieldKind::Chat);
+                if seq == self.last_suggest_seq && epoch == self.machine.snap().epoch && self.active && self.suggest_on && place_ok && !words.is_empty() {
+                    crate::sys::bubble::offer(seq, words);
+                    self.bubble_up = true;
+                }
+            }
             Cmd::Toggle => {
                 let on = {
                     let mut st = self.shared.status.lock().unwrap_or_else(|e| e.into_inner());
@@ -560,7 +589,14 @@ impl Core {
                     st.paused_until = Some(Instant::now() + Duration::from_millis(ms));
                 }
                 log!("paused for {} s", ms / 1000);
-                self.apply();
+                let in_game = self.snapshot.kind == RuleKind::Game;
+        if in_game != self.second_in_game {
+            self.second_in_game = in_game;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::InGame(in_game));
+            }
+        }
+        self.apply();
                 self.shared.refresh_tray();
             }
             Cmd::Resume => {
@@ -568,7 +604,14 @@ impl Core {
                     let mut st = self.shared.status.lock().unwrap_or_else(|e| e.into_inner());
                     st.paused_until = None;
                 }
-                self.apply();
+                let in_game = self.snapshot.kind == RuleKind::Game;
+        if in_game != self.second_in_game {
+            self.second_in_game = in_game;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::InGame(in_game));
+            }
+        }
+        self.apply();
                 self.shared.refresh_tray();
             }
             Cmd::Incognito(on) => {
@@ -604,7 +647,14 @@ impl Core {
             }
             Cmd::SettingsChanged => {
                 self.apply_settings();
-                self.apply();
+                let in_game = self.snapshot.kind == RuleKind::Game;
+        if in_game != self.second_in_game {
+            self.second_in_game = in_game;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::InGame(in_game));
+            }
+        }
+        self.apply();
                 self.shared.ctx_send(CtxCmd::Refresh);
                 self.shared.refresh_tray();
             }
@@ -640,7 +690,14 @@ impl Core {
                                 st.problem = None;
                             }
                             self.apply_settings();
-                            self.apply();
+                            let in_game = self.snapshot.kind == RuleKind::Game;
+        if in_game != self.second_in_game {
+            self.second_in_game = in_game;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::InGame(in_game));
+            }
+        }
+        self.apply();
                             self.shared.toast("WinAutocorrect is ready", "The engine data is in place.");
                         }
                         Err(why) => {
@@ -652,7 +709,9 @@ impl Core {
                 }
             }
             Cmd::Quit(ack) => {
-                self.save_learned(true);
+                if self.ever_dirty {
+                    self.save_learned(true);
+                }
                 if self.hook.installed() {
                     self.hook.uninstall();
                 }
@@ -746,6 +805,13 @@ impl Core {
             (false, false) => format!("{hotkey} turns it back on"),
         };
         crate::sys::notice::show(if on { "Autocorrect on" } else { "Autocorrect off" }, &sub, on);
+        let in_game = self.snapshot.kind == RuleKind::Game;
+        if in_game != self.second_in_game {
+            self.second_in_game = in_game;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::InGame(in_game));
+            }
+        }
         self.apply();
         self.shared.refresh_tray();
     }
@@ -757,6 +823,13 @@ impl Core {
         self.snapshot = snap;
         if self.snapshot.hkl != 0 && self.snapshot.hkl != self.hkl {
             self.switch_layout(self.snapshot.hkl);
+        }
+        let in_game = self.snapshot.kind == RuleKind::Game;
+        if in_game != self.second_in_game {
+            self.second_in_game = in_game;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::InGame(in_game));
+            }
         }
         self.apply();
         if changed {
@@ -884,7 +957,7 @@ impl Core {
             }
             return;
         }
-        let k = KeyIn { seq: ev.seq, t_ms, kind, swallowed, caps_lock: ev.caps, raw };
+        let k = KeyIn { seq: ev.seq, t_ms, kind, swallowed, caps_lock: ev.caps, shift: ev.shift, raw };
         self.feed(k);
         self.suggest(ev.seq);
     }
@@ -900,6 +973,8 @@ impl Core {
 
     /// After key `seq`: offer what is likely enough for the caret, or take the bubble down.
     fn suggest(&mut self, seq: u64) {
+        // (whatever happens below, an answer from the sentence model for an older key is late)
+        self.last_suggest_seq = seq;
         let snap = &self.snapshot;
         let field_ok = matches!(self.machine.field().kind, FieldKind::Text | FieldKind::Chat);
         let place_ok = self.suggest_on && self.active && !snap.via_link() && snap.kind != crate::apps::RuleKind::Game && !snap.password && field_ok;
@@ -919,11 +994,24 @@ impl Core {
         if dt > 5_000 {
             vlog!("suggestions took {dt} µs");
         }
-        if s.is_empty() {
+        let want_neural = self.suggest_next && prefix.is_empty() && before.ends_with(' ') && self.second.is_some();
+        let p_fr = if want_neural { engine.p_french(&before, f.p_fr_prior, f.layout) } else { 0.0 };
+        let fast: Vec<String> = s.into_iter().map(|x| x.word).collect();
+        if fast.is_empty() {
             self.hide_bubble();
         } else {
-            crate::sys::bubble::offer(seq, s.into_iter().map(|x| x.word).collect());
+            crate::sys::bubble::offer(seq, fast.clone());
             self.bubble_up = true;
+        }
+        if want_neural && let Some(h) = &self.second {
+            h.send(crate::second_look::Job::Suggest(crate::second_look::SuggestReq {
+                seq,
+                epoch: self.machine.snap().epoch,
+                before,
+                prefix,
+                p_fr,
+                fast,
+            }));
         }
     }
 
@@ -944,18 +1032,31 @@ impl Core {
             }
             None => false,
         };
-        let taken = if self.active { word.and_then(|w| self.machine.accept_suggestion(&w, french, &mut out)) } else { None };
+        let taken = if self.active && !hook::HOLD_ABORTED.load(Ordering::Acquire) {
+            word.and_then(|w| self.machine.accept_suggestion(&w, french, &mut out))
+        } else {
+            if hook::HOLD_ABORTED.load(Ordering::Acquire) {
+                STATS.holds_aborted.fetch_add(1, Ordering::Relaxed);
+            }
+            None
+        };
         match taken {
             Some((backspaces, insert)) => {
-                let mut inputs = Vec::with_capacity(backspaces * 2 + insert.len() * 2);
+                let mut inputs = Vec::with_capacity(backspaces * 2 + insert.len() * 2 + 12);
+                let held_mods = inject::release_held_mods(self.hkl, &mut inputs);
                 inject::backspaces(backspaces, self.hkl, &mut inputs);
                 inject::unicode_text(&insert, MARK_OURS, &mut inputs);
+                inject::restore_held_mods(&held_mods, self.hkl, &mut inputs);
                 inject::send(&inputs);
                 hook::arm_undo(false);
                 hook::arm_after_take(ev.seq);
                 let held = self.release_hold();
                 STATS.suggestions_taken.fetch_add(1, Ordering::Relaxed);
                 vlog!("suggestion taken: {} letters typed, {held} keys held", insert.chars().count());
+                if self.machine.words_ended() != self.second_words {
+                    self.second_words = self.machine.words_ended();
+                    self.ask_second();
+                }
             }
             None => {
                 let ext = ev.flags & 1 != 0;
@@ -994,9 +1095,9 @@ impl Core {
         if !self.active || self.snapshot.via_link() || !matches!(self.machine.field().kind, FieldKind::Text | FieldKind::Chat) {
             return;
         }
-        let snap = self.machine.snap();
+        let snap = self.machine.take_snap();
         let f = self.machine.field();
-        h.send(crate::second_look::Job::Review(crate::second_look::Request { epoch: snap.epoch, abs0: snap.abs0, text: snap.text, unknown: snap.unknown, field: f.kind, layout: f.layout, p_fr_prior: f.p_fr_prior, app: f.app.clone() }));
+        h.send(crate::second_look::Job::Review(crate::second_look::Request { epoch: snap.epoch, abs0: snap.abs0, text: snap.text, unknown: snap.unknown, dirty_from: snap.dirty_from, field: f.kind, layout: f.layout, p_fr_prior: f.p_fr_prior, app: f.app.clone() }));
     }
 
     /// Mirror the user's words to the sentence model's engine.
@@ -1013,6 +1114,9 @@ impl Core {
         if !self.active || self.snapshot.via_link() || !self.second_on {
             return;
         }
+        if self.key_fg != 0 && self.key_fg != self.snapshot.hwnd {
+            return;
+        }
         let blocked = f.pairs.iter().any(|(from, to)| {
             let lower = from.to_lowercase();
             self.second_reverted.contains(&(lower.clone(), to.to_lowercase())) || engine.personal().is_user_or_learned_word(&lower)
@@ -1026,7 +1130,22 @@ impl Core {
         while let Ok(m) = self.rx.try_recv() {
             got.push(m);
         }
+        let state_cmd = |m: &Msg| {
+            matches!(
+                m,
+                Msg::Cmd(
+                    Cmd::Snapshot
+                        | Cmd::Pause(_)
+                        | Cmd::SetOn(_)
+                        | Cmd::Toggle
+                        | Cmd::Quit(_)
+                        | Cmd::Incognito(_)
+                        | Cmd::OffInThisApp
+                )
+            )
+        };
         let real = |m: &Msg| matches!(m, Msg::Key(e) if !matches!(e.kind, hook::Kind::Held | hook::Kind::Probe));
+        let has_state_cmd = self.pending.iter().any(state_cmd) || got.iter().any(state_cmd);
         let late = self.pending.iter().any(real) || got.iter().any(real);
         let (held, rest): (Vec<Msg>, Vec<Msg>) = got.into_iter().partition(|m| matches!(m, Msg::Key(e) if e.kind == hook::Kind::Held));
         let replay_held = |held: Vec<Msg>| {
@@ -1044,6 +1163,13 @@ impl Core {
                 inject::send(&inputs);
             }
         };
+        if has_state_cmd {
+            replay_held(held);
+            self.pending.extend(rest);
+            self.release_hold();
+            vlog!("sentence fix dropped: window or mode changed");
+            return;
+        }
         if late {
             // (keys the machine has not seen yet are already in the field: after them, again)
             replay_held(held);
@@ -1052,6 +1178,14 @@ impl Core {
             if tries < 20 && f.t.elapsed() < Duration::from_secs(3) {
                 self.pending.push_back(Msg::Cmd(Cmd::SentenceFixRetry(f, tries + 1)));
             }
+            return;
+        }
+        if hook::HOLD_ABORTED.load(Ordering::Acquire) {
+            STATS.holds_aborted.fetch_add(1, Ordering::Relaxed);
+            replay_held(held);
+            self.pending.extend(rest);
+            self.release_hold();
+            vlog!("sentence fix dropped: hold aborted");
             return;
         }
         let mut out = vec![];
@@ -1064,17 +1198,25 @@ impl Core {
             vlog!("sentence fix dropped: the text moved on");
             return;
         };
-        let mut inputs = Vec::with_capacity(edit.backspaces * 2 + edit.insert.len() * 2);
+        let mut inputs = Vec::with_capacity(edit.backspaces * 2 + edit.insert.len() * 2 + 12);
+        let held_mods = inject::release_held_mods(self.hkl, &mut inputs);
         inject::backspaces(edit.backspaces, self.hkl, &mut inputs);
-        inject::unicode_text(&edit.insert, MARK_OURS, &mut inputs);
+        inject::text_with_newlines(&edit.insert, self.hkl, MARK_OURS, &mut inputs);
+        inject::restore_held_mods(&held_mods, self.hkl, &mut inputs);
         let t0 = qpc::now();
-        inject::send(&inputs);
+        let sent = inject::send(&inputs);
+        if sent as usize != inputs.len() {
+            log!("sentence fix: SendInput sent {sent}/{} events", inputs.len());
+        }
         let dt = qpc::ticks_to_us(qpc::now() - t0) as u32;
         let had_held = !held.is_empty();
         replay_held(held);
         self.pending.extend(rest);
+        hook::arm_undo(edit.undo && !had_held);
         let held_more = self.release_hold();
-        hook::arm_undo(edit.undo && !had_held && held_more == 0);
+        if held_more > 0 {
+            hook::arm_undo(false);
+        }
         STATS.corrections.fetch_add(1, Ordering::Relaxed);
         if let Ok(mut r) = self.shared.recent.lock() {
             for (typed, corrected) in &f.pairs {
@@ -1087,6 +1229,8 @@ impl Core {
     }
 
     fn act(&mut self, out: Vec<Action>) {
+        // (an undo that could not happen: what it would have taught is void)
+        let mut undo_dropped = false;
         for a in out {
             match a {
                 Action::Arm(_) if self.key_fg != 0 && self.key_fg != self.snapshot.hwnd => {
@@ -1115,10 +1259,25 @@ impl Core {
                     self.release_hold();
                     hook::arm_undo(false);
                 }
-                Action::Undo { backspaces, insert, .. } => {
-                    let mut inputs = Vec::with_capacity(backspaces * 2 + insert.len() * 2);
+                Action::Undo { backspaces, insert, pairs_count, .. } => {
+                    if hook::HOLD_ABORTED.load(Ordering::Acquire) {
+                        // (keys typed after the Backspace already reached the app: undoing now
+                        // would cut the wrong letters. The Backspace itself still goes, as the
+                        // user's key, and the model starts over from the field as it is.)
+                        STATS.holds_aborted.fetch_add(1, Ordering::Relaxed);
+                        inject::send(&[inject::vk_event(VK_BACK.0, self.hkl, false, MARK_OURS), inject::vk_event(VK_BACK.0, self.hkl, true, MARK_OURS)]);
+                        self.release_hold();
+                        hook::arm_undo(false);
+                        undo_dropped = true;
+                        self.resync_field();
+                        vlog!("undo dropped: hold aborted, Backspace passed on");
+                        continue;
+                    }
+                    let mut inputs = Vec::with_capacity(backspaces * 2 + insert.len() * 2 + 12);
+                    let held_mods = inject::release_held_mods(self.hkl, &mut inputs);
                     inject::backspaces(backspaces, self.hkl, &mut inputs);
-                    inject::unicode_text(&insert, MARK_OURS, &mut inputs);
+                    inject::text_with_newlines(&insert, self.hkl, MARK_OURS, &mut inputs);
+                    inject::restore_held_mods(&held_mods, self.hkl, &mut inputs);
                     let t0 = qpc::now();
                     inject::send(&inputs);
                     let dt = qpc::ticks_to_us(qpc::now() - t0) as u32;
@@ -1126,7 +1285,9 @@ impl Core {
                     hook::arm_undo(false);
                     STATS.undos.fetch_add(1, Ordering::Relaxed);
                     if let Ok(mut r) = self.shared.recent.lock() {
-                        r.pop_front();
+                        for _ in 0..pairs_count.max(1) {
+                            r.pop_front();
+                        }
                     }
                     vlog!("undo: {} events in {dt} µs, {held} keys held", inputs.len());
                 }
@@ -1136,16 +1297,46 @@ impl Core {
                     hook::arm_undo(false);
                 }
                 Action::Retype { backspaces, insert } => {
-                    let mut inputs = Vec::with_capacity(backspaces * 2 + insert.len() * 2);
+                    // (1 backspace: the punctuation key was swallowed and a hold started; 2: it
+                    // already reached the app, no hold of ours)
+                    let swallowed = backspaces == 1;
+                    if swallowed && hook::HOLD_ABORTED.load(Ordering::Acquire) {
+                        // (keys after it already reached the app: the punctuation goes where
+                        // the caret is now, as typed, and the model starts over)
+                        STATS.holds_aborted.fetch_add(1, Ordering::Relaxed);
+                        let mut inputs = Vec::with_capacity(insert.len() * 2);
+                        inject::unicode_text(&insert, MARK_OURS, &mut inputs);
+                        inject::send(&inputs);
+                        self.release_hold();
+                        hook::arm_undo(false);
+                        self.resync_field();
+                        vlog!("punctuation move dropped: hold aborted, key passed on");
+                        continue;
+                    }
+                    let mut inputs = Vec::with_capacity(backspaces * 2 + insert.len() * 2 + 12);
+                    let held_mods = inject::release_held_mods(self.hkl, &mut inputs);
                     inject::backspaces(backspaces, self.hkl, &mut inputs);
                     inject::unicode_text(&insert, MARK_OURS, &mut inputs);
+                    inject::restore_held_mods(&held_mods, self.hkl, &mut inputs);
                     inject::send(&inputs);
                     self.release_hold();
                     hook::arm_undo(false);
                 }
+                Action::Learn(Learn::Reject { .. }) if undo_dropped => {}
                 Action::Learn(l) => self.learn(l),
             }
         }
+    }
+
+    /// The field no longer matches the model (an edit we could not make): forget the text
+    /// before the caret, as after a click.
+    fn resync_field(&mut self) {
+        let Some(engine) = &self.engine else { return };
+        let t_ms = self.t_ms(qpc::now());
+        let mut out = Vec::with_capacity(2);
+        self.machine.key(KeyIn::new(0, t_ms, KeyKind::Reset), engine, &mut out);
+        // (only learning comes out of a reset)
+        self.learn_all(out);
     }
 
     fn boundary_inputs(&self, b: &Boundary, out: &mut Vec<INPUT>) {
@@ -1204,17 +1395,22 @@ impl Core {
             self.machine.correction_skipped(&typed, &corrected);
             return;
         }
-        let mut inputs = Vec::with_capacity(backspaces * 2 + insert.len() * 2 + 2);
+        let mut inputs = Vec::with_capacity(backspaces * 2 + insert.len() * 2 + 14);
+        let held_mods = inject::release_held_mods(self.hkl, &mut inputs);
         inject::backspaces(backspaces, self.hkl, &mut inputs);
         inject::unicode_text(&insert, MARK_OURS, &mut inputs);
+        inject::restore_held_mods(&held_mods, self.hkl, &mut inputs);
         if let Boundary::Key(_) = boundary {
             self.boundary_inputs(&boundary, &mut inputs);
         }
         let t0 = qpc::now();
         let n = inject::send(&inputs);
         let dt = qpc::ticks_to_us(qpc::now() - t0) as u32;
+        hook::arm_undo(undoable);
         let held = self.release_hold();
-        hook::arm_undo(undoable && held == 0);
+        if held > 0 {
+            hook::arm_undo(false);
+        }
         STATS.corrections.fetch_add(1, Ordering::Relaxed);
         STATS.last_send_us.store(dt, Ordering::Relaxed);
         STATS.send_us_max.fetch_max(dt, Ordering::Relaxed);
@@ -1225,30 +1421,18 @@ impl Core {
         vlog!("correction: {kind:?} {reason:?}, {} events ({}/{} sent) in {dt} µs, {held} keys held", inputs.len(), n, inputs.len());
     }
 
-    /// Drain the channel under the hold lock; replay held keys; release the hold. Returns the
-    /// number of held keys replayed.
+    /// Drain the zero-alloc hold ring under `HOLD_LOCK`; replay held keys; release the hold.
+    /// Returns the number of held keys replayed.
     fn release_hold(&mut self) -> usize {
         let mut total = 0usize;
+        let mut buf = [Ev { t: 0, seq: 0, vk: 0, scan: 0, flags: 0, up: false, kind: hook::Kind::Held, ret: i32::MIN, chars: [0; 4], caps: false, shift: false, hkl: 0, fg: 0 }; 64];
         loop {
-            hook::hold_lock();
-            let mut held: Vec<Ev> = vec![];
-            while let Ok(m) = self.rx.try_recv() {
-                match m {
-                    Msg::Key(e) if e.kind == hook::Kind::Held => {
-                        STATS.queue_pop();
-                        held.push(e);
-                    }
-                    other => self.pending.push_back(other),
-                }
-            }
-            if held.is_empty() {
-                hook::HOLDING.store(false, Ordering::Release);
-                hook::hold_unlock();
+            let (n, released) = hook::drain_held(&mut buf);
+            if released {
                 return total;
             }
-            hook::hold_unlock();
-            total += held.len();
-            let inputs: Vec<_> = held.iter().map(|e| inject::replay_event(e.vk, e.scan, e.flags & 1 != 0, e.up, MARK_REPLAY)).collect();
+            total += n;
+            let inputs: Vec<_> = buf[..n].iter().map(|e| inject::replay_event(e.vk, e.scan, e.flags & 1 != 0, e.up, MARK_REPLAY)).collect();
             inject::send(&inputs);
         }
     }
@@ -1281,6 +1465,9 @@ impl Core {
                 vlog!("sentence fix undone: {} words left as typed this session", pairs.len());
                 for (typed, fixed) in pairs {
                     self.second_reverted.insert((typed.to_lowercase(), fixed.to_lowercase()));
+                    if let Some(h) = &self.second {
+                        h.send(crate::second_look::Job::Reverted(typed, fixed));
+                    }
                 }
                 return;
             }
@@ -1318,6 +1505,7 @@ impl Core {
                 }
             }
         }
+        self.ever_dirty = true;
         self.learned.mark(self.shared.now_ms());
     }
 
@@ -1331,17 +1519,20 @@ impl Core {
             && e.phrases_mut().take_dirty()
         {
             let p = e.phrases().to_text();
-            let ok = if now { store::save_learned_now(&store::phrases_path(), &p, &self.cipher).is_ok() } else { store::save_learned(&store::phrases_path(), &p, &self.cipher) };
-            if !ok {
-                log!("phrases not saved");
+            if now {
+                if let Err(err) = store::save_learned_now_dpapi(&store::phrases_path(), &p) {
+                    log!("phrases not saved: {err}");
+                }
+            } else {
+                store::save_learned_async(&store::phrases_path(), &p);
             }
         }
         if now {
-            if let Err(e) = store::save_learned_now(&path, &text, &self.cipher) {
+            if let Err(e) = store::save_learned_now_dpapi(&path, &text) {
                 log!("learned data not saved: {e}");
             }
-        } else if !store::save_learned(&path, &text, &self.cipher) {
-            log!("learned data not saved: encryption failed");
+        } else {
+            store::save_learned_async(&path, &text);
         }
         self.sync_second();
     }
@@ -1375,7 +1566,14 @@ impl Core {
         if paused_over {
             self.shared.status.lock().unwrap_or_else(|e| e.into_inner()).paused_until = None;
             log!("pause over");
-            self.apply();
+            let in_game = self.snapshot.kind == RuleKind::Game;
+        if in_game != self.second_in_game {
+            self.second_in_game = in_game;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::InGame(in_game));
+            }
+        }
+        self.apply();
             self.shared.refresh_tray();
         }
         let second = now / 1000;
@@ -1388,7 +1586,14 @@ impl Core {
                     let mut st = self.shared.status.lock().unwrap_or_else(|e| e.into_inner());
                     st.problem = Some(why.clone());
                 }
-                self.apply();
+                let in_game = self.snapshot.kind == RuleKind::Game;
+        if in_game != self.second_in_game {
+            self.second_in_game = in_game;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::InGame(in_game));
+            }
+        }
+        self.apply();
                 self.shared.toast("WinAutocorrect is off", &why);
                 self.shared.refresh_tray();
                 self.health = Health::new();
@@ -1432,7 +1637,14 @@ impl Core {
             let mut st = self.shared.status.lock().unwrap_or_else(|e| e.into_inner());
             st.problem = Some("the keyboard hook could not be reinstalled".into());
             drop(st);
-            self.apply();
+            let in_game = self.snapshot.kind == RuleKind::Game;
+        if in_game != self.second_in_game {
+            self.second_in_game = in_game;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::InGame(in_game));
+            }
+        }
+        self.apply();
             self.shared.refresh_tray();
         }
     }

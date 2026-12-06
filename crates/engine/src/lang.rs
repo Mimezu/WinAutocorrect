@@ -113,7 +113,7 @@ fn is_abbreviation(tok: &str, abbreviations: &HashSet<String>) -> bool {
 
 /// Analyse the text before the word.
 /// French elision prefixes (the same list the engine splits words on).
-pub const ELISIONS: &[&str] = &["l", "d", "qu", "j", "n", "s", "c", "m", "t", "jusqu", "lorsqu", "puisqu", "quoiqu"];
+pub const ELISIONS: &[&str] = &["l", "d", "qu", "j", "n", "s", "c", "m", "t", "ç", "jusqu", "lorsqu", "puisqu", "quoiqu"];
 
 /// The word after a French elision, for a lowercase token missing from the lexicon:
 /// "c'est" -> "est", "l'école" -> "école". `None` for "don't", "it's" (not an elision prefix).
@@ -175,13 +175,19 @@ pub fn analyse(before: &str, lex: &Lexicon, p: &Params, prior_p_fr: f32, abbrevi
         }
     }
 
-    // tokens of the tail
-    let mut toks: SmallVec<[&str; 16]> = SmallVec::new();
+    // tokens of the tail (ring buffer of last 16 tokens, zero shift)
+    let mut ring = [""; 16];
+    let mut ring_len = 0usize;
+    let mut ring_head = 0usize;
     for t in tail.split_whitespace() {
-        if toks.len() == 16 {
-            toks.remove(0);
-        }
-        toks.push(t);
+        ring[ring_head] = t;
+        ring_head = (ring_head + 1) & 15;
+        ring_len = (ring_len + 1).min(16);
+    }
+    let mut toks: SmallVec<[&str; 16]> = SmallVec::new();
+    let start_idx = if ring_len == 16 { ring_head } else { 0 };
+    for k in 0..ring_len {
+        toks.push(ring[(start_idx + k) & 15]);
     }
     let last_tok = toks.last().copied().unwrap_or("");
 
@@ -206,28 +212,45 @@ pub fn analyse(before: &str, lex: &Lexicon, p: &Params, prior_p_fr: f32, abbrevi
         // (a word glued to an opening bracket or a dash: no sentence start, no context)
     }
 
-    // previous token
+    // previous token (stack buffers, zero heap allocations)
     if !directly_attached || last_char == '\'' || last_char == '’' {
         let with_apos = core(last_tok);
         let c = with_apos.trim_end_matches(['\'', '’']);
-        let lc: Vec<char> = c.chars().map(lower).collect();
-        out.prev1 = Chars::from_slice(&lc);
+        let mut lc_arr = ['\0'; crate::token::MAX_WORD];
+        let mut lc_len = 0usize;
+        let mut lcs_buf = [0u8; crate::token::MAX_WORD * 4];
+        let mut lcs_len = 0usize;
+        for ch in c.chars() {
+            let lch = lower(ch);
+            if lc_len < lc_arr.len() {
+                lc_arr[lc_len] = lch;
+                lc_len += 1;
+            }
+            if lcs_len + lch.len_utf8() <= lcs_buf.len() {
+                lcs_len += lch.encode_utf8(&mut lcs_buf[lcs_len..]).len();
+            }
+        }
+        out.prev1 = Chars::from_slice(&lc_arr[..lc_len]);
         if !c.is_empty() {
-            let lcs: String = lc.iter().collect();
-            out.prev_is_title = TITLES.contains(&lcs.as_str());
-            out.prev_is_determiner = DETERMINERS.contains(&lcs.as_str());
-            out.prev_is_place_prep = PLACE_PREPOSITIONS.contains(&lcs.as_str());
+            let lcs = std::str::from_utf8(&lcs_buf[..lcs_len]).unwrap_or("");
+            out.prev_is_title = TITLES.contains(&lcs);
+            out.prev_is_determiner = DETERMINERS.contains(&lcs);
+            out.prev_is_place_prep = PLACE_PREPOSITIONS.contains(&lcs);
             if !out.sentence_start {
                 if c.chars().all(|ch| ch.is_ascii_digit() || ch == '.' || ch == ',') {
                     out.prev1_id = Some(NUM);
                 } else {
                     // (an elision keeps its apostrophe in the lexicon: l', d', qu')
-                    let mut apos: String = with_apos.chars().map(lower).collect();
-                    if apos.ends_with('’') {
-                        apos.pop();
-                        apos.push('\'');
+                    let mut apos_buf = [0u8; crate::token::MAX_WORD * 4 + 4];
+                    let mut apos_len = 0usize;
+                    for ch in with_apos.chars() {
+                        let lch = if ch == '’' { '\'' } else { lower(ch) };
+                        if apos_len + lch.len_utf8() <= apos_buf.len() {
+                            apos_len += lch.encode_utf8(&mut apos_buf[apos_len..]).len();
+                        }
                     }
-                    out.prev1_id = lex.lookup_str(&apos).or_else(|| lex.lookup_str(&lcs)).or_else(|| elided_tail(&lcs).and_then(|t| lex.lookup_str(t)));
+                    let apos = std::str::from_utf8(&apos_buf[..apos_len]).unwrap_or("");
+                    out.prev1_id = lex.lookup_str(apos).or_else(|| lex.lookup_str(lcs)).or_else(|| elided_tail(lcs).and_then(|t| lex.lookup_str(t)));
                 }
             }
         }
@@ -245,34 +268,44 @@ pub fn analyse(before: &str, lex: &Lexicon, p: &Params, prior_p_fr: f32, abbrevi
         if let Some(pos) = c.find(['\'', '’'])
             && pos > 0
             && pos < c.len() - 1
-            && pos <= 6
+            && pos <= 9
         {
-            let apos_len = c[pos..].chars().next().map_or(1, |ch| ch.len_utf8());
-            pieces.push(&c[..pos + apos_len]);
-            pieces.push(&c[pos + apos_len..]);
+            let head_lc: String = c[..pos].chars().map(lower).collect();
+            if ELISIONS.contains(&head_lc.as_str()) {
+                let apos_len = c[pos..].chars().next().map_or(1, |ch| ch.len_utf8());
+                pieces.push(&c[..pos + apos_len]);
+                pieces.push(&c[pos + apos_len..]);
+            } else {
+                pieces.push(c);
+            }
         } else {
             pieces.push(c);
         }
     }
     for piece in pieces {
-        let c = piece.trim_end_matches('’');
-        if c.is_empty() {
+        if piece.is_empty() {
             continue;
         }
         buf.clear();
-        for ch in c.chars() {
+        for ch in piece.chars() {
             buf.push(if ch == '’' { '\'' } else { lower(ch) });
         }
         let found = lex.lookup_str(&buf).or_else(|| lex.lookup_str(buf.trim_end_matches('\'')));
         if let Some(id) = found {
             let lang = lex.lang(id);
-            let target = match lang {
-                l if l == LANG_EN => Some(0.0),
-                l if l == LANG_FR => Some(1.0),
-                _ => None,
-            };
-            if let Some(t) = target {
-                out.p_fr = p.lang_alpha * out.p_fr + (1.0 - p.lang_alpha) * t;
+            if lang == LANG_EN {
+                out.p_fr *= p.lang_alpha;
+            } else if lang == LANG_FR {
+                out.p_fr = p.lang_alpha * out.p_fr + (1.0 - p.lang_alpha);
+            } else if lang == (LANG_EN | LANG_FR) {
+                let fe = lex.fpm_en(id);
+                let ff = lex.fpm_fr(id);
+                let lr = ((ff + 0.05) / (fe + 0.05)).ln();
+                if lr.abs() >= 3.5 {
+                    let t = 1.0 / (1.0 + (-lr).exp());
+                    let step = 0.5 * (1.0 - p.lang_alpha);
+                    out.p_fr = (1.0 - step) * out.p_fr + step * t;
+                }
             }
         }
     }

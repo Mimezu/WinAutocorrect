@@ -6,13 +6,14 @@
 //! A new notice replaces the one on screen.
 //! Pure parts (tested): the shape, the timeline. Doc: docs/APP.md §9.
 
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
+use windows::Win32::Foundation::{COLORREF, CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::{CreateEventW, SetEvent};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
@@ -25,17 +26,23 @@ pub struct Notice {
     pub on: bool,
 }
 
-static TX: OnceLock<Mutex<Sender<Notice>>> = OnceLock::new();
+static TX: OnceLock<Mutex<(Sender<Notice>, isize)>> = OnceLock::new();
 
 /// Show a notice (the thread starts on first use).
 pub fn show(title: &str, sub: &str, on: bool) {
     let tx = TX.get_or_init(|| {
         let (tx, rx) = channel();
-        let _ = std::thread::Builder::new().name("notice".into()).spawn(move || run(rx));
-        Mutex::new(tx)
+        let ev = unsafe { CreateEventW(None, false, false, None).map(|h| h.0 as isize).unwrap_or(0) };
+        let _ = std::thread::Builder::new().name("notice".into()).spawn(move || run(rx, ev));
+        Mutex::new((tx, ev))
     });
     if let Ok(tx) = tx.lock() {
-        let _ = tx.send(Notice { title: title.into(), sub: sub.into(), on });
+        let _ = tx.0.send(Notice { title: title.into(), sub: sub.into(), on });
+        if tx.1 != 0 {
+            unsafe {
+                let _ = SetEvent(HANDLE(tx.1 as *mut _));
+            }
+        }
     }
 }
 
@@ -281,10 +288,18 @@ pub(crate) fn work_area() -> (RECT, f32) {
     }
 }
 
-fn run(rx: Receiver<Notice>) {
-    let Some(mut card) = (unsafe { Card::new(w!("WinAutocorrectNotice"), w!("WinAutocorrect notice")) }) else { return };
+fn run(rx: Receiver<Notice>, ev_raw: isize) {
+    let Some(mut card) = (unsafe { Card::new(w!("WinAutocorrectNotice"), w!("WinAutocorrect notice")) }) else {
+        if ev_raw != 0 {
+            unsafe {
+                let _ = CloseHandle(HANDLE(ev_raw as *mut _));
+            }
+        }
+        return;
+    };
     // (the notice being shown, its start, where it rests, its slide distance)
     let mut cur: Option<(Instant, i32, i32, i32)> = None;
+    let ev = HANDLE(ev_raw as *mut _);
     loop {
         unsafe {
             let mut msg = MSG::default();
@@ -294,7 +309,23 @@ fn run(rx: Receiver<Notice>) {
             }
         }
         let wait = if cur.is_some() { Duration::from_millis(15) } else { Duration::from_secs(3600) };
-        match rx.recv_timeout(wait) {
+        let wait_ms = wait.as_millis().min((u32::MAX - 1) as u128) as u32;
+        if ev_raw != 0 {
+            let handles = [ev];
+            unsafe {
+                let _ = MsgWaitForMultipleObjects(Some(&handles), false, wait_ms, QS_ALLINPUT);
+            }
+            unsafe {
+                let mut msg = MSG::default();
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+        } else {
+            std::thread::sleep(wait.min(Duration::from_millis(50)));
+        }
+        match rx.try_recv() {
             Ok(mut n) => {
                 while let Ok(newer) = rx.try_recv() {
                     n = newer;
@@ -307,8 +338,8 @@ fn run(rx: Receiver<Notice>) {
                     cur = Some((Instant::now(), x, y, (24.0 * scale).round() as i32));
                 }
             }
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => break,
+            Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Disconnected) => break,
         }
         if let Some((t0, x, y, slide)) = cur {
             match frame(t0.elapsed().as_secs_f32()) {

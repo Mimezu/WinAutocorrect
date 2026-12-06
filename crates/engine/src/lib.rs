@@ -62,8 +62,8 @@ pub struct Engine {
     now: u64,
     /// The user's word sequences, for suggestions only (predict.rs).
     phrases: phrases::Phrases,
-    /// The most frequent words, for next-word suggestions (built on first use).
-    pool: std::sync::OnceLock<Vec<u32>>,
+    /// Frequency-ordered prefix and top-unigram suggestion index (built on first use).
+    suggest_idx: std::sync::OnceLock<predict::SuggestIndex>,
 }
 
 /// What `on_letter` precomputed, so the boundary is a lookup.
@@ -98,7 +98,7 @@ impl Engine {
     pub fn new(data: DataSet, params: Params) -> Engine {
         let kb_us = KeyboardModel::new(Layout::UsIntl, &params);
         let kb_azerty = KeyboardModel::new(Layout::Azerty, &params);
-        Engine { data, params, kb_us, kb_azerty, personal: Personal::new(), abbreviations: lang::default_abbreviations(), now: 0, phrases: phrases::Phrases::new(), pool: std::sync::OnceLock::new() }
+        Engine { data, params, kb_us, kb_azerty, personal: Personal::new(), abbreviations: lang::default_abbreviations(), now: 0, phrases: phrases::Phrases::new(), suggest_idx: std::sync::OnceLock::new() }
     }
 
     pub fn params(&self) -> &Params {
@@ -229,11 +229,30 @@ impl Engine {
             start += 1;
         }
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        for b in ctx.before[start..].bytes().chain(b"\0".iter().copied()).chain(ctx.typed.bytes()) {
-            h ^= b as u64;
-            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        let mix_bytes = |h: &mut u64, bytes: &[u8]| {
+            for &b in bytes {
+                *h ^= b as u64;
+                *h = h.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+        };
+        mix_bytes(&mut h, &ctx.before.as_bytes()[start..]);
+        mix_bytes(&mut h, b"\0");
+        mix_bytes(&mut h, ctx.typed.as_bytes());
+        mix_bytes(&mut h, b"\0");
+        if let Some(app) = ctx.app {
+            mix_bytes(&mut h, app.as_bytes());
         }
-        h ^ ((ctx.caps_lock as u64) << 60) ^ ((ctx.layout as u64) << 56) ^ ((ctx.field as u64) << 52)
+        h ^= (ctx.caps_lock as u64) << 60;
+        h ^= (ctx.layout as u64) << 56;
+        h ^= (ctx.field as u64) << 52;
+        h ^= (ctx.boundary as u64) << 36;
+        if let Some(st) = ctx.stats {
+            h ^= (st.backspaces as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+            h ^= (st.max_pause_ms as u64).rotate_left(17);
+        }
+        h ^= (ctx.p_fr_prior.map(f32::to_bits).unwrap_or(0) as u64).rotate_left(29);
+        h ^= (ctx.window_words.map_or(0, |w| w.len()) as u64).rotate_left(43);
+        h
     }
 
     /// The cross-language accent rule: the typed word is known but not (or barely) French, the
@@ -326,10 +345,13 @@ impl Engine {
             }
             return Decision::Leave;
         }
-        // the word core: wrapping quotes, brackets and punctuation stay as they are
+        // the word core: wrapping quotes, brackets and sentence punctuation stay as they are,
+        // while symbols like @ # / \ _ + remain in `core` so shape_gate rejects them.
         let raw = ctx.typed;
-        let start = raw.find(|c: char| c.is_alphanumeric()).unwrap_or(raw.len());
-        let end = raw.rfind(|c: char| c.is_alphanumeric()).map_or(start, |i| i + raw[i..].chars().next().map_or(1, |c| c.len_utf8()));
+        let is_wrap_open = |c: char| matches!(c, '(' | '[' | '{' | '"' | '\'' | '«' | '“' | '‘' | '¡' | '¿');
+        let is_wrap_close = |c: char| matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '"' | '\'' | '»' | '”' | '’' | '…');
+        let start = raw.find(|c: char| !is_wrap_open(c)).unwrap_or(raw.len());
+        let end = raw[start..].rfind(|c: char| !is_wrap_close(c)).map_or(start, |i| start + i + raw[start + i..].chars().next().map_or(1, |c| c.len_utf8()));
         let (mut prefix, mut core, suffix) = (&raw[..start], &raw[start..end], &raw[end..]);
         if core.is_empty() {
             return Decision::Leave;
@@ -339,7 +361,8 @@ impl Engine {
         if let Some(pos) = core.find(['\'', '’']) {
             let head = &core[..pos];
             let apos_len = core[pos..].chars().next().map_or(1, |c| c.len_utf8());
-            if pos + apos_len < core.len() && ELISIONS.iter().any(|e| e.eq_ignore_ascii_case(head)) {
+            let head_lc: String = head.chars().map(token::lower).collect();
+            if pos + apos_len < core.len() && ELISIONS.contains(&head_lc.as_str()) {
                 elision = Some(&core[..pos + apos_len]);
                 prefix = &raw[..start + pos + apos_len];
                 core = &core[pos + apos_len..];
@@ -352,7 +375,11 @@ impl Engine {
             return Decision::Leave;
         };
         let typed_s = typed.as_slice();
-        let lower = typed.to_lower();
+        let mut lower_arr = [0 as char; MAX_WORD];
+        for (i, &c) in typed_s.iter().enumerate() {
+            lower_arr[i] = if c == '’' { '\'' } else { token::lower(c) };
+        }
+        let lower = Chars::from_slice(&lower_arr[..typed_s.len()]);
         let mut lbuf = [0u8; MAX_WORD * 4];
         let lower_bytes = lower.utf8(&mut lbuf);
         // (the bytes are UTF-8 we just encoded)
@@ -420,20 +447,45 @@ impl Engine {
         // explicit capital patterns that the shape gates would otherwise block
         if !ctx.caps_lock {
             if before.p_fr < p.english_i_max_p_fr
-                && let Some(fixed) = caps::english_i(core)
                 && !before.in_code
+                && !before.in_quote
+                && !(prefix == "(" && suffix == ")")
+                && let Some(fixed) = caps::english_i(core)
             {
                 return replace(fixed.to_string(), Kind::Caps, 1.0, Reason::EnglishI);
             }
-            if let Some(fixed) = caps::two_capitals(typed_s, &self.data.lexicon) {
+            if !before.in_code
+                && !before.in_quote
+                && !self.personal.is_user_or_learned_word(lower_str)
+                && !self.personal.in_session_lexicon(lower_str)
+                && let Some(fixed) = caps::two_capitals(typed_s, &self.data.lexicon)
+            {
                 return replace(fixed, Kind::Caps, 0.9, Reason::TwoCapitals);
             }
             // a contraction without its apostrophe (im -> I'm, dont -> don't), in English text,
             // unless the user keeps the bare form (a word of theirs, or reverted this session)
             if before.p_fr < p.english_i_max_p_fr
                 && !before.in_code
+                && !before.in_quote
+                && !before.prev_is_title
                 && shape != Casing::Upper
+                && !(shape == Casing::Capitalised && !before.sentence_start && (lower_str == "ive" || self.data.lexicon.lookup(lower_bytes).is_some()))
                 && let Some(fixed) = caps::contraction(lower_str)
+                && !self.personal.is_user_or_learned_word(lower_str)
+                && !self.personal.in_session_lexicon(lower_str)
+            {
+                let wants_capital = before.sentence_start && !before.after_colon && !before.in_quote;
+                let text = if shape == Casing::Capitalised || wants_capital { caps::capitalise(&fixed.chars().collect::<Vec<_>>()) } else { fixed.to_string() };
+                return replace(text, Kind::Typo, 0.95, Reason::Contraction);
+            }
+            if before.p_fr >= 0.55
+                && !before.in_code
+                && !before.in_quote
+                && !before.prev_is_title
+                && shape != Casing::Upper
+                && !(shape == Casing::Capitalised && !before.sentence_start)
+                && self.data.lexicon.lookup(lower_bytes).is_none()
+                && let Some(fixed) = caps::french_elision(lower_str)
                 && !self.personal.is_user_or_learned_word(lower_str)
                 && !self.personal.in_session_lexicon(lower_str)
             {
@@ -543,7 +595,7 @@ impl Engine {
         }
         let scorer = Scorer { data: &self.data, params: p, kb: self.kb(ctx.layout), personal: &self.personal, now: self.now };
         let mut cands: Cands = Cands::new();
-        scorer.candidates(lower.as_slice(), lower_str, &before, !short_accent_path, shape == Casing::Lower, &mut cands);
+        scorer.candidates(lower.as_slice(), lower_str, &before, !short_accent_path, shape == Casing::Lower || (shape == Casing::Capitalised && before.sentence_start), &mut cands);
         let n_accent = cands.iter().filter(|c| c.src == Src::Accent).count();
         let lid = self.data.lid.score(lower.as_slice());
         let sig = correct::signals(p, typed_s, lower.as_slice(), shape, &before, ctx.stats.map(|s| s.confident()), session_seen, ctx.window_words, lid, &cands);

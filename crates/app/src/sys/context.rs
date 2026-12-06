@@ -38,6 +38,7 @@ pub const WM_CTX_CMD: u32 = WM_APP + 5;
 // passing that ID back re-arms the same timer. So the live IDs are kept here, 0 = none.)
 static TIMER_SNAPSHOT: AtomicUsize = AtomicUsize::new(0);
 static TIMER_RETRY: AtomicUsize = AtomicUsize::new(0);
+static TIMER_VERIFY: AtomicUsize = AtomicUsize::new(0);
 /// Focus/foreground events since the last snapshot (verbose log only).
 static EVENT_COUNT: AtomicU32 = AtomicU32::new(0);
 
@@ -62,8 +63,6 @@ const COALESCE_MS: u32 = 30;
 const RETRY_MS: u32 = 120;
 /// Characters read before the caret for the verify step.
 const BEFORE_N: i32 = 200;
-/// The WoW link lags the game by a frame or two: the strip is read this long after the letter.
-const LINK_WAIT_MS: u64 = 35;
 
 static EVENTS: std::sync::OnceLock<Sender<u32>> = std::sync::OnceLock::new();
 
@@ -127,6 +126,8 @@ struct Ctx {
     /// Said once per session.
     link_seen: bool,
     acf_seen: bool,
+    /// Non-blocking verify request waiting for `TIMER_VERIFY` (command + retry attempt).
+    pending_verify: Option<(CtxCmd, u8)>,
 }
 
 /// Start the context thread. Returns its thread id (for `WM_CTX_CMD`).
@@ -156,7 +157,7 @@ pub fn start(shared: Arc<Shared>) -> u32 {
             if _hooks.is_none() {
                 log!("context: SetWinEventHook failed; focus changes will not be seen");
             }
-            let mut ctx = Ctx { shared, uia, names: HashMap::new(), focused: None, retried: None, events: erx, last_product_warn: None, link_hwnd: 0, grabber: None, link_seen: false, acf_seen: false };
+            let mut ctx = Ctx { shared, uia, names: HashMap::new(), focused: None, retried: None, events: erx, last_product_warn: None, link_hwnd: 0, grabber: None, link_seen: false, acf_seen: false, pending_verify: None };
             ctx.snapshot(false);
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 match msg.message {
@@ -172,6 +173,10 @@ pub fn start(shared: Arc<Shared>) -> u32 {
                     WM_TIMER if msg.wParam.0 != 0 && msg.wParam.0 == TIMER_RETRY.load(Ordering::Relaxed) => {
                         disarm(&TIMER_RETRY);
                         ctx.snapshot(true);
+                    }
+                    WM_TIMER if msg.wParam.0 != 0 && msg.wParam.0 == TIMER_VERIFY.load(Ordering::Relaxed) => {
+                        disarm(&TIMER_VERIFY);
+                        ctx.run_pending_verify();
                     }
                     WM_CTX_CMD => ctx.commands(),
                     _ => {
@@ -203,8 +208,27 @@ impl Ctx {
             self.snapshot(false);
         }
         match verify {
-            Some(CtxCmd::Verify { seq, word }) => self.verify(seq, &word),
-            Some(CtxCmd::VerifyLink { seq, hash12, len }) => self.verify_link(seq, hash12, len),
+            Some(cmd @ CtxCmd::Verify { .. }) => {
+                self.pending_verify = Some((cmd, 0));
+                arm(&TIMER_VERIFY, 15);
+            }
+            Some(cmd @ CtxCmd::VerifyLink { .. }) => {
+                self.pending_verify = Some((cmd, 0));
+                arm(&TIMER_VERIFY, 12);
+            }
+            _ => {}
+        }
+    }
+
+    fn run_pending_verify(&mut self) {
+        let Some((cmd, attempt)) = self.pending_verify.take() else { return };
+        match cmd {
+            CtxCmd::Verify { seq, word } => self.verify(seq, &word),
+            CtxCmd::VerifyLink { seq, hash12, len } if !self.verify_link(seq, hash12, len) && attempt == 0 => {
+                // Strip lagged behind fast typing: retry once 20 ms later (total ~32 ms).
+                self.pending_verify = Some((CtxCmd::VerifyLink { seq, hash12, len }, 1));
+                arm(&TIMER_VERIFY, 20);
+            }
             _ => {}
         }
     }
@@ -212,9 +236,8 @@ impl Ctx {
     /// WoW (tier 3): read the addon's strip and say whether it shows a chat or text box, the
     /// cursor at its end, no command, and our last token (and length when known). Strict: any
     /// doubt is "no link" and the correction is skipped (docs/WOW-LINK.md "How the app uses it").
-    fn verify_link(&mut self, seq: u64, hash12: u16, len: Option<usize>) {
-        // (the strip lags the game by a frame or two after our letter)
-        std::thread::sleep(Duration::from_millis(LINK_WAIT_MS));
+    /// Returns true if `Check::Ok` was published.
+    fn verify_link(&mut self, seq: u64, hash12: u16, len: Option<usize>) -> bool {
         let t0 = Instant::now();
         let hwnd = HWND(self.link_hwnd as *mut _);
         let grabber = self.grabber.get_or_insert_with(Grabber::strip);
@@ -240,14 +263,14 @@ impl Ctx {
         }
         let check = wowlink::check(decoded, hash12, len);
         vlog!("context: wow link seq {seq}: {check:?} ({}) in {:.1} ms", match &decoded { Ok(l) => format!("focus {:?}, cursor at end {}, command {}, len {}", l.focus, l.cursor_at_end, l.command, l.len_mod64), Err(e) => e.to_string() }, t0.elapsed().as_secs_f64() * 1e3);
-        *self.shared.verify.lock().unwrap_or_else(|e| e.into_inner()) = Some(Verify { seq, ok: check == Check::Ok, no_link: check == Check::NoLink });
+        let ok = check == Check::Ok;
+        *self.shared.verify.lock().unwrap_or_else(|e| e.into_inner()) = Some(Verify { seq, ok, no_link: check == Check::NoLink });
+        ok
     }
 
     /// Read the text before the caret and say whether it ends with the word (or with a prefix
     /// of it: the app may not have inserted the last letter yet).
     fn verify(&mut self, seq: u64, word: &str) {
-        // (the hook saw the key before the app did: give the app a moment to insert it)
-        std::thread::sleep(Duration::from_millis(15));
         let Some(uia) = &self.uia else { return };
         let Some((el, class)) = &self.focused else { return };
         let t0 = Instant::now();
@@ -360,7 +383,7 @@ impl Ctx {
                 snap.password = class.password;
                 if class.password {
                     snap.field = FieldKind::Password;
-                } else if class.url_bar() {
+                } else if class.url_bar(&snap.exe) {
                     snap.field = FieldKind::UrlBar;
                 }
                 if class.tier == 1 && !class.password {

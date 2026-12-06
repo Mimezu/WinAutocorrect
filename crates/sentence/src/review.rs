@@ -308,11 +308,32 @@ pub struct Reviewer<L: Lm> {
     pub looks: Vec<Look>,
     /// The words of the last call that got no look, and why.
     pub skips: Vec<(usize, Skip)>,
+    /// Last error returned by `Lm::score`, if any.
+    pub last_error: Option<String>,
+    kb_hash: u64,
+    pre_en: (String, Vec<Token>),
+    pre_fr: (String, Vec<Token>),
+    last_preamble_fr: Option<bool>,
 }
 
 impl<L: Lm> Reviewer<L> {
     pub fn new(lm: L, cfg: Config) -> Reviewer<L> {
-        Reviewer { lm, table: Confusions::shipped(), families: Families::shipped(), cfg, kb: None, looks: Vec::new(), skips: Vec::new() }
+        let pre_en = (cfg.preamble_en.clone(), lm.tokenize(&cfg.preamble_en));
+        let pre_fr = (cfg.preamble_fr.clone(), lm.tokenize(&cfg.preamble_fr));
+        Reviewer {
+            lm,
+            table: Confusions::shipped(),
+            families: Families::shipped(),
+            cfg,
+            kb: None,
+            looks: Vec::new(),
+            skips: Vec::new(),
+            last_error: None,
+            kb_hash: 0,
+            pre_en,
+            pre_fr,
+            last_preamble_fr: None,
+        }
     }
 
     pub fn config(&self) -> &Config {
@@ -354,30 +375,78 @@ impl<L: Lm> Reviewer<L> {
     pub fn review_range(&mut self, engine: &Engine, text: &str, env: &Env, range: std::ops::Range<usize>) -> Vec<Fix> {
         self.looks.clear();
         self.skips.clear();
+        self.last_error = None;
         let original = split(text);
         let mut fixes = Vec::new();
         // the working copy carries the fixes made so far, so a later word is read in their light
         let mut work = text.to_string();
+        let mut removed_words = 0usize;
         for i in range {
             let words = split(&work);
-            if words.len() != original.len() {
+            if words.len() + removed_words != original.len() {
                 break;
             }
-            let Some((to, kind, margin)) = self.look(engine, &work, &words, i, env) else { continue };
-            let w = words[i];
+            let wi = i - removed_words;
+            let Some((start, end, to, kind, margin)) = self.look(engine, &work, &words, wi, env) else { continue };
             let from = original[i].core(text).to_string();
-            work.replace_range(w.core_start..w.core_end, &to);
-            fixes.push(Fix { word_index: i, from, to, margin, kind, start: original[i].core_start, end: original[i].core_end });
+            let (orig_start, orig_end) = if to.is_empty() && i > 0 {
+                (original[i - 1].end, original[i].core_end)
+            } else {
+                (original[i].core_start, original[i].core_end)
+            };
+            work.replace_range(start..end, &to);
+            if to.is_empty() {
+                removed_words += 1;
+            }
+            fixes.push(Fix { word_index: i, from, to, margin, kind, start: orig_start, end: orig_end });
         }
         fixes
     }
 
-    fn look(&mut self, engine: &Engine, text: &str, words: &[Word], i: usize, env: &Env) -> Option<(String, Kind, f32)> {
-        if self.kb.as_ref().is_none_or(|(l, _)| *l != env.layout) {
-            self.kb = Some((env.layout, KeyboardModel::new(env.layout, engine.params())));
+    fn look(&mut self, engine: &Engine, text: &str, words: &[Word], i: usize, env: &Env) -> Option<(usize, usize, String, Kind, f32)> {
+        let w = words[i];
+        // Duplicate-word deletion ("the the dog" -> "the dog") for accidental function-word repeats.
+        if i > 0
+            && !words[i - 1].ends_sentence
+            && !words[i - 1].has_trailing_punct()
+            && w.core(text).chars().all(|c| c.is_lowercase())
+            && w.core(text).eq_ignore_ascii_case(words[i - 1].core(text))
+            && is_repeat_candidate(w.core(text))
+            // (a word after the repeat to judge by: with none, the shorter text always wins)
+            && !w.ends_sentence
+            && right_end(words, i, self.cfg.max_right) > i + 1
+        {
+            let first = left_start(words, i, self.cfg.max_left_chars);
+            let end = words[right_end(words, i, self.cfg.max_right) - 1].end;
+            let cut = words[i - 1].end;
+            // (the language the last look read in)
+            let pre_toks = if self.last_preamble_fr == Some(true) { &self.pre_fr.1 } else { &self.pre_en.1 };
+            let mut prefix: Vec<Token> = Vec::with_capacity(1 + pre_toks.len() + 64);
+            prefix.push(self.lm.start_token());
+            prefix.extend_from_slice(pre_toks);
+            prefix.extend(self.lm.tokenize(&text[words[first].start..cut]));
+            let keep_toks = self.lm.tokenize(&text[cut..end]);
+            let del_toks = self.lm.tokenize(&text[w.core_end..end]);
+            if let Ok(rows) = self.lm.score(&prefix, &[keep_toks, del_toks]) {
+                let keep_s: f32 = rows[0].iter().sum();
+                let del_s: f32 = rows[1].iter().sum();
+                let over = del_s - keep_s - self.cfg.margin_set;
+                if over >= 0.0 {
+                    return Some((words[i - 1].end, w.core_end, String::new(), Kind::Set, over));
+                }
+            }
+        }
+        let ep = engine.params();
+        let p_hash = ep.cost_sub_adjacent.to_bits() as u64
+            ^ ((ep.cost_sub_diagonal.to_bits() as u64) << 16)
+            ^ ((ep.cost_delete.to_bits() as u64) << 32)
+            ^ ((ep.cost_first_letter.to_bits() as u64) << 48);
+        if self.kb.as_ref().is_none_or(|(l, _)| *l != env.layout) || self.kb_hash != p_hash {
+            self.kb = Some((env.layout, KeyboardModel::new(env.layout, ep)));
+            self.kb_hash = p_hash;
         }
         let kb = &self.kb.as_ref()?.1;
-        let Proposal { candidates, protect, p_fr, .. } = match propose(engine, &self.table, &self.families, kb, &self.cfg.candidates, text, words, i, env) {
+        let Proposal { mut candidates, protect, p_fr, .. } = match propose(engine, &self.table, &self.families, kb, &self.cfg.candidates, text, words, i, env) {
             Ok(p) => p,
             Err(skip) => {
                 self.skips.push((i, skip));
@@ -389,12 +458,91 @@ impl<L: Lm> Reviewer<L> {
         let end = words[right_end(words, i, self.cfg.max_right) - 1].end;
         // the prefix ends where the previous word ends; the variant starts with the space
         let cut = if i > first { words[i - 1].end } else { w.start };
-        let mut prefix: Vec<Token> = vec![self.lm.start_token()];
-        let preamble = if p_fr >= self.cfg.candidates.fr_min_p { &self.cfg.preamble_fr } else { &self.cfg.preamble_en };
-        if !preamble.is_empty() {
-            prefix.extend(self.lm.tokenize(preamble));
-        }
+        let use_fr = match self.last_preamble_fr {
+            Some(true) if p_fr <= (1.0 - self.cfg.candidates.fr_min_p).min(0.35) => false,
+            Some(false) if p_fr >= self.cfg.candidates.fr_min_p.max(0.65) => true,
+            Some(prev) => prev,
+            None => p_fr >= self.cfg.candidates.fr_min_p,
+        };
+        self.last_preamble_fr = Some(use_fr);
+        let pre_toks = if use_fr {
+            if self.pre_fr.0 != self.cfg.preamble_fr {
+                self.pre_fr = (self.cfg.preamble_fr.clone(), self.lm.tokenize(&self.cfg.preamble_fr));
+            }
+            &self.pre_fr.1
+        } else {
+            if self.pre_en.0 != self.cfg.preamble_en {
+                self.pre_en = (self.cfg.preamble_en.clone(), self.lm.tokenize(&self.cfg.preamble_en));
+            }
+            &self.pre_en.1
+        };
+        let mut prefix: Vec<Token> = Vec::with_capacity(1 + pre_toks.len() + 64);
+        prefix.push(self.lm.start_token());
+        prefix.extend_from_slice(pre_toks);
         prefix.extend(self.lm.tokenize(&text[words[first].start..cut]));
+
+        // Stage-1 zero-right-context short-circuit for pure family looks: read `own` without
+        // decoding any right-context variants so >90% of clean nouns/verbs exit immediately.
+        if self.lm.has_fast_next() && !candidates.is_empty() && candidates.iter().all(|c| c.kind.is_family()) && end > w.core_end && text[w.core_end..].starts_with(' ') {
+            let gap = &text[cut..w.core_start];
+            let typed_alone = self.lm.tokenize(&format!("{gap}{}", w.core(text)));
+            let cand_toks_full: Vec<Vec<Token>> = candidates.iter().map(|c| self.lm.tokenize(&format!("{gap}{}", c.to))).collect();
+            let all_single = typed_alone.len() == 1 && cand_toks_full.iter().all(|t| t.len() == 1);
+            let (typed_s1, own, s1_tokens) = if all_single {
+                let mut toks = Vec::with_capacity(candidates.len() + 1);
+                toks.push(typed_alone[0]);
+                toks.extend(cand_toks_full.iter().map(|t| t[0]));
+                let s1 = match self.lm.score_next(&prefix, &toks) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        self.last_error = Some(e);
+                        return None;
+                    }
+                };
+                let t_s1 = s1[0];
+                let own: Vec<f32> = s1[1..].iter().map(|&s| s - t_s1).collect();
+                (t_s1, own, 1usize)
+            } else {
+                let mut alone_variants = Vec::with_capacity(candidates.len() + 1);
+                alone_variants.push(typed_alone);
+                alone_variants.extend(cand_toks_full);
+                let alone_tokens = alone_variants.iter().map(|v| v.len() + 1).sum();
+                let alone_rows = match self.lm.score(&prefix, &alone_variants) {
+                    Ok(r) => r,
+                    Err(e) => {
+                        self.last_error = Some(e);
+                        return None;
+                    }
+                };
+                let t_s1: f32 = alone_rows[0].iter().sum();
+                let own: Vec<f32> = alone_rows[1..].iter().map(|r| r.iter().sum::<f32>() - t_s1).collect();
+                (t_s1, own, alone_tokens)
+            };
+            if !own.iter().any(|&o| o >= self.cfg.own_min) {
+                self.looks.push(Look {
+                    word_index: i,
+                    typed: w.core(text).to_string(),
+                    candidates,
+                    typed_score: typed_s1,
+                    scores: Vec::new(),
+                    own,
+                    protect,
+                    chosen: None,
+                    tokens: s1_tokens,
+                });
+                return None;
+            }
+            // Keep any candidate that passes or is within 2.0 nats of `own_min` (so
+            // runner-up margin checks in Stage 2 remain conservative).
+            let floor = self.cfg.own_min - 2.0;
+            let mut kept = Vec::with_capacity(candidates.len());
+            for (idx, c) in candidates.into_iter().enumerate() {
+                if own[idx] >= floor {
+                    kept.push(c);
+                }
+            }
+            candidates = kept;
+        }
         let variant = |core: &str| format!("{}{}{}", &text[cut..w.core_start], core, &text[w.core_end..end]);
         let mut variants: Vec<Vec<Token>> = Vec::with_capacity(candidates.len() + 1);
         variants.push(self.lm.tokenize(&variant(w.core(text))));
@@ -402,7 +550,13 @@ impl<L: Lm> Reviewer<L> {
             variants.push(self.lm.tokenize(&variant(&c.to)));
         }
         let tokens = variants.iter().map(|v| v.len() + 1).sum();
-        let rows = self.lm.score(&prefix, &variants).ok()?;
+        let rows = match self.lm.score(&prefix, &variants) {
+            Ok(r) => r,
+            Err(e) => {
+                self.last_error = Some(e);
+                return None;
+            }
+        };
         let totals: Vec<f32> = rows.iter().map(|r| r.iter().sum()).collect();
         let (typed_score, scores) = totals.split_first()?;
         // the part of each score that belongs to the word itself: its first `n` tokens, when
@@ -414,9 +568,57 @@ impl<L: Lm> Reviewer<L> {
         let typed_own = own_score(0, w.core(text));
         let own: Vec<f32> = candidates.iter().enumerate().map(|(k, c)| own_score(k + 1, &c.to) - typed_own).collect();
         let chosen = decide_split(&self.cfg, *typed_score, &candidates, scores, protect, Some(&own));
-        let result = chosen.map(|(k, over)| (candidates[k].to.clone(), candidates[k].kind, over));
+        let result = chosen.map(|(k, over)| (w.core_start, w.core_end, candidates[k].to.clone(), candidates[k].kind, over));
         self.looks.push(Look { word_index: i, typed: w.core(text).to_string(), candidates, typed_score: *typed_score, scores: scores.to_vec(), own, protect, chosen: chosen.map(|c| c.0), tokens });
         result
+    }
+}
+
+/// Words typed twice by accident far more often than on purpose. Left out: repeats that are
+/// often right, "that that", "is is" (what it is is), "nous nous", "vous vous" (reflexives).
+fn is_repeat_candidate(word: &str) -> bool {
+    matches!(
+        word,
+        "the" | "a" | "an" | "to" | "of" | "in" | "on" | "for" | "with" | "and" | "or" | "but" | "are" | "was" | "were"
+            | "it" | "he" | "she" | "we" | "they" | "you" | "my" | "your" | "his" | "her" | "our" | "their" | "this"
+            | "at" | "by" | "from" | "as" | "be" | "not"
+            | "le" | "la" | "les" | "un" | "une" | "des" | "de" | "du" | "et" | "ou" | "à" | "en" | "dans" | "sur" | "pour"
+            | "par" | "avec" | "je" | "tu" | "il" | "elle" | "ils" | "elles" | "ce" | "cette" | "ces"
+            | "mon" | "ma" | "mes" | "son" | "sa" | "ses" | "ne" | "pas" | "qui" | "que"
+    )
+}
+
+impl Reviewer<crate::llm::Llama> {
+    /// Predict the next 1-2 words after `text` (trailing whitespace trimmed) reusing the KV cache.
+    pub fn predict_next(&mut self, text: &str, p_fr: f32, max_words: usize, top_k: usize) -> Vec<(String, f32)> {
+        let trimmed = text.trim_end();
+        if trimmed.is_empty() {
+            return Vec::new();
+        }
+        let words = split(trimmed);
+        let window = if let Some(last) = words.last() {
+            let first = left_start(&words, words.len() - 1, self.cfg.max_left_chars);
+            &trimmed[words[first].start..last.end]
+        } else {
+            trimmed
+        };
+        let use_fr = p_fr >= self.cfg.candidates.fr_min_p;
+        let pre_toks = if use_fr {
+            if self.pre_fr.0 != self.cfg.preamble_fr {
+                self.pre_fr = (self.cfg.preamble_fr.clone(), self.lm.tokenize(&self.cfg.preamble_fr));
+            }
+            &self.pre_fr.1
+        } else {
+            if self.pre_en.0 != self.cfg.preamble_en {
+                self.pre_en = (self.cfg.preamble_en.clone(), self.lm.tokenize(&self.cfg.preamble_en));
+            }
+            &self.pre_en.1
+        };
+        let mut prefix: Vec<Token> = Vec::with_capacity(1 + pre_toks.len() + 64);
+        prefix.push(self.lm.start_token());
+        prefix.extend_from_slice(pre_toks);
+        prefix.extend(self.lm.tokenize(window));
+        self.lm.predict_next(&prefix, max_words, top_k).unwrap_or_default()
     }
 }
 
@@ -553,5 +755,105 @@ mod tests {
         let long = "a1 a2 a3 a4 a5 a6 a7 a8";
         let lw = split(long);
         assert_eq!(left_start(&lw, 7, 7), 5);
+    }
+
+    fn test_engine(words: &[&str]) -> Engine {
+        use engine::{DataSet, Engine, Params};
+        let mut lex = engine::lexicon::LexiconBuilder::default();
+        for &w in words {
+            lex.add(&engine::lexicon::Row { form: w, lang: engine::lexicon::LANG_EN, fpm: 100.0, flags: 0 });
+        }
+        let (lf, ls) = lex.finish().unwrap();
+        let data = DataSet {
+            lexicon: engine::lexicon::Lexicon::open(engine::data::Bytes::Owned(lf), engine::data::Bytes::Owned(ls)).unwrap(),
+            symspell: engine::symspell::SymSpell::open(engine::data::Bytes::Owned(engine::symspell::SymSpellBuilder::default().finish())).unwrap(),
+            accent: engine::accent::AccentIndex::open(engine::data::Bytes::Owned(engine::accent::AccentBuilder::default().finish())).unwrap(),
+            lm_en: engine::lm::BigramLm::open(engine::data::Bytes::Owned(engine::lm::LmBuilder::new(8).finish()), "lm_en").unwrap(),
+            lm_fr: engine::lm::BigramLm::open(engine::data::Bytes::Owned(engine::lm::LmBuilder::new(8).finish()), "lm_fr").unwrap(),
+            lid: engine::lid::CharLid::open(engine::data::Bytes::Owned(engine::lid::LidBuilder::default().finish())).unwrap(),
+            corpus: engine::data::HashIndex::open(engine::data::Bytes::Owned(engine::data::HashIndexBuilder::default().finish(0.75)), "corpus").unwrap(),
+        };
+        Engine::new(data, Params::default())
+    }
+
+    #[test]
+    fn stage_one_short_circuits_single_and_multi_token_family_looks() {
+        use std::cell::Cell;
+        struct MockLm {
+            next_calls: Cell<usize>,
+            score_calls: Cell<usize>,
+            multi_token_cand: bool,
+        }
+        impl Lm for MockLm {
+            fn tokenize(&self, text: &str) -> Vec<Token> {
+                if self.multi_token_cand && text.contains("dogs") {
+                    vec![10, 11]
+                } else {
+                    vec![1]
+                }
+            }
+            fn score(&mut self, _prefix: &[Token], variants: &[Vec<Token>]) -> Result<Vec<Vec<f32>>, String> {
+                self.score_calls.set(self.score_calls.get() + 1);
+                Ok(variants.iter().map(|v| vec![-1.0; v.len()]).collect())
+            }
+            fn start_token(&self) -> Token {
+                0
+            }
+            fn has_fast_next(&self) -> bool {
+                true
+            }
+            fn score_next(&mut self, _prefix: &[Token], tokens: &[Token]) -> Result<Vec<f32>, String> {
+                self.next_calls.set(self.next_calls.get() + 1);
+                Ok(vec![-1.0; tokens.len()])
+            }
+        }
+        let eng = test_engine(&["the", "dog", "dogs", "ran", "away"]);
+        let env = Env::default();
+
+        // Single-token: Stage 1 uses score_next, never calls Stage-2 score()
+        let mut r1 = Reviewer::new(MockLm { next_calls: Cell::new(0), score_calls: Cell::new(0), multi_token_cand: false }, Config::default());
+        let fixes1 = r1.review_range(&eng, "the dog ran away", &env, 1..2);
+        assert!(fixes1.is_empty());
+        assert_eq!(r1.lm().next_calls.get(), 1);
+        assert_eq!(r1.lm().score_calls.get(), 0);
+
+        // Multi-token: Stage 1 uses 1 score() call on alone_variants, never calls Stage-2 right-context score()
+        let mut r2 = Reviewer::new(MockLm { next_calls: Cell::new(0), score_calls: Cell::new(0), multi_token_cand: true }, Config::default());
+        let fixes2 = r2.review_range(&eng, "the dog ran away", &env, 1..2);
+        assert!(fixes2.is_empty());
+        assert_eq!(r2.lm().next_calls.get(), 0);
+        assert_eq!(r2.lm().score_calls.get(), 1);
+    }
+
+    #[test]
+    fn duplicate_function_word_is_deleted_but_had_had_stays() {
+        struct RepeatLm;
+        impl Lm for RepeatLm {
+            fn tokenize(&self, text: &str) -> Vec<Token> {
+                text.split_whitespace().map(|w| if w == "the" { 2 } else { 1 }).collect()
+            }
+            fn score(&mut self, _prefix: &[Token], variants: &[Vec<Token>]) -> Result<Vec<Vec<f32>>, String> {
+                // Deleting the duplicate word (shorter variant) scores 8 nats higher
+                Ok(variants.iter().map(|v| if v.len() <= 1 { vec![-2.0] } else { vec![-10.0] }).collect())
+            }
+            fn start_token(&self) -> Token {
+                0
+            }
+        }
+        let eng = test_engine(&["the", "dog", "had", "a", "bone"]);
+        let env = Env::default();
+        let mut r = Reviewer::new(RepeatLm, Config::default());
+        let fixes = r.review_range(&eng, "the the dog", &env, 1..2);
+        assert_eq!(fixes.len(), 1);
+        assert_eq!(fixes[0].to, "");
+        assert_eq!(&"the the dog"[fixes[0].start..fixes[0].end], " the");
+        let keep_had = r.review_range(&eng, "she had had a bone", &env, 2..3);
+        assert!(keep_had.is_empty());
+        // (nothing after the repeat to judge by: left)
+        assert!(r.review_range(&eng, "the dog the the", &env, 3..4).is_empty());
+        // (repeats that are often right: left)
+        let eng = test_engine(&["nous", "sommes", "vus", "that", "was", "fine"]);
+        assert!(r.review_range(&eng, "nous nous sommes vus", &env, 1..2).is_empty());
+        assert!(r.review_range(&eng, "that that was fine", &env, 1..2).is_empty());
     }
 }

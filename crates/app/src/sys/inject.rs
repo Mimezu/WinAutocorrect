@@ -25,6 +25,47 @@ pub fn unicode_text(s: &str, mark: usize, out: &mut Vec<INPUT>) {
     }
 }
 
+/// Text with `\n` emitted as `VK_RETURN` down/up (skipping `\r`), and everything else as
+/// `KEYEVENTF_UNICODE`. Used by Undo and sentence fixes so newlines are not dropped.
+pub fn text_with_newlines(s: &str, hkl: isize, mark: usize, out: &mut Vec<INPUT>) {
+    for ch in s.chars() {
+        if ch == '\r' {
+            continue;
+        }
+        if ch == '\n' {
+            out.push(vk_event(VK_RETURN.0, hkl, false, mark));
+            out.push(vk_event(VK_RETURN.0, hkl, true, mark));
+        } else {
+            let mut buf = [0u16; 2];
+            for &u in ch.encode_utf16(&mut buf).iter() {
+                out.push(unicode_char(u, false, mark));
+                out.push(unicode_char(u, true, mark));
+            }
+        }
+    }
+}
+
+/// Release any physically held modifier keys (`Ctrl`, `Alt`, `Shift`) before injecting `VK_BACK`
+/// so e.g. `AltGr + Backspace` does not fire `Ctrl+Backspace` and delete whole words.
+pub fn release_held_mods(hkl: isize, out: &mut Vec<INPUT>) -> Vec<u16> {
+    let candidates = [VK_LCONTROL.0, VK_RCONTROL.0, VK_LMENU.0, VK_RMENU.0, VK_LSHIFT.0, VK_RSHIFT.0];
+    let mut down = Vec::new();
+    for vk in candidates {
+        if unsafe { (GetAsyncKeyState(vk as i32) as u16) & 0x8000 != 0 } {
+            out.push(vk_event(vk, hkl, true, MARK_OURS));
+            down.push(vk);
+        }
+    }
+    down
+}
+
+/// Restore modifier keys previously released by `release_held_mods`.
+pub fn restore_held_mods(mods: &[u16], hkl: isize, out: &mut Vec<INPUT>) {
+    for &vk in mods {
+        out.push(vk_event(vk, hkl, false, MARK_OURS));
+    }
+}
+
 /// A virtual-key event (vk + its scan code), for control keys like Backspace.
 pub fn vk_event(vk: u16, hkl: isize, up: bool, mark: usize) -> INPUT {
     let sc = scan_of(vk, hkl);

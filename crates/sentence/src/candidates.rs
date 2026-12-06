@@ -214,14 +214,29 @@ pub fn propose(engine: &Engine, table: &Confusions, families: &Families, kb: &Ke
     {
         add(&alt, Kind::Participle, 0.0);
     }
-    // 3b. a / an before the other kind of letter (the model knows "an hour", "a user")
+    // 3b. a / an before the other kind of sound (the model knows "an hour", "a user")
     if lang == Some(Lang::En)
         && p.article
         && !w.has_trailing_punct()
-        && let Some(next) = words.get(i + 1).and_then(|n| n.core(text).chars().next())
+        && let Some(next_word) = words.get(i + 1).map(|n| n.core(text))
+        && let Some(next) = next_word.chars().next()
         && next.is_ascii_alphabetic()
     {
-        let vowel = matches!(next.to_ascii_lowercase(), 'a' | 'e' | 'i' | 'o' | 'u');
+        let next_lc = next_word.to_ascii_lowercase();
+        let silent_h = matches!(
+            next_lc.as_str(),
+            "hour" | "hours" | "hourly" | "honest" | "honestly" | "honesty" | "honor" | "honour"
+                | "honors" | "honours" | "honorable" | "honourable" | "heir" | "heirs" | "heiress"
+        );
+        let consonant_u = matches!(
+            next_lc.as_str(),
+            "user" | "users" | "use" | "used" | "useful" | "useless" | "usual" | "usually"
+                | "unit" | "units" | "union" | "unions" | "unique" | "united" | "university"
+                | "universities" | "universal" | "uniform" | "uniforms" | "unicorn" | "uranium"
+                | "utensil" | "utensils" | "utility" | "utilities" | "euro" | "euros" | "european"
+                | "eulogy" | "euphemism" | "one" | "once" | "ones"
+        );
+        let vowel = (matches!(next.to_ascii_lowercase(), 'a' | 'e' | 'i' | 'o' | 'u') || silent_h) && !consonant_u;
         if folded == "a" && vowel {
             add("an", Kind::Set, 0.0);
         } else if folded == "an" && !vowel {
@@ -253,7 +268,11 @@ pub fn propose(engine: &Engine, table: &Confusions, families: &Families, kb: &Ke
     let typed: Vec<char> = folded.chars().collect();
     let cost_of = |cand: &str| kb.align(&cand.chars().collect::<Vec<char>>(), &typed).cost;
     // 4. the engine's spelling candidates for a word it does not know and left alone
-    let fpm = |id: u32| lex.fpm_en(id).max(lex.fpm_fr(id));
+    let fpm = |id: u32| match lang {
+        Some(Lang::En) => lex.fpm_en(id),
+        Some(Lang::Fr) => lex.fpm_fr(id),
+        None => lex.fpm_en(id).max(lex.fpm_fr(id)),
+    };
     let near = |floor: f32| -> Vec<String> {
         let mut near: Vec<(String, f32)> = neighbours(&folded).into_iter().filter_map(|n| lex.lookup_str(&n).map(|id| (n, fpm(id)))).filter(|(_, f)| *f >= floor).collect();
         near.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -283,18 +302,18 @@ pub fn propose(engine: &Engine, table: &Confusions, families: &Families, kb: &Ke
             }
         }
     }
-    // 5b. a rare two-letter English word (the engine leaves every two-letter word alone): a
-    // letter dropped or hit next to its key, "a lo of" for "a lot of"; the model decides
+    // 5b. a rare or mistyped two-letter English word (the engine leaves every two-letter word alone):
+    // a letter dropped or hit next to its key ("a lo of" -> "a lot of", "yu" -> "you"); the model decides
     if lang == Some(Lang::En) && sh == Shape::Lower && typed.len() == 2 && ascii && trace.gate.is_none_or(|g| g == Gate::Short) {
         let fpm_en = |f: &str| lex.lookup_str(f).filter(|&id| lex.lang(id) & LANG_EN != 0).map(|id| lex.fpm_en(id));
-        if let Some(own) = fpm_en(&folded)
-            && own < p.two_max_fpm
-        {
+        let own = fpm_en(&folded).unwrap_or(0.0);
+        if own < p.two_max_fpm {
             let floor = p.two_min_neighbour_fpm.max(own * p.two_min_ratio);
             let mut near: Vec<(String, f32)> = neighbours(&folded).into_iter().filter_map(|n| fpm_en(&n).map(|f| (n, f))).filter(|(_, f)| *f >= floor).collect();
             near.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let kind = if own == 0.0 { Kind::Spelling } else { Kind::RareWord };
             for (n, _) in near.into_iter().take(8) {
-                add(&n, Kind::RareWord, cost_of(&n));
+                add(&n, kind, cost_of(&n));
             }
         }
     }

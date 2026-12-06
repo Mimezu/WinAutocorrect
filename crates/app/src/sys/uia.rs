@@ -42,10 +42,20 @@ pub struct Classification {
 }
 
 impl Classification {
-    /// A Chromium address bar (omnibox) or a combobox-like edit: nothing is corrected there.
-    pub fn url_bar(&self) -> bool {
-        self.class.contains("Omnibox") || (self.framework == "Chrome" && self.aria_role == "combobox")
+    /// A Chromium address bar (the omnibox), or in a web browser (`exe`) a combobox-like edit
+    /// (a browser whose address bar is web UI; a site's search box): nothing is corrected
+    /// there. In other Chromium apps (Electron: Antigravity, VS Code, Slack) a combobox is a
+    /// message box with @-mentions, corrected like any text.
+    pub fn url_bar(&self, exe: &str) -> bool {
+        self.class.contains("Omnibox") || (self.framework == "Chrome" && self.aria_role == "combobox" && is_browser(exe))
     }
+}
+
+/// A web browser's executable (file name, any case).
+pub fn is_browser(exe: &str) -> bool {
+    const BROWSERS: &[&str] = &["chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "opera_gx.exe", "chromium.exe", "arc.exe", "thorium.exe", "yandex.exe", "browser.exe"];
+    let name = exe.rsplit(['\\', '/']).next().unwrap_or(exe).to_ascii_lowercase();
+    BROWSERS.contains(&name.as_str())
 }
 
 unsafe fn variant_bool(v: &VARIANT) -> Option<bool> {
@@ -239,5 +249,23 @@ impl Uia {
             }
             caret
         }
+    }
+}
+
+#[cfg(test)]
+mod url_bar_tests {
+    use super::*;
+
+    #[test]
+    fn a_combobox_is_an_address_bar_only_in_a_browser() {
+        let c = Classification { framework: "Chrome".into(), aria_role: "combobox".into(), ..Default::default() };
+        assert!(c.url_bar("chrome.exe"));
+        assert!(c.url_bar(r"C:\Program Files\Vivaldi\Application\VIVALDI.EXE"));
+        assert!(!c.url_bar("Antigravity.exe"));
+        assert!(!c.url_bar("Code.exe"));
+        let omnibox = Classification { class: "OmniboxViewViews".into(), framework: "Chrome".into(), ..Default::default() };
+        assert!(omnibox.url_bar("anything.exe"));
+        let textbox = Classification { framework: "Chrome".into(), aria_role: "textbox".into(), ..Default::default() };
+        assert!(!textbox.url_bar("chrome.exe"));
     }
 }

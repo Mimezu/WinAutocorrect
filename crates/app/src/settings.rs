@@ -99,6 +99,14 @@ pub enum CycleKeys {
     Off,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum GpuMode {
+    #[default]
+    Auto,
+    Off,
+    On,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Settings {
@@ -122,6 +130,8 @@ pub struct Settings {
     pub sentence_check: bool,
     /// The second look in French text too (less sure than in English).
     pub sentence_french: bool,
+    /// GPU acceleration mode for the second look (Auto disables GPU when a game is foreground).
+    pub second_look_gpu: GpuMode,
     /// The suggestion bubble: the end of the word being typed (Tab takes it).
     pub suggest: bool,
     /// ... and the next word after a space.
@@ -187,6 +197,7 @@ impl Default for Settings {
             strength: engine::Strength::Balanced,
             sentence_check: true,
             sentence_french: false,
+            second_look_gpu: GpuMode::Auto,
             suggest: true,
             suggest_next: true,
             suggest_take: TakeKey::Tab,
@@ -215,9 +226,22 @@ impl Settings {
         data_dir().join("settings.json")
     }
 
-    /// Returns the defaults on any error (a missing or damaged file).
+    /// Returns the defaults on any error (a missing or damaged file), backing up corrupt files.
     pub fn load() -> Settings {
-        Self::from_bytes(&std::fs::read(Self::path()).unwrap_or_default())
+        let path = Self::path();
+        let Ok(bytes) = std::fs::read(&path) else {
+            return Settings::default();
+        };
+        let stripped = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+        match serde_json::from_slice(stripped) {
+            Ok(s) => s,
+            Err(e) => {
+                let bak = path.with_extension("json.corrupt.bak");
+                let _ = std::fs::copy(&path, &bak);
+                crate::log!("settings.json corrupt ({e}), backed up to {} and reset to defaults", bak.display());
+                Settings::default()
+            }
+        }
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Settings {
@@ -246,7 +270,7 @@ impl Settings {
 
 // --- the writer thread -----------------------------------------------------------------------
 
-type Job = (PathBuf, Vec<u8>, Option<Sender<Result<(), String>>>);
+type Job = (PathBuf, Vec<u8>, bool, Option<Sender<Result<(), String>>>);
 
 /// The one thread that writes files: in order, a burst of saves of the same file writes only
 /// the newest, a failed atomic write falls back to a direct one.
@@ -272,10 +296,17 @@ impl Writer {
                 let path = jobs[0].0.clone();
                 let (mine, rest): (Vec<Job>, Vec<Job>) = jobs.into_iter().partition(|j| j.0 == path);
                 jobs = rest;
-                let bytes = mine.last().map(|j| j.1.clone()).unwrap_or_default();
-                let r = write_file(&path, &bytes);
+                let (bytes, encrypt) = mine.last().map(|j| (j.1.clone(), j.2)).unwrap_or_default();
+                let r = if encrypt {
+                    match crate::store::learned_bytes_dpapi(&bytes) {
+                        Some(enc) => write_file(&path, &enc),
+                        None => Err(format!("{} could not be encrypted", path.display())),
+                    }
+                } else {
+                    write_file(&path, &bytes)
+                };
                 for j in mine {
-                    if let Some(ack) = j.2 {
+                    if let Some(ack) = j.3 {
                         let _ = ack.send(r.clone());
                     }
                 }
@@ -285,14 +316,28 @@ impl Writer {
 
     pub fn save(&self, path: PathBuf, bytes: Vec<u8>) {
         if let Ok(tx) = self.tx.lock() {
-            let _ = tx.send((path, bytes, None));
+            let _ = tx.send((path, bytes, false, None));
+        }
+    }
+
+    /// Encrypt with DPAPI on the writer thread and save asynchronously.
+    pub fn save_encrypted(&self, path: PathBuf, plaintext: Vec<u8>) {
+        if let Ok(tx) = self.tx.lock() {
+            let _ = tx.send((path, plaintext, true, None));
         }
     }
 
     /// Write now (after saves already asked for) and wait for the result: shutdown.
     pub fn save_and_wait(&self, path: PathBuf, bytes: Vec<u8>) -> Result<(), String> {
         let (ack, rx) = std::sync::mpsc::channel();
-        self.tx.lock().map_err(|e| e.to_string())?.send((path, bytes, Some(ack))).map_err(|e| e.to_string())?;
+        self.tx.lock().map_err(|e| e.to_string())?.send((path, bytes, false, Some(ack))).map_err(|e| e.to_string())?;
+        rx.recv().map_err(|e| e.to_string())?
+    }
+
+    /// Encrypt with DPAPI on the writer thread, write now, and wait for the result: shutdown.
+    pub fn save_encrypted_and_wait(&self, path: PathBuf, plaintext: Vec<u8>) -> Result<(), String> {
+        let (ack, rx) = std::sync::mpsc::channel();
+        self.tx.lock().map_err(|e| e.to_string())?.send((path, plaintext, true, Some(ack))).map_err(|e| e.to_string())?;
         rx.recv().map_err(|e| e.to_string())?
     }
 }

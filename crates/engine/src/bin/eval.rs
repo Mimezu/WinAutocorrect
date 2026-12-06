@@ -25,6 +25,7 @@ fn main() {
     let mut random: usize = 0;
     let mut write_params: Option<PathBuf> = None;
     let mut only: Option<String> = None;
+    let mut suggest_bench = false;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--json" => json = true,
@@ -39,6 +40,7 @@ fn main() {
             "--bin" => bin = PathBuf::from(args.next().unwrap_or_default()),
             "--eval" => dirs.push(PathBuf::from(args.next().unwrap_or_default())),
             "--only" => only = args.next(),
+            "--suggest" => suggest_bench = true,
             "--tune" => do_tune = Some(args.next().and_then(|v| v.parse().ok()).unwrap_or(2)),
             "--random" => random = args.next().and_then(|v| v.parse().ok()).unwrap_or(200),
             "--write-params" => write_params = args.next().map(PathBuf::from),
@@ -76,7 +78,7 @@ fn main() {
                 }
             }
             "-h" | "--help" => {
-                println!("eval [--bin DIR] [--eval DIR]... [--json] [--dump-errors N] [--dump-misses N] [--strength careful|balanced|bold] [--param k=v]... [--params f.json] [--only NAME] [--no-window] [--no-lang-prior] [--tune [passes]] [--write-params f.json]");
+                println!("eval [--bin DIR] [--eval DIR]... [--suggest] [--json] [--dump-errors N] [--dump-misses N] [--strength careful|balanced|bold] [--param k=v]... [--params f.json] [--only NAME] [--no-window] [--no-lang-prior] [--tune [passes]] [--write-params f.json]");
                 return;
             }
             _ => {
@@ -97,6 +99,10 @@ fn main() {
         }
     };
     let load_ms = t0.elapsed().as_secs_f64() * 1e3;
+    if suggest_bench {
+        run_suggest_bench(data, params, &dirs, load_ms);
+        return;
+    }
     let mut set = match TestSet::load(&dirs) {
         Ok(s) => s,
         Err(e) => {
@@ -271,4 +277,163 @@ fn main() {
             );
         }
     }
+}
+
+#[derive(Default)]
+struct SuggestStats {
+    queries: usize,
+    offered: usize,
+    top1: usize,
+    top3: usize,
+    chars_total: usize,
+    chars_saved: usize,
+    us: Vec<f32>,
+}
+
+impl SuggestStats {
+    fn record(&mut self, got: &[engine::predict::Suggestion], target: &str, pre_len: usize, dt_us: f32) {
+        self.queries += 1;
+        self.us.push(dt_us);
+        let word_len = target.chars().count();
+        self.chars_total += word_len + 1;
+        if got.is_empty() {
+            return;
+        }
+        self.offered += 1;
+        let hit = |s: &engine::predict::Suggestion| s.word.eq_ignore_ascii_case(target) || s.word.to_lowercase() == target.to_lowercase();
+        if hit(&got[0]) {
+            self.top1 += 1;
+            self.chars_saved += word_len.saturating_sub(pre_len);
+        }
+        if got.iter().any(hit) {
+            self.top3 += 1;
+        }
+    }
+
+    fn pct(a: usize, b: usize) -> f32 {
+        if b == 0 { 0.0 } else { 100.0 * a as f32 / b as f32 }
+    }
+
+    fn pct_us(&mut self, q: f32) -> f32 {
+        if self.us.is_empty() {
+            return 0.0;
+        }
+        self.us.sort_by(|a, b| a.total_cmp(b));
+        let idx = ((self.us.len() - 1) as f32 * q).round() as usize;
+        self.us[idx.min(self.us.len() - 1)]
+    }
+
+    fn merge(&mut self, other: &SuggestStats) {
+        self.queries += other.queries;
+        self.offered += other.offered;
+        self.top1 += other.top1;
+        self.top3 += other.top3;
+        self.chars_total += other.chars_total;
+        self.chars_saved += other.chars_saved;
+        self.us.extend_from_slice(&other.us);
+    }
+}
+
+fn run_suggest_bench(data: DataSet, params: Params, dirs: &[PathBuf], load_ms: f64) {
+    let mut eng = Engine::new(data, params);
+    eng.on_session_start();
+    let files = ["clean_en.txt", "clean_fr.txt", "clean_mixed.txt"];
+    let mut tot_p2 = SuggestStats::default();
+    let mut tot_p3 = SuggestStats::default();
+    let mut tot_nx = SuggestStats::default();
+    let t_all = Instant::now();
+    println!("eval --suggest: data loaded in {load_ms:.1} ms");
+    println!("{:<22} {:>7} | {:>19} | {:>23} | {:>19}", "file", "words", "prefix-2 (off/t1/t3)", "prefix-3 (off/t1/t3/ksr)", "next (off/t1/t3)");
+    for name in files {
+        let Some(path) = dirs.iter().map(|d| d.join(name)).find(|p| p.is_file()) else { continue };
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let prior = match name {
+            "clean_en.txt" => Some(0.05),
+            "clean_fr.txt" => Some(0.95),
+            _ => Some(0.5),
+        };
+        let mut p2 = SuggestStats::default();
+        let mut p3 = SuggestStats::default();
+        let mut nx = SuggestStats::default();
+        let mut words_seen = 0usize;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let mut before = String::new();
+            for raw in line.split_whitespace() {
+                let core = raw.trim_matches(|c: char| !c.is_alphanumeric());
+                if !core.is_empty() && core.chars().all(|c| c.is_alphabetic()) {
+                    words_seen += 1;
+                    let n_ch = core.chars().count();
+                    if !before.is_empty() {
+                        let t0 = Instant::now();
+                        let got = eng.suggest(&before, "", None, prior, engine::Layout::UsIntl, 3);
+                        nx.record(&got, core, 0, t0.elapsed().as_secs_f32() * 1e6);
+                    }
+                    if n_ch >= 5 && core.chars().all(|c| c.is_lowercase()) {
+                        let pre2: String = core.chars().take(2).collect();
+                        let t0 = Instant::now();
+                        let g2 = eng.suggest(&before, &pre2, None, prior, engine::Layout::UsIntl, 3);
+                        p2.record(&g2, core, 2, t0.elapsed().as_secs_f32() * 1e6);
+
+                        let pre3: String = core.chars().take(3).collect();
+                        let t1 = Instant::now();
+                        let g3 = eng.suggest(&before, &pre3, None, prior, engine::Layout::UsIntl, 3);
+                        p3.record(&g3, core, 3, t1.elapsed().as_secs_f32() * 1e6);
+                    }
+                }
+                before.push_str(raw);
+                before.push(' ');
+            }
+            eng.learn_phrases(line, true, None);
+        }
+        println!(
+            "{:<22} {:>7} | {:>4.1}/{:>4.1}/{:>4.1}% ({:>4.1}µs) | {:>4.1}/{:>4.1}/{:>4.1}/{:>4.1}% ({:>4.1}µs) | {:>4.1}/{:>4.1}/{:>4.1}% ({:>4.1}µs)",
+            name,
+            words_seen,
+            SuggestStats::pct(p2.offered, p2.queries),
+            SuggestStats::pct(p2.top1, p2.offered),
+            SuggestStats::pct(p2.top3, p2.offered),
+            p2.pct_us(0.5),
+            SuggestStats::pct(p3.offered, p3.queries),
+            SuggestStats::pct(p3.top1, p3.offered),
+            SuggestStats::pct(p3.top3, p3.offered),
+            SuggestStats::pct(p3.chars_saved, p3.chars_total),
+            p3.pct_us(0.5),
+            SuggestStats::pct(nx.offered, nx.queries),
+            SuggestStats::pct(nx.top1, nx.offered),
+            SuggestStats::pct(nx.top3, nx.offered),
+            nx.pct_us(0.5),
+        );
+        tot_p2.merge(&p2);
+        tot_p3.merge(&p3);
+        tot_nx.merge(&nx);
+    }
+    let (p2_50, p2_99) = (tot_p2.pct_us(0.5), tot_p2.pct_us(0.99));
+    let (p3_50, p3_99) = (tot_p3.pct_us(0.5), tot_p3.pct_us(0.99));
+    let (nx_50, nx_99) = (tot_nx.pct_us(0.5), tot_nx.pct_us(0.99));
+    println!(
+        "{:<22} {:>7} | {:>4.1}/{:>4.1}/{:>4.1}% (p50 {:>4.1} / p99 {:>5.1}µs) | {:>4.1}/{:>4.1}/{:>4.1}/{:>4.1}% (p50 {:>4.1} / p99 {:>5.1}µs) | {:>4.1}/{:>4.1}/{:>4.1}% (p50 {:>4.1} / p99 {:>5.1}µs)",
+        "OVERALL",
+        tot_nx.queries,
+        SuggestStats::pct(tot_p2.offered, tot_p2.queries),
+        SuggestStats::pct(tot_p2.top1, tot_p2.offered),
+        SuggestStats::pct(tot_p2.top3, tot_p2.offered),
+        p2_50,
+        p2_99,
+        SuggestStats::pct(tot_p3.offered, tot_p3.queries),
+        SuggestStats::pct(tot_p3.top1, tot_p3.offered),
+        SuggestStats::pct(tot_p3.top3, tot_p3.offered),
+        SuggestStats::pct(tot_p3.chars_saved, tot_p3.chars_total),
+        p3_50,
+        p3_99,
+        SuggestStats::pct(tot_nx.offered, tot_nx.queries),
+        SuggestStats::pct(tot_nx.top1, tot_nx.offered),
+        SuggestStats::pct(tot_nx.top3, tot_nx.offered),
+        nx_50,
+        nx_99,
+    );
+    println!("done in {:.2} s", t_all.elapsed().as_secs_f64());
 }

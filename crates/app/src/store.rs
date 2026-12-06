@@ -61,6 +61,13 @@ pub fn learned_bytes(text: &str, cipher: &dyn Cipher) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// Encrypt `plaintext` with DPAPI (called on the writer thread so the engine thread never waits on LSASS).
+pub fn learned_bytes_dpapi(plaintext: &[u8]) -> Option<Vec<u8>> {
+    let mut out = MAGIC.to_vec();
+    out.extend(crate::sys::secret::Dpapi.protect(plaintext)?);
+    Some(out)
+}
+
 /// Read `learned.dat` back; `None` when missing, from another account, or damaged.
 pub fn load_learned(path: &Path, cipher: &dyn Cipher) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
@@ -82,6 +89,16 @@ pub fn save_learned(path: &Path, text: &str, cipher: &dyn Cipher) -> bool {
 pub fn save_learned_now(path: &Path, text: &str, cipher: &dyn Cipher) -> Result<(), String> {
     let b = learned_bytes(text, cipher).ok_or_else(|| "could not encrypt the learned data".to_string())?;
     writer().save_and_wait(path.to_path_buf(), b)
+}
+
+/// Queue DPAPI encryption + atomic write on the writer thread (non-blocking for engine thread).
+pub fn save_learned_async(path: &Path, text: &str) {
+    writer().save_encrypted(path.to_path_buf(), text.as_bytes().to_vec());
+}
+
+/// DPAPI-encrypt and write synchronously on the writer thread (shutdown / Forget / ImportNames).
+pub fn save_learned_now_dpapi(path: &Path, text: &str) -> Result<(), String> {
+    writer().save_encrypted_and_wait(path.to_path_buf(), text.as_bytes().to_vec())
 }
 
 /// Coalesces a burst of changes into one save: quiet for `quiet_ms`, or `max_ms` after the

@@ -229,6 +229,10 @@ fn a_and_an_follow_the_next_word() {
     assert_eq!(offered(&e, "I ate an pear today", 2, &en()), [("a".to_string(), Kind::Set)]);
     assert!(offered(&e, "I ate a pear today", 2, &en()).is_empty());
     assert!(offered(&e, "I ate an apple today", 2, &en()).is_empty());
+    assert_eq!(offered(&e, "I waited a hour today", 2, &en()), [("an".to_string(), Kind::Set)]);
+    assert_eq!(offered(&e, "I met an user today", 2, &en()), [("a".to_string(), Kind::Set)]);
+    assert!(offered(&e, "I waited an hour today", 2, &en()).is_empty());
+    assert!(offered(&e, "I met a user today", 2, &en()).is_empty());
 }
 
 #[test]

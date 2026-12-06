@@ -67,9 +67,14 @@ pub struct SymSpellBuilder {
 impl SymSpellBuilder {
     /// Index one lowercase form at the given maximum delete distance.
     pub fn add(&mut self, id: u32, form: &str, max_d: usize) {
+        self.add_weighted(id, form, max_d, 0);
+    }
+
+    /// Index one lowercase form with a frequency weight so buckets stay sorted by frequency desc.
+    pub fn add_weighted(&mut self, id: u32, form: &str, max_d: usize, weight: u32) {
         let Some(w) = Chars::new(form) else { return };
         let w = w.as_slice();
-        for_each_delete(w, max_d, |h| self.inner.insert(h, id));
+        for_each_delete(w, max_d, |h| self.inner.insert_weighted(h, id, weight));
     }
 
     pub fn entries(&self) -> usize {
@@ -125,6 +130,10 @@ impl SymSpell {
         let verified = ids.len();
         let mut buf = [' '; MAX_WORD];
         for &id in &ids {
+            let bl = lex.form_byte_len(id);
+            if bl < typed.len().saturating_sub(verify_d) || bl > (typed.len() + verify_d) * 3 {
+                continue;
+            }
             let form = lex.form(id);
             let mut n = 0;
             let mut too_long = false;

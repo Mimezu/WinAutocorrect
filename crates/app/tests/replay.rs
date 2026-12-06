@@ -280,7 +280,7 @@ impl Sim {
     }
 
     fn machine_key(&mut self, kind: KeyKind, swallowed: bool, raw: RawKey) {
-        let k = KeyIn { seq: self.seq, t_ms: self.t, kind, swallowed, caps_lock: false, raw };
+        let k = KeyIn { seq: self.seq, t_ms: self.t, kind, swallowed, caps_lock: false, shift: false, raw };
         let mut out = vec![];
         self.machine.key(k, &self.engine, &mut out);
         self.act(out);
@@ -568,4 +568,55 @@ fn an_undo_followed_by_a_hand_fix_learns_only_the_hand_fix() {
     s.new_session();
     s.type_str("teh ");
     assert_ne!(s.text(), "teh ");
+}
+
+#[test]
+fn rapid_bilingual_soak_with_elisions_contractions_and_splits() {
+    let mut s = sim!();
+    s.type_str("im sure teh cat dont want that. ");
+    let t1 = s.text();
+    assert!(t1.contains("I'm"), "{t1}");
+    assert!(t1.contains("the cat"), "{t1}");
+    assert!(t1.contains("don't"), "{t1}");
+    // French context with elision & accent repair
+    s.type_str("je vais a l'ecole demain, c'est tres bien ");
+    let t2 = s.text();
+    assert!(t2.contains("l'école"), "{t2}");
+    assert!(t2.contains("très"), "{t2}");
+    assert_eq!(s.text(), s.machine.text());
+}
+
+#[test]
+fn multi_word_suggestion_and_punctuation_cleanup() {
+    let mut s = sim!();
+    s.type_str("please ");
+    let mut out = vec![];
+    let (bs, ins) = s.machine.accept_suggestion("let me", false, &mut out).expect("accept multi-word");
+    for _ in 0..bs {
+        s.field.pop();
+    }
+    s.field.extend(ins.chars());
+    s.caret = s.field.len();
+    assert_eq!(s.text(), "Please let me ");
+    s.type_str("know.");
+    assert_eq!(s.text(), "Please let me know.");
+    assert_eq!(s.machine.text(), "Please let me know.");
+}
+
+#[test]
+fn long_session_before_cap_preserves_recent_context() {
+    let mut s = sim!();
+    for _ in 0..45 {
+        s.type_str("The cat sat on the mat. ");
+    }
+    assert!(s.text().len() > 1_050);
+    s.type_str("teh ");
+    assert!(s.text().ends_with("The "), "expected sentence-start correction after trim: {}", &s.text()[s.text().len().saturating_sub(40)..]);
+    assert!(s.text().ends_with(&s.machine.text()));
+    assert!(s.machine.text().len() <= 1_024);
+    // Immediate Backspace undo still restores "teh " accurately
+    s.type_str("\u{8}");
+    assert!(s.text().ends_with("teh "), "expected undo after trim: {}", &s.text()[s.text().len().saturating_sub(40)..]);
+    assert!(s.text().ends_with(&s.machine.text()));
+    assert_eq!(s.undos, 1);
 }

@@ -12,6 +12,7 @@
 //! over the same data files, with the user's words mirrored from the engine thread.
 //! Pure parts (tested): `model_files_in`, `rewrite`, `first_unread`.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -22,10 +23,24 @@ use sentence::words::{Word, split};
 use sentence::{Config, Env, Llama, LlamaConfig, Reviewer};
 
 use crate::core::{Cmd, Shared};
+use crate::settings::GpuMode;
 use crate::{log, vlog};
 
 /// After this long without a new word, the last words are read too (`flush`).
 const FLUSH_AFTER: Duration = Duration::from_millis(600);
+/// Brief spacebar pause before asking Qwen3 for next-word prediction.
+const PREDICT_AFTER: Duration = Duration::from_millis(120);
+
+/// Request for neural next-word prediction at a spacebar pause.
+#[derive(Clone, Debug)]
+pub struct SuggestReq {
+    pub seq: u64,
+    pub epoch: u64,
+    pub before: String,
+    pub prefix: String,
+    pub p_fr: f32,
+    pub fast: Vec<String>,
+}
 
 /// What the engine thread posts after a word ended.
 #[derive(Clone, Debug)]
@@ -34,6 +49,7 @@ pub struct Request {
     pub abs0: usize,
     pub text: String,
     pub unknown: bool,
+    pub dirty_from: usize,
     pub field: FieldKind,
     pub layout: Layout,
     pub p_fr_prior: Option<f32>,
@@ -42,10 +58,14 @@ pub struct Request {
 
 pub enum Job {
     Review(Request),
+    Suggest(SuggestReq),
     /// The user's words (learned.dat as text, and words.txt), mirrored from the engine thread.
     Personal { learned: String, words: String },
     Params(Params),
     French(bool),
+    GpuMode(GpuMode),
+    InGame(bool),
+    Reverted(String, String),
 }
 
 /// A fix for the engine thread: replace `old` (from absolute char `at` to the end of what was
@@ -83,9 +103,14 @@ pub fn model_files_in(dir: &Path) -> Option<(PathBuf, PathBuf)> {
     Some((dir.to_path_buf(), models.into_iter().next()?))
 }
 
+/// Whether the Vulkan backend DLL is present in `dir`.
+pub fn has_vulkan_dll(dir: &Path) -> bool {
+    dir.join("ggml-vulkan.dll").is_file()
+}
+
 /// Where the model is: `sentence\` beside the exe, then `%LOCALAPPDATA%\WinAutocorrect\sentence`,
 /// then (an exe still in this repo's `target`) the M0 bench download in `spikes\bench\dl`.
-pub fn model_files() -> Option<(PathBuf, PathBuf)> {
+pub fn model_files_for(gpu: GpuMode) -> Option<(PathBuf, PathBuf)> {
     let mut dirs: Vec<PathBuf> = vec![];
     if let Ok(exe) = std::env::current_exe()
         && let Some(d) = exe.parent()
@@ -97,8 +122,22 @@ pub fn model_files() -> Option<(PathBuf, PathBuf)> {
         return Some(found);
     }
     let dl = crate::app::dev_repo()?.join("spikes").join("bench").join("dl");
-    let (dlls, model) = (dl.join("llama-cpu").join("bin"), dl.join("model").join("Qwen3-0.6B-Q8_0.gguf"));
-    (dlls.join("llama.dll").is_file() && model.is_file()).then_some((dlls, model))
+    let model = dl.join("model").join("Qwen3-0.6B-Q8_0.gguf");
+    if !model.is_file() {
+        return None;
+    }
+    if gpu != GpuMode::Off {
+        let vk = dl.join("llama-vulkan").join("bin");
+        if vk.join("llama.dll").is_file() && has_vulkan_dll(&vk) {
+            return Some((vk, model));
+        }
+    }
+    let cpu = dl.join("llama-cpu").join("bin");
+    cpu.join("llama.dll").is_file().then_some((cpu, model))
+}
+
+pub fn model_files() -> Option<(PathBuf, PathBuf)> {
+    model_files_for(GpuMode::Auto)
 }
 
 /// `model_files()` found something (looked once: the settings window asks every frame).
@@ -108,15 +147,15 @@ pub fn model_installed() -> bool {
 }
 
 /// Start the thread (it loads the model by itself). None when the model files are missing.
-pub fn start(shared: Arc<Shared>, params: Params, french: bool) -> Option<Handle> {
-    let Some((dlls, model)) = model_files() else {
+pub fn start(shared: Arc<Shared>, params: Params, french: bool, gpu_mode: GpuMode, in_game: bool) -> Option<Handle> {
+    let Some((dlls, model)) = model_files_for(gpu_mode) else {
         log!("sentence check: model not found (sentence\\ beside the exe or in the data folder)");
         return None;
     };
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
         .name("sentence".into())
-        .spawn(move || run(shared, rx, dlls, model, params, french))
+        .spawn(move || run(shared, rx, dlls, model, params, french, gpu_mode, in_game))
         .ok()?;
     Some(Handle { tx })
 }
@@ -148,6 +187,7 @@ struct State {
     shared: Arc<Shared>,
     params: Params,
     personal: Option<(String, String)>,
+    reverted: HashSet<(String, String)>,
     engine: Option<Engine>,
     engine_tried: Option<Instant>,
     epoch: u64,
@@ -194,38 +234,75 @@ fn below_normal() {
     }
 }
 
-fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, params: Params, french: bool) {
-    below_normal();
+fn want_gpu(dlls: &Path, gpu_mode: GpuMode, in_game: bool) -> bool {
+    has_vulkan_dll(dlls)
+        && match gpu_mode {
+            GpuMode::On => true,
+            GpuMode::Off => false,
+            GpuMode::Auto => !in_game,
+        }
+}
+
+fn load_reviewer(dlls: &Path, model: &Path, use_gpu: bool, french: bool) -> Result<Reviewer<Llama>, String> {
     let t0 = Instant::now();
-    let mut lc = LlamaConfig::new(&dlls, &model);
+    let mut lc = LlamaConfig::new(dlls, model);
     lc.threads = std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(2, 8) as i32).unwrap_or(4);
+    lc.gpu_layers = if use_gpu { None } else { Some(0) };
     let lm = match Llama::load(&lc) {
         Ok(lm) => lm,
+        Err(e) if use_gpu => {
+            log!("sentence check: Vulkan load failed ({e}), falling back to CPU");
+            lc.gpu_layers = Some(0);
+            Llama::load(&lc)?
+        }
+        Err(e) => return Err(e),
+    };
+    let backend = if lc.gpu_layers.is_none() { "Vulkan GPU" } else { "CPU" };
+    log!("sentence check: model loaded in {:.0} ms ({backend}, {} threads)", t0.elapsed().as_secs_f64() * 1e3, lc.threads);
+    let mut cfg = Config::default();
+    cfg.candidates.french = french;
+    Ok(Reviewer::new(lm, cfg))
+}
+
+fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, params: Params, mut french: bool, mut gpu_mode: GpuMode, mut in_game: bool) {
+    below_normal();
+    let mut active_gpu = want_gpu(&dlls, gpu_mode, in_game);
+    let mut reviewer = match load_reviewer(&dlls, &model, active_gpu, french) {
+        Ok(r) => r,
         Err(e) => {
             log!("sentence check: the model did not load: {e}");
             return;
         }
     };
-    log!("sentence check: model loaded in {:.0} ms ({} threads)", t0.elapsed().as_secs_f64() * 1e3, lc.threads);
-    let mut cfg = Config::default();
-    cfg.candidates.french = french;
-    let mut reviewer = Reviewer::new(lm, cfg);
-    let mut st = State { shared, params, personal: None, engine: None, engine_tried: None, epoch: u64::MAX, upto: 0 };
+    let mut st = State { shared, params, personal: None, reverted: HashSet::new(), engine: None, engine_tried: None, epoch: u64::MAX, upto: 0 };
     let mut last: Option<Request> = None;
     let mut flushed = true;
+    let mut pending_suggest: Option<(SuggestReq, Instant)> = None;
     loop {
-        let first = if flushed {
+        let timeout = match (flushed, &pending_suggest) {
+            (_, Some((_, at))) => {
+                let p_left = PREDICT_AFTER.saturating_sub(at.elapsed());
+                if flushed { p_left } else { p_left.min(FLUSH_AFTER) }
+            }
+            (false, None) => FLUSH_AFTER,
+            (true, None) => Duration::MAX,
+        };
+        let first = if timeout == Duration::MAX {
             match rx.recv() {
                 Ok(j) => j,
                 Err(_) => return,
             }
         } else {
-            match rx.recv_timeout(FLUSH_AFTER) {
+            match rx.recv_timeout(timeout) {
                 Ok(j) => j,
                 Err(RecvTimeoutError::Timeout) => {
-                    flushed = true;
-                    if let Some(r) = &last {
-                        look(&mut st, &mut reviewer, r, true);
+                    if let Some((req, _)) = pending_suggest.take() {
+                        run_suggest(&st, &mut reviewer, req);
+                    } else if !flushed {
+                        flushed = true;
+                        if let Some(r) = &last {
+                            look(&mut st, &mut reviewer, r, true);
+                        }
                     }
                     continue;
                 }
@@ -235,7 +312,11 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
         let mut newest = None;
         for job in std::iter::once(first).chain(rx.try_iter()) {
             match job {
-                Job::Review(r) => newest = Some(r),
+                Job::Review(r) => {
+                    newest = Some(r);
+                    pending_suggest = None;
+                }
+                Job::Suggest(req) => pending_suggest = Some((req, Instant::now())),
                 Job::Personal { learned, words } => st.set_personal(learned, words),
                 Job::Params(p) => {
                     if let Some(e) = &mut st.engine {
@@ -243,7 +324,33 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
                     }
                     st.params = p;
                 }
-                Job::French(on) => reviewer.config_mut().candidates.french = on,
+                Job::French(on) => {
+                    french = on;
+                    reviewer.config_mut().candidates.french = on;
+                }
+                Job::GpuMode(m) => gpu_mode = m,
+                Job::InGame(g) => in_game = g,
+                Job::Reverted(from, to) => {
+                    st.reverted.insert((from.to_lowercase(), to.to_lowercase()));
+                }
+            }
+        }
+        let next_gpu = want_gpu(&dlls, gpu_mode, in_game);
+        if next_gpu != active_gpu {
+            drop(reviewer);
+            match load_reviewer(&dlls, &model, next_gpu, french) {
+                Ok(r) => {
+                    reviewer = r;
+                    active_gpu = next_gpu;
+                    log!(
+                        "sentence check: switched to {}",
+                        if next_gpu { "Vulkan GPU" } else if in_game { "CPU (game foreground)" } else { "CPU" }
+                    );
+                }
+                Err(e) => {
+                    log!("sentence check: backend switch failed: {e}");
+                    return;
+                }
             }
         }
         if let Some(r) = newest {
@@ -254,12 +361,36 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
     }
 }
 
+fn run_suggest(st: &State, reviewer: &mut Reviewer<Llama>, req: SuggestReq) {
+    if !req.prefix.is_empty() || !req.before.ends_with(' ') || req.before.split_whitespace().count() < 2 {
+        return;
+    }
+    let neural = reviewer.predict_next(&req.before, req.p_fr, 2, 3);
+    let mut merged = req.fast.clone();
+    for (w, p) in neural {
+        if p < 0.18 {
+            continue;
+        }
+        if !merged.iter().any(|x| x.eq_ignore_ascii_case(&w)) {
+            merged.push(w);
+        }
+        if merged.len() >= 3 {
+            break;
+        }
+    }
+    if !merged.is_empty() && merged != req.fast {
+        st.shared.send(Cmd::NeuralSuggest { seq: req.seq, epoch: req.epoch, words: merged });
+    }
+}
+
 /// One look: the words due in `r` that were not read yet (`flush`: the last ones too, without
 /// moving the mark, so they are read again once their right context exists).
 fn look(st: &mut State, reviewer: &mut Reviewer<Llama>, r: &Request, flush: bool) {
     if r.epoch != st.epoch {
         st.epoch = r.epoch;
         st.upto = 0;
+    } else {
+        st.upto = st.upto.min(r.dirty_from);
     }
     let marker = if r.unknown { ", " } else { "" };
     let text = format!("{marker}{}", r.text);
@@ -271,18 +402,29 @@ fn look(st: &mut State, reviewer: &mut Reviewer<Llama>, r: &Request, flush: bool
     if start >= due.end {
         return;
     }
-    let (epoch, upto) = (st.epoch, st.upto);
+    let epoch = st.epoch;
+    let upto = st.upto;
     let shared = st.shared.clone();
-    let Some(engine) = st.engine() else { return };
+    if st.engine().is_none() {
+        return;
+    }
     let env = Env { field: r.field, layout: r.layout, p_fr_prior: r.p_fr_prior, window_words: None, app: r.app.as_deref() };
     let t = Instant::now();
-    let fixes = reviewer.review_range(engine, &text, &env, start..due.end);
+    let mut fixes = reviewer.review_range(st.engine.as_ref().unwrap(), &text, &env, start..due.end);
+    if let Some(err) = &reviewer.last_error {
+        log!("sentence check: model error: {err}");
+    }
+    fixes.retain(|f| !st.reverted.contains(&(f.from.to_lowercase(), f.to.to_lowercase())));
     let ms = t.elapsed().as_secs_f64() * 1e3;
     if !flush {
         st.upto = upto.max(abs(words[due.end - 1].end));
     }
     vlog!("sentence check: {} words, {} looks in {ms:.0} ms{}, {} fixes", due.end - start, reviewer.looks.len(), if flush { " (pause)" } else { "" }, fixes.len());
     let Some((first, old, new)) = rewrite(&text, &fixes) else { return };
+    if !flush {
+        let delta = new.chars().count() as isize - old.chars().count() as isize;
+        st.upto = (st.upto as isize + delta).max(0) as usize;
+    }
     let kinds = fixes.iter().map(|f| format!("{:?} +{:.1}", f.kind, f.margin)).collect::<Vec<_>>().join(", ");
     let pairs = fixes.into_iter().map(|f| (f.from, f.to)).collect();
     shared.send(Cmd::SentenceFix(Fix { epoch, at: abs(first), old, new, pairs, kinds, t: Instant::now() }));
@@ -331,5 +473,27 @@ mod tests {
         std::fs::write(dir.join("Model.GGUF"), b"").unwrap();
         assert_eq!(model_files_in(&dir).unwrap().1, dir.join("Model.GGUF"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn dirty_from_rewinds_upto_for_retyped_words() {
+        let t = "one two three four ";
+        let w = split(t);
+        let abs = |b: usize| t[..b].chars().count();
+        // upto was at 14 ("one two three "), then user backspaced to char 4 ("one ")
+        let mut upto = 14usize;
+        let dirty_from = 4usize;
+        upto = upto.min(dirty_from);
+        assert_eq!(first_unread(&w, w.len(), upto, 0, abs), 1);
+    }
+
+    #[test]
+    fn rewrite_handles_empty_to_for_duplicate_word_deletion() {
+        let t = "the the dog ran";
+        let f = [sentence::Fix { word_index: 1, from: "the".into(), to: String::new(), margin: 1.0, kind: sentence::Kind::Set, start: 3, end: 7 }];
+        let (first, old, new) = rewrite(t, &f).unwrap();
+        assert_eq!(first, 3);
+        assert_eq!(old, " the dog ran");
+        assert_eq!(new, " dog ran");
     }
 }

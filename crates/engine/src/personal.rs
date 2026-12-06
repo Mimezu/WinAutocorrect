@@ -238,9 +238,13 @@ impl Personal {
     /// record per line, a letter tag first). Hand-editable; unknown lines are dropped on load.
     pub fn learned_text(&self) -> String {
         let mut out = String::from("# WinAutocorrect learned data. W word | P pair | S sightings | A app word | G group\n");
+        let clean = |s: &str| !s.contains(['\t', '\n', '\r']);
         let mut ws: Vec<&Learned> = self.learned.values().collect();
         ws.sort_by(|a, b| a.word.cmp(&b.word));
         for w in ws {
+            if !clean(&w.word) || w.group.as_deref().is_some_and(|g| !clean(g)) {
+                continue;
+            }
             out.push_str(&format!(
                 "W\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
                 w.word,
@@ -255,6 +259,9 @@ impl Personal {
         let mut ps: Vec<(&(String, String), &PairStats)> = self.pairs.iter().collect();
         ps.sort_by(|a, b| a.0.cmp(b.0));
         for ((t, i), s) in ps {
+            if !clean(t) || !clean(i) {
+                continue;
+            }
             out.push_str(&format!("P\t{t}\t{i}\t{:.3}\t{}\t{}\t{:.3}\t{}\n", s.accepts, s.accepts_at, s.reverts, s.self_corrections, s.self_corrections_at));
         }
         let mut ss: Vec<(&String, &Sightings)> = self.sightings.iter().collect();
@@ -297,11 +304,13 @@ impl Personal {
                     self.learned.insert(lc(&w.word), w);
                 }
                 Some("P") if f.len() >= 8 => {
+                    let accepts = f[3].parse::<f32>().ok().filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(0.0);
+                    let self_corrections = f[6].parse::<f32>().ok().filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(0.0);
                     let s = PairStats {
-                        accepts: f[3].parse().unwrap_or(0.0),
+                        accepts,
                         accepts_at: f[4].parse().unwrap_or(0),
                         reverts: f[5].parse().unwrap_or(0),
-                        self_corrections: f[6].parse().unwrap_or(0.0),
+                        self_corrections,
                         self_corrections_at: f[7].parse().unwrap_or(0),
                     };
                     self.pairs.insert((f[1].to_string(), f[2].to_string()), s);
@@ -328,7 +337,12 @@ impl Personal {
                     self.app_words.entry(f[1].to_string()).or_default().insert(f[2].to_string(), f[3].parse().unwrap_or(0));
                 }
                 Some("G") if f.len() >= 3 => {
-                    self.groups.push((f[1].to_string(), f[2].split(',').filter(|k| !k.is_empty()).map(|k| k.to_string()).collect()));
+                    let keys: Vec<String> = f[2].split(',').filter(|k| !k.is_empty()).map(|k| k.to_string()).collect();
+                    if let Some(existing) = self.groups.iter_mut().find(|(n, _)| n == f[1]) {
+                        existing.1 = keys;
+                    } else {
+                        self.groups.push((f[1].to_string(), keys));
+                    }
                 }
                 _ => {}
             }
@@ -382,17 +396,38 @@ impl Personal {
 
     /// The pair must not be applied: reverted this session, or reverted enough to be permanent.
     pub fn pair_suppressed(&self, typed_lower: &str, intended_lower: &str, p: &Params) -> bool {
-        let key = (typed_lower.to_string(), intended_lower.to_string());
-        if self.session_suppressed.contains(&key) {
-            return true;
+        if !self.session_suppressed.is_empty() {
+            let hit = if self.session_suppressed.len() <= 32 {
+                self.session_suppressed.iter().any(|(a, b)| a == typed_lower && b == intended_lower)
+            } else {
+                self.session_suppressed.contains(&(typed_lower.to_string(), intended_lower.to_string()))
+            };
+            if hit {
+                return true;
+            }
         }
-        self.pairs.get(&key).is_some_and(|s| s.reverts >= p.reverts_to_learn)
+        if self.pairs.is_empty() {
+            return false;
+        }
+        let stats = if self.pairs.len() <= 32 {
+            self.pairs.iter().find(|((a, b), _)| a == typed_lower && b == intended_lower).map(|(_, s)| s)
+        } else {
+            self.pairs.get(&(typed_lower.to_string(), intended_lower.to_string()))
+        };
+        stats.is_some_and(|s| s.reverts >= p.reverts_to_learn)
     }
 
     /// Decayed accept + self-correction count of a pair (a prior for the error model).
     pub fn pair_strength(&self, typed_lower: &str, intended_lower: &str, now: u64, p: &Params) -> f32 {
-        let key = (typed_lower.to_string(), intended_lower.to_string());
-        self.pairs.get(&key).map_or(0.0, |s| decayed(s.accepts, s.accepts_at, now, p.half_life_days) + decayed(s.self_corrections, s.self_corrections_at, now, p.half_life_days))
+        if self.pairs.is_empty() {
+            return 0.0;
+        }
+        let stats = if self.pairs.len() <= 32 {
+            self.pairs.iter().find(|((a, b), _)| a == typed_lower && b == intended_lower).map(|(_, s)| s)
+        } else {
+            self.pairs.get(&(typed_lower.to_string(), intended_lower.to_string()))
+        };
+        stats.map_or(0.0, |s| decayed(s.accepts, s.accepts_at, now, p.half_life_days) + decayed(s.self_corrections, s.self_corrections_at, now, p.half_life_days))
     }
 
     pub fn pair_stats(&self, typed_lower: &str, intended_lower: &str) -> Option<&PairStats> {
@@ -401,6 +436,11 @@ impl Personal {
 
     pub fn learned(&self) -> impl Iterator<Item = &Learned> {
         self.learned.values()
+    }
+
+    /// Every user-added or learned word (for completion suggestions).
+    pub fn all_words(&self) -> impl Iterator<Item = &str> {
+        self.user_words.values().map(|(w, _)| w.as_str()).chain(self.learned.values().map(|l| l.word.as_str()))
     }
 
     pub fn learned_word(&self, lower: &str) -> Option<&Learned> {
