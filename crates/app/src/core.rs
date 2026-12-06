@@ -809,6 +809,14 @@ impl Core {
                 self.take_suggestion(ev);
                 return;
             }
+            hook::Kind::Cycle => {
+                crate::sys::bubble::redraw();
+                return;
+            }
+            hook::Kind::Dismiss => {
+                self.hide_bubble();
+                return;
+            }
             hook::Kind::Held => {
                 // (a held key reaching us outside a correction: the hold was released or
                 // aborted; replay it now so nothing is lost)
@@ -858,7 +866,7 @@ impl Core {
                     (KeyKind::Text(self.composer.feed(&self.table, ev.ret, &ev.chars, vk == VK_SPACE)), false)
                 }
             },
-            hook::Kind::Held | hook::Kind::Probe | hook::Kind::Accept => return,
+            hook::Kind::Held | hook::Kind::Probe | hook::Kind::Accept | hook::Kind::Cycle | hook::Kind::Dismiss => return,
         };
         if self.composer.take_desynced() {
             // (the kernel's dead-key state and ours disagree: whatever this key is, no
@@ -918,14 +926,15 @@ impl Core {
         }
     }
 
-    /// Tab while the bubble showed: type the first word (the hook holds keys meanwhile), or
-    /// send the Tab on when it no longer fits.
+    /// Tab while the bubble showed: type the highlighted word (the hook holds keys meanwhile),
+    /// or send the Tab on when it no longer fits.
     fn take_suggestion(&mut self, ev: Ev) {
+        let pick = hook::SUGGEST_PICK.load(Ordering::Acquire) as usize;
         let shown = crate::sys::bubble::shown().filter(|(seq, _)| *seq != u64::MAX);
         self.hide_bubble();
         crate::sys::bubble::hide();
         let mut out = vec![];
-        let word = shown.and_then(|(_, w)| w.into_iter().next());
+        let word = shown.and_then(|(_, w)| w.into_iter().nth(pick));
         let taken = if self.active { word.and_then(|w| self.machine.accept_suggestion(&w, &mut out)) } else { None };
         match taken {
             Some((backspaces, insert)) => {

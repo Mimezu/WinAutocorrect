@@ -411,12 +411,18 @@ typing on updates it in place), under the caret (GetGUIThreadInfo, else UI Autom
 edge of the character before the caret; no caret, no card), above it near the screen's bottom.
 Only once the card is on screen does it arm the hook (`hook::arm_suggest(seq)`): Tab is
 swallowed only when the last key down was that very key (`LAST_DOWN_SEQ`), so a key typed while
-the card was drawn lets Tab through as Tab. Shift+Tab always passes.
+the card was drawn lets Tab through as Tab. Shift+Tab (`hook::Kind::Cycle`) moves the highlight
+(`SUGGEST_PICK`, wrapping) when the card has 2+ words, and re-arms the card for itself, so a Tab
+right after it takes the highlighted word; with one word, or no card, it passes. A Ctrl down while
+the card is armed takes it down (`Kind::Dismiss`; the key passes: a tap of Ctrl is the safe "no").
+The UX was chosen with a design review (Fable, 2026-12-06): no arrows (caret and selection) and
+no Alt+digits (app shortcuts).
 
 Tab (`hook::Kind::Accept`, with a hold like a correction): `Machine::accept_suggestion` checks
-the word still fits what is typed, types the rest of it and a space (Backspaces first when the
+the highlighted word still fits what is typed, types the rest of it and a space (Backspaces first when the
 casing differs: `pa` -> `Paris`), and the field model follows. When it no longer fits, the Tab is
-sent on. A click, any other key, a focus change or 8 s idle take the card down.
+sent on. A click, any other key, a focus change or 4 s idle take the card down. The hint on the card says
+"Tab · Shift+Tab next" (just "Tab" for one word).
 
 Learning (`Learn::Phrase`): the machine hands finished text to `Engine::learn_phrases`: a
 sentence once the next word starts (a Backspace over the period cancels it), a chat line when

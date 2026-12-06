@@ -4,7 +4,9 @@
 //! shortcuts (Ctrl / left Alt / Win), `ToUnicodeEx` with flag 0x4 and the foreground thread's
 //! layout, decide with `typing::hook_verdict`, push a small `Ev` to the engine thread, return.
 //! It swallows only: the boundary right after an armed word, Backspace while undo is armed
-//! (within 5 s), Tab while a suggestion shows for the last key typed, and held keys. The mouse callback pushes button-downs only (a click resets
+//! (within 5 s), Tab and Shift+Tab while a suggestion shows for the last key typed (Tab takes
+//! the highlighted word, Shift+Tab moves the highlight), and held keys. A Ctrl press while a
+//! suggestion shows dismisses it (the key itself passes). The mouse callback pushes button-downs only (a click resets
 //! the word model). Timing goes to `stats`; no content is kept here.
 
 use std::cell::RefCell;
@@ -52,6 +54,9 @@ pub static SUGGEST_SEQ: AtomicU64 = AtomicU64::new(u64::MAX);
 /// Sequence number of the last real key-down of any kind (Tab must come right after the key
 /// the suggestion was made for).
 pub static LAST_DOWN_SEQ: AtomicU64 = AtomicU64::new(0);
+/// Words in the suggestion on screen, and the highlighted one (Shift+Tab moves it).
+pub static SUGGEST_COUNT: AtomicU8 = AtomicU8::new(0);
+pub static SUGGEST_PICK: AtomicU8 = AtomicU8::new(0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -65,6 +70,10 @@ pub enum Kind {
     Undo,
     /// Tab swallowed to take the suggestion on screen.
     Accept,
+    /// Shift+Tab swallowed: the highlight moved to the next word (`SUGGEST_PICK`).
+    Cycle,
+    /// Ctrl went down while a suggestion showed: take it down.
+    Dismiss,
     /// Real key with Ctrl / left Alt / Win: a shortcut, model reset.
     Shortcut,
     /// A mouse button went down.
@@ -293,6 +302,12 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
 
         l.mods.update(vk, !up);
         ev.caps = l.mods.caps;
+        if !up && matches!(VIRTUAL_KEY(vk as u16), VK_LCONTROL | VK_RCONTROL | VK_CONTROL) && SUGGEST_SEQ.swap(u64::MAX, Ordering::AcqRel) != u64::MAX {
+            // (a tap of Ctrl: the safe way to say "no" to a suggestion; the key passes)
+            ev.kind = Kind::Dismiss;
+            push(ev);
+            return;
+        }
         if up || is_mod(vk) {
             return;
         }
@@ -321,8 +336,20 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
         let backspace = vk == VK_BACK.0 as u32;
         let undo_armed = UNDO_ARMED.swap(false, Ordering::AcqRel) && qpc::ticks_to_us(t0 - UNDO_ARMED_AT.load(Ordering::Relaxed)) <= UNDO_WINDOW_US;
         let st = HookState { armed_seq: ARMED_SEQ.load(Ordering::Acquire), last_char_seq: LAST_CHAR_SEQ.load(Ordering::Relaxed), undo_armed, holding: false };
-        let tab = vk == VK_TAB.0 as u32 && !mods.shift();
-        if tab && !replay && suggest != u64::MAX && suggest == prev_down {
+        let tab = vk == VK_TAB.0 as u32;
+        if tab && mods.shift() && !replay && suggest != u64::MAX && suggest == prev_down && SUGGEST_COUNT.load(Ordering::Acquire) >= 2 {
+            // (the next word lights up; the suggestion stays armed for the key after this one)
+            let n = SUGGEST_COUNT.load(Ordering::Acquire);
+            let pick = (SUGGEST_PICK.load(Ordering::Acquire) + 1) % n;
+            SUGGEST_PICK.store(pick, Ordering::Release);
+            SUGGEST_SEQ.store(seq, Ordering::Release);
+            l.swallow_up = Some(vk);
+            ev.kind = Kind::Cycle;
+            push(ev);
+            swallow = true;
+            return;
+        }
+        if tab && !mods.shift() && !replay && suggest != u64::MAX && suggest == prev_down {
             // (the suggestion is for the very key before this one)
             l.swallow_up = Some(vk);
             ARMED_SEQ.store(u64::MAX, Ordering::Relaxed);
@@ -512,8 +539,11 @@ pub fn disarm() {
     ARMED_SEQ.store(u64::MAX, Ordering::Release);
 }
 
-/// A suggestion shows for the key with this sequence number (`u64::MAX`: none).
-pub fn arm_suggest(seq: u64) {
+/// A suggestion of `count` words shows for the key with this sequence number (`u64::MAX`:
+/// none); the first is highlighted.
+pub fn arm_suggest(seq: u64, count: usize) {
+    SUGGEST_PICK.store(0, Ordering::Release);
+    SUGGEST_COUNT.store(count.min(9) as u8, Ordering::Release);
     SUGGEST_SEQ.store(seq, Ordering::Release);
 }
 

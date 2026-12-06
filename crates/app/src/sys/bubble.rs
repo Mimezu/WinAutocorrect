@@ -1,6 +1,7 @@
-//! The suggestion bubble: a small card under the caret with up to three words, the first in
-//! the accent ("school · schools · scholar  Tab"). Tab takes the first; any other key, a click,
-//! a focus change or 8 s idle make it go. The notice's card (`notice.rs`): layered,
+//! The suggestion bubble: a small card under the caret with up to three words, the highlighted
+//! one in the accent ("school · schools · scholar   Tab · Shift+Tab next"). Tab takes the
+//! highlighted word (the first at first), Shift+Tab moves the highlight (wrapping), a tap of
+//! Ctrl, Esc, any other key, a click, a focus change or 4 s idle make it go. The notice's card (`notice.rs`): layered,
 //! click-through, topmost, never takes focus, on a thread of its own.
 //! The engine thread offers words for the key it just handled (`offer`); the card shows after a
 //! short pause (at once when it is already up), and only then is Tab armed in the hook, for
@@ -23,11 +24,14 @@ use windows::core::w;
 use crate::sys::hook;
 use crate::sys::notice::{ACCENT, Card, card_shape, compose, rounded_dist};
 
-/// Words offered for the key with this hook sequence number (empty: hide).
+/// Words offered for the key with this hook sequence number (empty: hide); `seq` = u64::MAX
+/// with no words: redraw the card on screen (the highlight moved).
 struct Offer {
     seq: u64,
     words: Vec<String>,
 }
+
+const REDRAW: u64 = u64::MAX;
 
 static TX: OnceLock<Mutex<Sender<Offer>>> = OnceLock::new();
 /// What is on screen with Tab armed: (seq, words).
@@ -35,7 +39,7 @@ static SHOWN: Mutex<Option<(u64, Vec<String>)>> = Mutex::new(None);
 
 /// The pause before a bubble appears (none when one is already up).
 const DELAY: Duration = Duration::from_millis(120);
-const IDLE: Duration = Duration::from_secs(8);
+const IDLE: Duration = Duration::from_secs(4);
 
 /// Offer suggestions for the key `seq` (the thread starts on first use).
 pub fn offer(seq: u64, words: Vec<String>) {
@@ -46,6 +50,13 @@ pub fn offer(seq: u64, words: Vec<String>) {
     });
     if let Ok(tx) = tx.lock() {
         let _ = tx.send(Offer { seq, words });
+    }
+}
+
+/// The highlight moved (Shift+Tab): draw the card again.
+pub fn redraw() {
+    if TX.get().is_some() {
+        offer(REDRAW, vec![]);
     }
 }
 
@@ -62,7 +73,7 @@ pub fn shown() -> Option<(u64, Vec<String>)> {
 }
 
 fn disarm() {
-    hook::arm_suggest(u64::MAX);
+    hook::arm_suggest(u64::MAX, 0);
     if let Ok(mut s) = SHOWN.lock() {
         *s = None;
     }
@@ -112,8 +123,8 @@ fn monitor_at(x: i32, y: i32) -> (RECT, f32) {
     }
 }
 
-/// Draw the words on the card: the first in the accent, the others and the hint dimmer.
-unsafe fn paint(card: &mut Card, words: &[String], px: i32) -> Option<(i32, i32)> {
+/// Draw the words on the card: the highlighted one in the accent, the others and the hint dimmer.
+unsafe fn paint(card: &mut Card, words: &[String], pick: usize, px: i32) -> Option<(i32, i32)> {
     unsafe {
         let font = |p: i32, weight: i32| CreateFontW(-p, 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, (DEFAULT_PITCH.0 | FF_DONTCARE.0) as u32, w!("Segoe UI"));
         let (f_word, f_hint) = (font(px, 600), font((px as f32 * 0.78).round() as i32, 400));
@@ -128,7 +139,7 @@ unsafe fn paint(card: &mut Card, words: &[String], px: i32) -> Option<(i32, i32)
         };
         let texts: Vec<Vec<u16>> = words.iter().map(|w| w.encode_utf16().collect()).collect();
         let dot: Vec<u16> = "·".encode_utf16().collect();
-        let hint: Vec<u16> = "Tab".encode_utf16().collect();
+        let hint: Vec<u16> = if words.len() >= 2 { "Tab · Shift+Tab next" } else { "Tab" }.encode_utf16().collect();
         let pad = (px as f32 * 0.7).round() as i32;
         let vpad = (px as f32 * 0.35).round() as i32;
         let gap = (px as f32 * 0.55).round() as i32;
@@ -144,7 +155,7 @@ unsafe fn paint(card: &mut Card, words: &[String], px: i32) -> Option<(i32, i32)
             }
             let (tw, h) = measure(f_word, t);
             th = th.max(h);
-            pieces.push((x, t.as_slice(), i == 0, false));
+            pieces.push((x, t.as_slice(), i == pick, false));
             x += tw;
         }
         let (hw, hh) = measure(f_hint, &hint);
@@ -195,6 +206,8 @@ fn run(rx: Receiver<Offer>) {
     let mut uia_tried = false;
     let mut pending: Option<(Instant, Offer)> = None;
     let mut shown_at = Instant::now();
+    // (what is on screen, to draw again when the highlight moves)
+    let mut on_screen: Option<(Vec<String>, i32, i32, i32)> = None;
     loop {
         unsafe {
             let mut msg = MSG::default();
@@ -213,8 +226,22 @@ fn run(rx: Receiver<Offer>) {
                 while let Ok(newer) = rx.try_recv() {
                     o = newer;
                 }
+                if o.seq == REDRAW && o.words.is_empty() {
+                    // (Shift+Tab: same words, same place, the highlight moved; still armed)
+                    if let Some((words, x, y, px)) = &on_screen
+                        && card.visible
+                    {
+                        let pick = hook::SUGGEST_PICK.load(Ordering::Acquire) as usize;
+                        if unsafe { paint(&mut card, words, pick, *px) }.is_some() {
+                            unsafe { card.put(*x, *y, 1.0) };
+                        }
+                        shown_at = Instant::now();
+                    }
+                    continue;
+                }
                 // (whatever comes next, the words on screen are no longer the ones to take)
                 disarm();
+                on_screen = None;
                 if o.words.is_empty() {
                     unsafe { card.hide() };
                     pending = None;
@@ -251,17 +278,19 @@ fn run(rx: Receiver<Offer>) {
             };
             let (area, scale) = monitor_at(caret.0, caret.2);
             let px = (14.0 * scale).round() as i32;
-            if let Some((w, h)) = unsafe { paint(&mut card, &o.words, px) } {
+            if let Some((w, h)) = unsafe { paint(&mut card, &o.words, 0, px) } {
                 let (x, y) = place(caret, (w, h), area, (4.0 * scale).round() as i32);
                 // (the key may have come while we drew: then no Tab)
                 if hook::LAST_DOWN_SEQ.load(Ordering::Acquire) != o.seq {
                     continue;
                 }
                 unsafe { card.put(x, y, 1.0) };
+                let n = o.words.len();
+                on_screen = Some((o.words.clone(), x, y, px));
                 if let Ok(mut s) = SHOWN.lock() {
                     *s = Some((o.seq, o.words));
                 }
-                hook::arm_suggest(o.seq);
+                hook::arm_suggest(o.seq, n);
                 shown_at = Instant::now();
             }
         }
