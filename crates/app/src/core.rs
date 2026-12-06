@@ -463,6 +463,7 @@ impl Core {
         }
         self.suggest_on = s.suggest;
         self.suggest_next = s.suggest_next;
+        hook::set_suggest_keys(s.suggest_take, s.suggest_cycle);
         if !self.suggest_on {
             self.hide_bubble();
         }
@@ -926,7 +927,7 @@ impl Core {
         }
     }
 
-    /// Tab while the bubble showed: type the highlighted word (the hook holds keys meanwhile),
+    /// The take key (Tab) while the bubble showed: type the highlighted word (the hook holds keys meanwhile),
     /// or send the Tab on when it no longer fits.
     fn take_suggestion(&mut self, ev: Ev) {
         let pick = hook::SUGGEST_PICK.load(Ordering::Acquire) as usize;
@@ -935,16 +936,24 @@ impl Core {
         crate::sys::bubble::hide();
         let mut out = vec![];
         let word = shown.and_then(|(_, w)| w.into_iter().nth(pick));
-        let taken = if self.active { word.and_then(|w| self.machine.accept_suggestion(&w, &mut out)) } else { None };
+        let french = match &self.engine {
+            Some(e) => {
+                let (before, _) = self.machine.suggest_context();
+                let f = self.machine.field();
+                e.p_french(&before, f.p_fr_prior, f.layout) > 0.5
+            }
+            None => false,
+        };
+        let taken = if self.active { word.and_then(|w| self.machine.accept_suggestion(&w, french, &mut out)) } else { None };
         match taken {
             Some((backspaces, insert)) => {
                 let mut inputs = Vec::with_capacity(backspaces * 2 + insert.len() * 2);
                 inject::backspaces(backspaces, self.hkl, &mut inputs);
                 inject::unicode_text(&insert, MARK_OURS, &mut inputs);
                 inject::send(&inputs);
-                let held = self.release_hold();
                 hook::arm_undo(false);
-                hook::disarm();
+                hook::arm_after_take(ev.seq);
+                let held = self.release_hold();
                 STATS.suggestions_taken.fetch_add(1, Ordering::Relaxed);
                 vlog!("suggestion taken: {} letters typed, {held} keys held", insert.chars().count());
             }
@@ -1123,6 +1132,14 @@ impl Core {
                 }
                 Action::PassBackspace(_) => {
                     inject::send(&[inject::vk_event(VK_BACK.0, self.hkl, false, MARK_OURS), inject::vk_event(VK_BACK.0, self.hkl, true, MARK_OURS)]);
+                    self.release_hold();
+                    hook::arm_undo(false);
+                }
+                Action::Retype { backspaces, insert } => {
+                    let mut inputs = Vec::with_capacity(backspaces * 2 + insert.len() * 2);
+                    inject::backspaces(backspaces, self.hkl, &mut inputs);
+                    inject::unicode_text(&insert, MARK_OURS, &mut inputs);
+                    inject::send(&inputs);
                     self.release_hold();
                     hook::arm_undo(false);
                 }

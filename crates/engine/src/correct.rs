@@ -271,16 +271,28 @@ impl Scorer<'_> {
 
         // 3. SymSpell
         let max_d = if n >= p.min_len_d2 { 2 } else { 1 };
+        let verify_d = if p.min_len_d3 > 0 && n >= p.min_len_d3 { 3 } else { max_d };
         let mut hits: SmallVec<[(u32, u8); 64]> = SmallVec::new();
-        data.symspell.candidates(&data.lexicon, typed, max_d, &mut hits);
-        // (02 §1.5: a long word with a distance-1 hit does not need distance-2 candidates)
+        data.symspell.candidates_verified_at(&data.lexicon, typed, max_d, verify_d, &mut hits);
+        // (02 §1.5: a long word with a distance-1 hit does not need distance-2 candidates; one
+        // with a hit at 1 or 2 does not need distance 3)
         let has_d1 = hits.iter().any(|h| h.1 == 1) || out.iter().any(|c| c.dist == 1);
+        let has_d12 = has_d1 || hits.iter().any(|h| h.1 == 2) || out.iter().any(|c| c.dist == 2);
+        hits.retain(|h| h.1 < 3 || !has_d12);
         hits.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| data.lexicon.fpm(b.0).partial_cmp(&data.lexicon.fpm(a.0)).unwrap_or(std::cmp::Ordering::Equal)));
         for &(id, d) in &hits {
             if d == 2 && n >= 8 && has_d1 {
                 continue;
             }
             self.push(out, id, None, d, Src::SymSpell, typed, typed_str, before);
+        }
+        // (a long non-word with no word one slip away, several slips from a real word, is that
+        // word: the longer the word, the fewer real words lie that close by chance)
+        if !has_d1 && p.min_len_d3 > 0 && n >= p.min_len_d3 {
+            let bonus = p.bonus_long_letter * (n + 1 - p.min_len_d3) as f32;
+            for c in out.iter_mut().filter(|c| c.dist >= 2 && c.src == Src::SymSpell) {
+                c.gain += bonus;
+            }
         }
 
         // 4. missing space: both halves known and frequent, bigram attested in either language
@@ -457,7 +469,9 @@ pub fn decide(p: &Params, data: &DataSet, personal: &Personal, typed_str: &str, 
                 verdict = Verdict::DistanceTwoBlocked;
                 continue;
             }
-            if c.fpm < p.min_fpm_d2 {
+            // (a long word has few neighbours: a rarer target is safe there)
+            let floor = if p.min_len_d3 > 0 && letters >= p.min_len_d3 { p.min_fpm_long } else { p.min_fpm_d2 };
+            if c.fpm < floor {
                 verdict = Verdict::TooRare;
                 continue;
             }

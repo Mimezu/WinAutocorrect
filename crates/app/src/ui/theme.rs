@@ -55,6 +55,7 @@ pub mod icon {
     pub const KEYBOARD: &str = "\u{E765}";
     pub const MORE: &str = "\u{E712}";
     pub const EDIT: &str = "\u{E70F}";
+    pub const BULB: &str = "\u{E82F}";
     pub const GLOBE: &str = "\u{E774}";
     pub const DICTIONARY: &str = "\u{E82D}";
     pub const APPS: &str = "\u{E71D}";

@@ -3,6 +3,8 @@
 //! are hashed the same way, the hits are verified with the real OSA distance, and that is the
 //! candidate list. Distance 2 is indexed only for words frequent enough to be worth it; the rest
 //! get distance 1. Lookup cost does not depend on the dictionary size.
+//! Long words may be verified at a larger distance than the prefix lookup (`verify_d`): the
+//! prefix narrows the words, the full words may then differ by one more slip further on.
 //! Pure parts (tested): delete generation, build + query on a small lexicon. Doc: docs/ENGINE.md §3.
 
 use smallvec::SmallVec;
@@ -103,6 +105,13 @@ impl SymSpell {
     /// Candidates within `max_d` (1 or 2) of the lowercase `typed`, verified, deduplicated.
     /// Returns how many hash hits were verified (for diagnostics).
     pub fn candidates(&self, lex: &Lexicon, typed: &[char], max_d: usize, out: &mut SmallVec<[Hit; 64]>) -> usize {
+        self.candidates_verified_at(lex, typed, max_d, max_d, out)
+    }
+
+    /// The same lookup (prefix deletes up to `max_d`), with the whole words verified up to
+    /// `verify_d` (>= `max_d`): three slips in a long word, two of them past the prefix.
+    pub fn candidates_verified_at(&self, lex: &Lexicon, typed: &[char], max_d: usize, verify_d: usize, out: &mut SmallVec<[Hit; 64]>) -> usize {
+        let verify_d = verify_d.max(max_d);
         let mut ids: SmallVec<[u32; 256]> = SmallVec::new();
         for_each_delete(typed, max_d, |h| {
             self.index.for_each(h, |id| {
@@ -127,11 +136,11 @@ impl SymSpell {
                 buf[n] = ch;
                 n += 1;
             }
-            if too_long || n.abs_diff(typed.len()) > max_d {
+            if too_long || n.abs_diff(typed.len()) > verify_d {
                 continue;
             }
-            let d = osa_distance(typed, &buf[..n], max_d);
-            if d >= 1 && d <= max_d {
+            let d = osa_distance(typed, &buf[..n], verify_d);
+            if d >= 1 && d <= verify_d {
                 out.push((id, d as u8));
             }
         }

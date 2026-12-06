@@ -116,6 +116,8 @@ pub enum Reason {
     AccentCross,
     Distance1,
     Distance2,
+    /// three slips in a long word (9+ letters)
+    Distance3,
     DoubledLetter,
     MissingSpace,
     /// a contraction typed without its apostrophe (dont -> don't)

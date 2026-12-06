@@ -1,6 +1,7 @@
 //! The suggestion bubble: a small card under the caret with up to three words, the highlighted
 //! one in the accent ("school · schools · scholar   Tab · Shift+Tab next"). Tab takes the
-//! highlighted word (the first at first), Shift+Tab moves the highlight (wrapping), a tap of
+//! highlighted word (the first at first), Shift+Tab moves the highlight (wrapping; the keys are
+//! settings: → can take, Shift+← → or Shift+↑ ↓ can move both ways), a tap of
 //! Ctrl, Esc, any other key, a click, a focus change or 4 s idle make it go. The notice's card (`notice.rs`): layered,
 //! click-through, topmost, never takes focus, on a thread of its own.
 //! The engine thread offers words for the key it just handled (`offer`); the card shows after a
@@ -21,6 +22,7 @@ use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
 
+use crate::settings::{CycleKeys, TakeKey};
 use crate::sys::hook;
 use crate::sys::notice::{ACCENT, Card, card_shape, compose, rounded_dist};
 
@@ -123,6 +125,22 @@ fn monitor_at(x: i32, y: i32) -> (RECT, f32) {
     }
 }
 
+/// The keys under the words, as chosen in the settings: "Tab · Shift+Tab next".
+fn hint((take, cycle): (TakeKey, CycleKeys), words: usize) -> String {
+    let take = match take {
+        TakeKey::Tab => "Tab",
+        TakeKey::Right => "→",
+        TakeKey::TabOrRight => "Tab or →",
+    };
+    let cycle = match cycle {
+        CycleKeys::ShiftTab => "Shift+Tab next",
+        CycleKeys::ShiftLeftRight => "Shift+← →",
+        CycleKeys::ShiftUpDown => "Shift+↑ ↓",
+        CycleKeys::Off => "",
+    };
+    if words >= 2 && !cycle.is_empty() { format!("{take} · {cycle}") } else { take.to_string() }
+}
+
 /// Draw the words on the card: the highlighted one in the accent, the others and the hint dimmer.
 unsafe fn paint(card: &mut Card, words: &[String], pick: usize, px: i32) -> Option<(i32, i32)> {
     unsafe {
@@ -139,7 +157,7 @@ unsafe fn paint(card: &mut Card, words: &[String], pick: usize, px: i32) -> Opti
         };
         let texts: Vec<Vec<u16>> = words.iter().map(|w| w.encode_utf16().collect()).collect();
         let dot: Vec<u16> = "·".encode_utf16().collect();
-        let hint: Vec<u16> = if words.len() >= 2 { "Tab · Shift+Tab next" } else { "Tab" }.encode_utf16().collect();
+        let hint: Vec<u16> = hint(hook::suggest_keys(), words.len()).encode_utf16().collect();
         let pad = (px as f32 * 0.7).round() as i32;
         let vpad = (px as f32 * 0.35).round() as i32;
         let gap = (px as f32 * 0.55).round() as i32;
@@ -313,5 +331,13 @@ mod tests {
         assert_eq!(place((100, 760, 780), (150, 30), area, 4), (100, 726));
         // the right edge
         assert_eq!(place((950, 200, 220), (150, 30), area, 4), (850, 224));
+    }
+
+    #[test]
+    fn the_hint_names_the_chosen_keys() {
+        assert_eq!(hint((TakeKey::Tab, CycleKeys::ShiftTab), 3), "Tab · Shift+Tab next");
+        assert_eq!(hint((TakeKey::Tab, CycleKeys::ShiftTab), 1), "Tab");
+        assert_eq!(hint((TakeKey::Right, CycleKeys::ShiftUpDown), 2), "→ · Shift+↑ ↓");
+        assert_eq!(hint((TakeKey::TabOrRight, CycleKeys::Off), 3), "Tab or →");
     }
 }

@@ -76,6 +76,29 @@ pub enum EnglishVariant {
     Uk,
 }
 
+/// The key that takes the highlighted word in the suggestion bubble.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum TakeKey {
+    #[default]
+    Tab,
+    /// Right arrow (for fields where Tab moves to the next field).
+    Right,
+    TabOrRight,
+}
+
+/// The keys that move the bubble's highlight to another word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum CycleKeys {
+    /// Shift+Tab: the next word (wrapping).
+    #[default]
+    ShiftTab,
+    /// Shift+Right the next word, Shift+Left the one before.
+    ShiftLeftRight,
+    /// Shift+Down the next word, Shift+Up the one before.
+    ShiftUpDown,
+    Off,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Settings {
@@ -103,6 +126,9 @@ pub struct Settings {
     pub suggest: bool,
     /// ... and the next word after a space.
     pub suggest_next: bool,
+    /// The bubble's keys.
+    pub suggest_take: TakeKey,
+    pub suggest_cycle: CycleKeys,
     /// Check the word against the field through UI Automation before correcting (Tier 1).
     pub uia_verify: bool,
     // Languages
@@ -163,6 +189,8 @@ impl Default for Settings {
             sentence_french: false,
             suggest: true,
             suggest_next: true,
+            suggest_take: TakeKey::Tab,
+            suggest_cycle: CycleKeys::ShiftTab,
             uia_verify: true,
             english: EnglishVariant::Canadian,
             french: true,

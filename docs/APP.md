@@ -370,7 +370,9 @@ and, since M3b (docs/research/M3b-grammar.md), the other forms of the word itsel
 walk / walks / walked, is / are, go / went / gone; in French petit / petite / petits, mange /
 manges / mangent, allé / allée / aller / allez. So it also repairs `two dog`, `the people is`,
 `he has finish`, `les enfant`, `ils mange`, and a typo the engine fixed to the wrong form
-(`verifies` for `verify`). The model reads one fixed line before the user's text ("Here is a
+(`verifies` for `verify`). A rare two-letter English word (under 30 per million, which the engine never
+touches) is weighed against its frequent one-letter neighbours (at least 100 per million and
+20 times its own frequency): `a lo of` becomes `a lot of`, `Lo and behold` is left. The model reads one fixed line before the user's text ("Here is a
 text written in correct English…"), which makes it stricter about grammar. Cost: it is asked
 after about one word in three instead of one in ten (about 70 ms each on this PC's CPU, on its
 own below-normal thread).
@@ -415,14 +417,24 @@ the card was drawn lets Tab through as Tab. Shift+Tab (`hook::Kind::Cycle`) move
 (`SUGGEST_PICK`, wrapping) when the card has 2+ words, and re-arms the card for itself, so a Tab
 right after it takes the highlighted word; with one word, or no card, it passes. A Ctrl down while
 the card is armed takes it down (`Kind::Dismiss`; the key passes: a tap of Ctrl is the safe "no").
-The UX was chosen with a design review (Fable, 2026-12-06): no arrows (caret and selection) and
-no Alt+digits (app shortcuts).
+The UX was chosen with a design review (Fable, 2026-12-06): no arrows by default (caret and
+selection) and no Alt+digits (app shortcuts).
+
+The keys are settings (Settings › Suggestions, `TakeKey`, `CycleKeys`, passed to the hook by
+`hook::set_suggest_keys`; `hook::bubble_key` maps a key to Take / Next / Prev, tested): the word
+is taken by Tab (default), → or either (→ for forms where Tab moves to the next field); another
+word is chosen by Shift+Tab (default, next only), Shift+← → or Shift+↑ ↓ (both ways), or not at
+all. Whatever the choice, the keys are swallowed only while the card is armed for the very last
+key; any other time they reach the app.
 
 Tab (`hook::Kind::Accept`, with a hold like a correction): `Machine::accept_suggestion` checks
 the highlighted word still fits what is typed, types the rest of it and a space (Backspaces first when the
-casing differs: `pa` -> `Paris`), and the field model follows. When it no longer fits, the Tab is
+casing differs: `pa` -> `Paris`), and the field model follows. The take arms the hook for the next
+boundary key (`hook::arm_after_take`): punctuation typed right after it takes the place of the
+space (`Action::Retype`: `school .` -> `school.`), for . , ) ] } … always and for ; : ! ? only when
+the text is not French (French typography keeps that space; `Engine::p_french`). When it no longer fits, the Tab is
 sent on. A click, any other key, a focus change or 4 s idle take the card down. The hint on the card says
-"Tab · Shift+Tab next" (just "Tab" for one word).
+the chosen keys: "Tab · Shift+Tab next", "→ · Shift+↑ ↓" (just the take key for one word).
 
 Learning (`Learn::Phrase`): the machine hands finished text to `Engine::learn_phrases`: a
 sentence once the next word starts (a Backspace over the period cancels it), a chat line when

@@ -337,6 +337,12 @@ impl Sim {
                     self.app_backspace();
                     self.hook.undo_armed = false;
                 }
+                Action::Retype { backspaces, insert } => {
+                    for _ in 0..backspaces {
+                        self.app_backspace();
+                    }
+                    self.app_insert(&insert);
+                }
                 Action::Learn(l) => match l {
                     Learn::Correction { typed, corrected } => self.engine.on_correction(&typed, &corrected),
                     Learn::Revert { typed, corrected } => {

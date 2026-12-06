@@ -20,7 +20,7 @@ use super::pages;
 use super::theme::{self, ACCENT, CARD, DIM, MUTED, chips, field, icon, note, small_button, status, switch_row};
 use super::toasts::Toasts;
 use crate::core::{Cmd, Forget, Shared};
-use crate::settings::{EnglishVariant, Settings, TrayClick};
+use crate::settings::{CycleKeys, EnglishVariant, Settings, TakeKey, TrayClick};
 
 /// The window's categories, in the sidebar's order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -28,6 +28,7 @@ pub enum Page {
     #[default]
     General,
     Correction,
+    Suggestions,
     Languages,
     Words,
     Apps,
@@ -37,12 +38,13 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Page; 8] = [Page::General, Page::Correction, Page::Languages, Page::Words, Page::Apps, Page::Shortcuts, Page::Privacy, Page::Advanced];
+    pub const ALL: [Page; 9] = [Page::General, Page::Correction, Page::Suggestions, Page::Languages, Page::Words, Page::Apps, Page::Shortcuts, Page::Privacy, Page::Advanced];
 
     pub fn title(self) -> &'static str {
         match self {
             Page::General => "General",
             Page::Correction => "Correction",
+            Page::Suggestions => "Suggestions",
             Page::Languages => "Languages",
             Page::Words => "Names & words",
             Page::Apps => "Apps",
@@ -56,6 +58,7 @@ impl Page {
         match self {
             Page::General => "On and off, startup, the tray icon",
             Page::Correction => "What gets corrected, and how carefully",
+            Page::Suggestions => "The word bubble under the caret, and its keys",
             Page::Languages => "English, French and the keyboard",
             Page::Words => "Your words, what was learned, the WoW import",
             Page::Apps => "Where it corrects and where it stays out",
@@ -69,6 +72,7 @@ impl Page {
         match self {
             Page::General => icon::SETTINGS,
             Page::Correction => icon::EDIT,
+            Page::Suggestions => icon::BULB,
             Page::Languages => icon::GLOBE,
             Page::Words => icon::DICTIONARY,
             Page::Apps => icon::APPS,
@@ -83,6 +87,7 @@ impl Page {
         match self {
             Page::General => "general",
             Page::Correction => "correction",
+            Page::Suggestions => "suggestions",
             Page::Languages => "languages",
             Page::Words => "words",
             Page::Apps => "apps",
@@ -178,8 +183,6 @@ pub const ROWS: &[Row] = &[
     Row::new(P::Correction, "What is corrected", "Strength", "Careful leaves more typos; Bold fixes more and may touch a new name", strength_ctl).also("bold aggressive careful cautious balanced level confidence").resets(|s, d| s.strength = d.strength),
     Row::new(P::Correction, "What is corrected", "Sentence check", "Rereads the last words once the next ones are typed: their / there, it start / starts", sentence_check_ctl).also("grammar context model llm second look agreement that than your you're").resets(|s, d| s.sentence_check = d.sentence_check),
     Row::new(P::Correction, "What is corrected", "Sentence check in French", "a / à, -er / -é: less sure than in English", sentence_french_ctl).also("français grammaire accord homophone").resets(|s, d| s.sentence_french = d.sentence_french),
-    Row::new(P::Correction, "Suggestions", "Suggestions while typing", "The end of the word in a bubble under the caret; Tab takes it, any other key ignores it", suggest_ctl).also("prediction completion autocomplete bubble tab next word predict").resets(|s, d| s.suggest = d.suggest),
-    Row::new(P::Correction, "Suggestions", "Next word", "After a space, from the phrases you type often, in each app", suggest_next_ctl).also("prediction next word phrases predict").resets(|s, d| s.suggest_next = d.suggest_next),
     Row::new(P::Correction, "What is corrected", "Typos", "", typos_ctl).also("spelling mistakes").resets(|s, d| s.typos = d.typos),
     Row::new(P::Correction, "What is corrected", "Accents", "é, ç, à: added when missing", accents_ctl).also("diacritics french").resets(|s, d| s.accents = d.accents),
     Row::new(P::Correction, "What is corrected", "Capitals", "Names and casings you use", capitals_ctl).also("uppercase proper names casing").resets(|s, d| s.capitals = d.capitals),
@@ -187,6 +190,13 @@ pub const ROWS: &[Row] = &[
     Row::new(P::Correction, "What is corrected", "Accents across languages", "An English word typed in a French sentence keeps its accents", cross_ctl).also("mixed bilingual").resets(|s, d| s.cross_language_accents = d.cross_language_accents),
     Row::new(P::Correction, "Learning", "Reverts before a word is left alone", "Backspace right after a correction is a revert", reverts_ctl).also("undo learn keep as typed count").resets(|s, d| s.reverts_to_learn = d.reverts_to_learn),
     Row::new(P::Correction, "Safety", "Check the field before correcting", "Through UI Automation, where the app allows it", verify_ctl).also("uia verify tier safe").resets(|s, d| s.uia_verify = d.uia_verify),
+
+    Row::new(P::Suggestions, "The bubble", "Suggestions while typing", "The end of the word in a bubble under the caret; keep typing to ignore it", suggest_ctl).also("prediction completion autocomplete bubble tab next word predict").resets(|s, d| s.suggest = d.suggest),
+    Row::new(P::Suggestions, "The bubble", "Next word", "After a space, from the phrases you type often, in each app", suggest_next_ctl).also("prediction next word phrases predict").resets(|s, d| s.suggest_next = d.suggest_next),
+    Row::new(P::Suggestions, "Keys", "Take the word", "→ suits apps where Tab moves to the next field", suggest_take_ctl).also("accept tab right arrow shortcut key complete").resets(|s, d| s.suggest_take = d.suggest_take),
+    Row::new(P::Suggestions, "Keys", "Choose another word", "Shift+Tab goes to the next one; the arrows go both ways", suggest_cycle_ctl).also("cycle next previous shift tab arrows up down left right shortcut key highlight").resets(|s, d| s.suggest_cycle = d.suggest_cycle),
+    Row::new(P::Suggestions, "Keys", "Hide it", "A tap of Ctrl, or just keep typing; it goes by itself after 4 s", nothing_ctl).also("dismiss close escape ctrl ignore"),
+    Row::new(P::Suggestions, "Keys", "Only right after a key", "The keys act on the bubble only while it is up for the key just typed; at any other time they reach the app as usual", nothing_ctl).also("safe conflict shortcut other apps"),
 
     Row::new(P::Languages, "English", "English variant", "", english_ctl).also("canadian us uk british american spelling colour color").resets(|s, d| s.english = d.english),
     Row::new(P::Languages, "French", "French", "", french_ctl).also("français").resets(|s, d| s.french = d.french),
@@ -417,6 +427,27 @@ fn sentence_check_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
 fn suggest_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
     switch_row(ui, &mut ed.s.suggest);
 }
+
+fn suggest_take_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
+    let on = ed.s.suggest;
+    ui.add_enabled_ui(on, |ui| {
+        if let Some(v) = chips(ui, ed.s.suggest_take, &[(TakeKey::Tab, "Tab"), (TakeKey::Right, "→"), (TakeKey::TabOrRight, "Tab or →")]) {
+            ed.s.suggest_take = v;
+        }
+    });
+}
+
+fn suggest_cycle_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
+    let on = ed.s.suggest;
+    ui.add_enabled_ui(on, |ui| {
+        if let Some(v) = chips(ui, ed.s.suggest_cycle, &[(CycleKeys::ShiftTab, "Shift+Tab"), (CycleKeys::ShiftLeftRight, "Shift+← →"), (CycleKeys::ShiftUpDown, "Shift+↑ ↓"), (CycleKeys::Off, "Off")]) {
+            ed.s.suggest_cycle = v;
+        }
+    });
+}
+
+/// A row that only says something.
+fn nothing_ctl(_: &mut Ed, _: &mut egui::Ui) {}
 
 fn suggest_next_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
     let on = ed.s.suggest;

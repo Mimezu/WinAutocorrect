@@ -56,6 +56,11 @@ pub struct CandidateParams {
     pub rare_min_ratio: f32,
     /// Letters of a rare word that gets neighbours (longer rare words are real words).
     pub rare_max_len: usize,
+    /// A two-letter English word below this frequency (lo, ow) gets its neighbours that reach
+    /// `two_min_neighbour_fpm` and `two_min_ratio` times its own: "a lo of" -> "a lot of".
+    pub two_max_fpm: f32,
+    pub two_min_neighbour_fpm: f32,
+    pub two_min_ratio: f32,
     /// A verb form proposed by the agreement rule must reach this English frequency.
     pub agree_min_fpm: f32,
     /// When the engine has no candidate for an unknown word (or only accent readings), the
@@ -79,7 +84,7 @@ pub struct CandidateParams {
 
 impl Default for CandidateParams {
     fn default() -> Self {
-        CandidateParams { fr_min_p: 0.6, max_spelling: 4, max_protect: 0.5, rare_max_fpm: 1.5, rare_min_neighbour_fpm: 150.0, rare_min_ratio: 300.0, rare_max_len: 4, agree_min_fpm: 1.0, fallback_min_fpm: 20.0, fallback_max_len: 7, french: true, family_en: true, family_fr: true, family_max: 4, family_min_fpm: 1.0, family_min_fpm_fr: 0.5, article: true }
+        CandidateParams { fr_min_p: 0.6, max_spelling: 4, max_protect: 0.5, rare_max_fpm: 1.5, rare_min_neighbour_fpm: 150.0, rare_min_ratio: 300.0, rare_max_len: 4, two_max_fpm: 30.0, two_min_neighbour_fpm: 100.0, two_min_ratio: 20.0, agree_min_fpm: 1.0, fallback_min_fpm: 20.0, fallback_max_len: 7, french: true, family_en: true, family_fr: true, family_max: 4, family_min_fpm: 1.0, family_min_fpm_fr: 0.5, article: true }
     }
 }
 
@@ -274,6 +279,21 @@ pub fn propose(engine: &Engine, table: &Confusions, families: &Families, kb: &Ke
         let own = lex.lookup_str(&folded).map_or(0.0, fpm);
         if own < p.rare_max_fpm {
             for n in near(p.rare_min_neighbour_fpm.max(own * p.rare_min_ratio)) {
+                add(&n, Kind::RareWord, cost_of(&n));
+            }
+        }
+    }
+    // 5b. a rare two-letter English word (the engine leaves every two-letter word alone): a
+    // letter dropped or hit next to its key, "a lo of" for "a lot of"; the model decides
+    if lang == Some(Lang::En) && sh == Shape::Lower && typed.len() == 2 && ascii && trace.gate.is_none_or(|g| g == Gate::Short) {
+        let fpm_en = |f: &str| lex.lookup_str(f).filter(|&id| lex.lang(id) & LANG_EN != 0).map(|id| lex.fpm_en(id));
+        if let Some(own) = fpm_en(&folded)
+            && own < p.two_max_fpm
+        {
+            let floor = p.two_min_neighbour_fpm.max(own * p.two_min_ratio);
+            let mut near: Vec<(String, f32)> = neighbours(&folded).into_iter().filter_map(|n| fpm_en(&n).map(|f| (n, f))).filter(|(_, f)| *f >= floor).collect();
+            near.sort_by(|a, b| b.1.total_cmp(&a.1));
+            for (n, _) in near.into_iter().take(8) {
                 add(&n, Kind::RareWord, cost_of(&n));
             }
         }

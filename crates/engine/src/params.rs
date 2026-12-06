@@ -33,6 +33,13 @@ pub struct Params {
     pub min_fpm_d1: f32,
     /// Lowest frequency (per million) of a distance-2 target.
     pub min_fpm_d2: f32,
+    /// Typed words this long (letters) get candidates three slips away (0 = never), and their
+    /// distance-2 and -3 targets need only `min_fpm_long`.
+    pub min_len_d3: usize,
+    /// The frequency floor of distance-2 and -3 targets for words of `min_len_d3`+ letters.
+    pub min_fpm_long: f32,
+    /// Added to the gain of a distance-2 or -3 candidate per letter from `min_len_d3` on.
+    pub bonus_long_letter: f32,
     /// Lowest frequency (per million) of a split-word half.
     pub min_fpm_split: f32,
     /// Shortest unknown token that may be split into two words.
@@ -226,6 +233,9 @@ impl Default for Params {
             min_len_d1_free: 4,
             min_fpm_d1: 0.3,
             min_fpm_d2: 2.0,
+            min_len_d3: 6,
+            min_fpm_long: 0.3,
+            bonus_long_letter: 0.6,
             min_fpm_split: 5.0,
             min_len_split: 6,
 

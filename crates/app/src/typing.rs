@@ -122,6 +122,9 @@ pub enum Action {
     Undo { backspaces: usize, insert: String, typed: String, corrected: String },
     /// Backspace was swallowed but there is nothing to undo: send it on.
     PassBackspace(RawKey),
+    /// A swallowed punctuation mark right after a taken suggestion: Backspace × `backspaces`
+    /// (the space the suggestion added), then `insert`.
+    Retype { backspaces: usize, insert: String },
     Learn(Learn),
 }
 
@@ -270,6 +273,9 @@ pub struct Machine {
     learn_mark: usize,
     learn_start: bool,
     sentence_close: Option<usize>,
+    /// A suggestion was just taken: where the space it added ends, and whether the text is
+    /// French (a space stays before ; : ! ? there).
+    took: Option<(usize, bool)>,
 }
 
 /// The text the sentence model reads: everything before the word being typed.
@@ -333,6 +339,7 @@ impl Machine {
             learn_mark: 0,
             learn_start: false,
             sentence_close: None,
+            took: None,
         }
     }
 
@@ -443,6 +450,27 @@ impl Machine {
     }
 
     fn key_inner(&mut self, k: KeyIn, d: &dyn Decider, out: &mut Vec<Action>) {
+        let took = self.took.take();
+        if let (Some((at, french)), KeyKind::Text(s)) = (took, &k.kind)
+            && at == self.abs_len()
+            && self.word.is_empty()
+            && self.before.last() == Some(&' ')
+            && let Some(c) = s.chars().next().filter(|_| s.chars().count() == 1)
+            && (matches!(c, '.' | ',' | ')' | ']' | '}' | '…') || (!french && matches!(c, ';' | ':' | '!' | '?')))
+        {
+            // (punctuation right after a taken suggestion: it goes where the space is; the
+            // hook swallowed it, armed by the take)
+            self.before.pop();
+            if k.swallowed {
+                out.push(Action::Retype { backspaces: 1, insert: c.to_string() });
+            } else {
+                // (it reached the app after the space: take both back)
+                out.push(Action::Retype { backspaces: 2, insert: c.to_string() });
+            }
+            self.disarm_key();
+            self.push_boundary(c);
+            return;
+        }
         match k.kind.clone() {
             KeyKind::Text(s) => {
                 if k.swallowed {
@@ -736,7 +764,7 @@ impl Machine {
     /// The user took a suggestion (Tab): `word` replaces the word being typed (or comes as the
     /// next word), with a space after it. Returns (Backspaces, text to type); None when it no
     /// longer fits what is typed.
-    pub fn accept_suggestion(&mut self, word: &str, out: &mut Vec<Action>) -> Option<(usize, String)> {
+    pub fn accept_suggestion(&mut self, word: &str, french: bool, out: &mut Vec<Action>) -> Option<(usize, String)> {
         let typed: String = self.word.iter().collect();
         if word.is_empty() || word.chars().count() <= typed.chars().count() || !word.to_lowercase().starts_with(&typed.to_lowercase()) {
             return None;
@@ -765,6 +793,7 @@ impl Machine {
         self.last = None;
         self.clear_word();
         self.push_boundary(' ');
+        self.took = Some((self.abs_len(), french));
         Some((backspaces, insert))
     }
 
@@ -1009,6 +1038,13 @@ mod tests {
                     }
                     Action::PassBackspace(_) => {
                         self.field.pop();
+                    }
+                    Action::Retype { backspaces, insert } => {
+                        // (the swallowed key never reached the field; one that passed did)
+                        for _ in 0..*backspaces {
+                            self.field.pop();
+                        }
+                        self.field.push_str(insert);
                     }
                     Action::Learn(_) => {}
                 }
@@ -1487,25 +1523,72 @@ mod tests {
         d.type_str("we went to sc");
         assert_eq!(d.m.suggest_context(), ("we went to ".to_string(), "sc".to_string()));
         let mut out = vec![];
-        let (bs, ins) = d.m.accept_suggestion("school", &mut out).unwrap();
+        let (bs, ins) = d.m.accept_suggestion("school", false, &mut out).unwrap();
         assert_eq!((bs, ins.as_str()), (0, "hool "));
         assert_eq!(d.m.text(), "we went to school ");
         // a casing change retypes the letters that differ
         let mut d = Drive::new();
         d.type_str("we met in pa");
-        let (bs, ins) = d.m.accept_suggestion("Paris", &mut out).unwrap();
+        let (bs, ins) = d.m.accept_suggestion("Paris", false, &mut out).unwrap();
         assert_eq!((bs, ins.as_str()), (2, "Paris "));
         // the next word, only right after a space
         let mut d = Drive::new();
         d.type_str("we went ");
-        assert_eq!(d.m.accept_suggestion("to", &mut out), Some((0, "to ".to_string())));
+        assert_eq!(d.m.accept_suggestion("to", false, &mut out), Some((0, "to ".to_string())));
         assert_eq!(d.m.text(), "we went to ");
         let mut d = Drive::new();
         d.type_str("we went,");
-        assert_eq!(d.m.accept_suggestion("to", &mut out), None);
+        assert_eq!(d.m.accept_suggestion("to", false, &mut out), None);
         // a word that no longer fits
         let mut d = Drive::new();
         d.type_str("we went to sx");
-        assert_eq!(d.m.accept_suggestion("school", &mut out), None);
+        assert_eq!(d.m.accept_suggestion("school", false, &mut out), None);
+    }
+    /// Take a suggestion as the app would: the machine, then the field gets the insert.
+    fn take(d: &mut Drive, word: &str, french: bool) {
+        let mut out = vec![];
+        let (bs, ins) = d.m.accept_suggestion(word, french, &mut out).unwrap();
+        for _ in 0..bs {
+            d.field.pop();
+        }
+        d.field.push_str(&ins);
+        // (the take arms the hook for the next boundary key)
+        d.seq += 1;
+        d.hook.last_char_seq = d.seq;
+        d.hook.armed_seq = d.seq;
+    }
+
+    #[test]
+    fn punctuation_after_a_taken_suggestion_replaces_its_space() {
+        let mut d = Drive::new();
+        d.type_str("we went to sc");
+        take(&mut d, "school", false);
+        assert_eq!(d.field, "we went to school ");
+        d.type_str(". then");
+        assert_eq!(d.field, "we went to school. then");
+        assert_eq!(d.m.text(), d.field);
+        // a space or a letter: nothing special
+        let mut d = Drive::new();
+        d.type_str("we went to sc");
+        take(&mut d, "school", false);
+        d.type_str("now");
+        assert_eq!(d.field, "we went to school now");
+        // French keeps its space before ; : ! ?, not before . or ,
+        let mut d = Drive::new();
+        d.type_str("je vais à la pl");
+        take(&mut d, "plage", true);
+        d.type_str("!");
+        assert_eq!(d.field, "je vais à la plage !");
+        let mut d = Drive::new();
+        d.type_str("je vais à la pl");
+        take(&mut d, "plage", true);
+        d.type_str(",");
+        assert_eq!(d.field, "je vais à la plage,");
+        // English: ? goes against the word
+        let mut d = Drive::new();
+        d.type_str("so is it sc");
+        take(&mut d, "school", false);
+        d.type_str("?");
+        assert_eq!(d.field, "so is it school?");
     }
 }

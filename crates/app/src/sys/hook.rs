@@ -21,6 +21,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::core::Msg;
+use crate::settings::{CycleKeys, TakeKey};
 use crate::stats::STATS;
 use crate::sys::qpc;
 use crate::typing::{HookState, HookVerdict, hook_verdict, is_boundary_char};
@@ -57,6 +58,66 @@ pub static LAST_DOWN_SEQ: AtomicU64 = AtomicU64::new(0);
 /// Words in the suggestion on screen, and the highlighted one (Shift+Tab moves it).
 pub static SUGGEST_COUNT: AtomicU8 = AtomicU8::new(0);
 pub static SUGGEST_PICK: AtomicU8 = AtomicU8::new(0);
+/// The bubble's keys (settings): `TakeKey` in bits 0-1, `CycleKeys` in bits 2-3.
+static SUGGEST_KEYS: AtomicU8 = AtomicU8::new(0);
+
+/// What a key does to the suggestion on screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BubbleKey {
+    Take,
+    Next,
+    Prev,
+}
+
+/// The bubble's keys from the settings.
+pub fn set_suggest_keys(take: TakeKey, cycle: CycleKeys) {
+    let t = match take {
+        TakeKey::Tab => 0,
+        TakeKey::Right => 1,
+        TakeKey::TabOrRight => 2,
+    };
+    let c = match cycle {
+        CycleKeys::ShiftTab => 0,
+        CycleKeys::ShiftLeftRight => 1,
+        CycleKeys::ShiftUpDown => 2,
+        CycleKeys::Off => 3,
+    };
+    SUGGEST_KEYS.store(t | c << 2, Ordering::Release);
+}
+
+pub fn suggest_keys() -> (TakeKey, CycleKeys) {
+    let v = SUGGEST_KEYS.load(Ordering::Acquire);
+    let take = match v & 3 {
+        1 => TakeKey::Right,
+        2 => TakeKey::TabOrRight,
+        _ => TakeKey::Tab,
+    };
+    let cycle = match v >> 2 & 3 {
+        1 => CycleKeys::ShiftLeftRight,
+        2 => CycleKeys::ShiftUpDown,
+        3 => CycleKeys::Off,
+        _ => CycleKeys::ShiftTab,
+    };
+    (take, cycle)
+}
+
+/// What key `vk` (Shift held or not) does to a suggestion on screen with these keys; None: it
+/// is an ordinary key (it passes, and the bubble goes).
+pub fn bubble_key(vk: u32, shift: bool, take: TakeKey, cycle: CycleKeys) -> Option<BubbleKey> {
+    let v = VIRTUAL_KEY(vk as u16);
+    if shift {
+        match (cycle, v) {
+            (CycleKeys::ShiftTab, VK_TAB) | (CycleKeys::ShiftLeftRight, VK_RIGHT) | (CycleKeys::ShiftUpDown, VK_DOWN) => Some(BubbleKey::Next),
+            (CycleKeys::ShiftLeftRight, VK_LEFT) | (CycleKeys::ShiftUpDown, VK_UP) => Some(BubbleKey::Prev),
+            _ => None,
+        }
+    } else {
+        match (take, v) {
+            (TakeKey::Tab | TakeKey::TabOrRight, VK_TAB) | (TakeKey::Right | TakeKey::TabOrRight, VK_RIGHT) => Some(BubbleKey::Take),
+            _ => None,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -68,9 +129,9 @@ pub enum Kind {
     Boundary,
     /// Backspace swallowed to undo the last correction.
     Undo,
-    /// Tab swallowed to take the suggestion on screen.
+    /// Tab (or the chosen key) swallowed to take the suggestion on screen.
     Accept,
-    /// Shift+Tab swallowed: the highlight moved to the next word (`SUGGEST_PICK`).
+    /// Shift+Tab (or the chosen keys) swallowed: the highlight moved (`SUGGEST_PICK`).
     Cycle,
     /// Ctrl went down while a suggestion showed: take it down.
     Dismiss,
@@ -336,28 +397,37 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
         let backspace = vk == VK_BACK.0 as u32;
         let undo_armed = UNDO_ARMED.swap(false, Ordering::AcqRel) && qpc::ticks_to_us(t0 - UNDO_ARMED_AT.load(Ordering::Relaxed)) <= UNDO_WINDOW_US;
         let st = HookState { armed_seq: ARMED_SEQ.load(Ordering::Acquire), last_char_seq: LAST_CHAR_SEQ.load(Ordering::Relaxed), undo_armed, holding: false };
-        let tab = vk == VK_TAB.0 as u32;
-        if tab && mods.shift() && !replay && suggest != u64::MAX && suggest == prev_down && SUGGEST_COUNT.load(Ordering::Acquire) >= 2 {
-            // (the next word lights up; the suggestion stays armed for the key after this one)
-            let n = SUGGEST_COUNT.load(Ordering::Acquire);
-            let pick = (SUGGEST_PICK.load(Ordering::Acquire) + 1) % n;
-            SUGGEST_PICK.store(pick, Ordering::Release);
-            SUGGEST_SEQ.store(seq, Ordering::Release);
-            l.swallow_up = Some(vk);
-            ev.kind = Kind::Cycle;
-            push(ev);
-            swallow = true;
-            return;
-        }
-        if tab && !mods.shift() && !replay && suggest != u64::MAX && suggest == prev_down {
-            // (the suggestion is for the very key before this one)
-            l.swallow_up = Some(vk);
-            ARMED_SEQ.store(u64::MAX, Ordering::Relaxed);
-            start_hold(t0);
-            ev.kind = Kind::Accept;
-            push(ev);
-            swallow = true;
-            return;
+        let bubble = if !replay && suggest != u64::MAX && suggest == prev_down {
+            let (take, cycle) = suggest_keys();
+            bubble_key(vk, mods.shift(), take, cycle)
+        } else {
+            None
+        };
+        match bubble {
+            Some(dir @ (BubbleKey::Next | BubbleKey::Prev)) if SUGGEST_COUNT.load(Ordering::Acquire) >= 2 => {
+                // (another word lights up; the suggestion stays armed for the key after this one)
+                let n = SUGGEST_COUNT.load(Ordering::Acquire);
+                let at = SUGGEST_PICK.load(Ordering::Acquire);
+                let pick = if dir == BubbleKey::Next { (at + 1) % n } else { (at + n - 1) % n };
+                SUGGEST_PICK.store(pick, Ordering::Release);
+                SUGGEST_SEQ.store(seq, Ordering::Release);
+                l.swallow_up = Some(vk);
+                ev.kind = Kind::Cycle;
+                push(ev);
+                swallow = true;
+                return;
+            }
+            Some(BubbleKey::Take) => {
+                // (the suggestion is for the very key before this one)
+                l.swallow_up = Some(vk);
+                ARMED_SEQ.store(u64::MAX, Ordering::Relaxed);
+                start_hold(t0);
+                ev.kind = Kind::Accept;
+                push(ev);
+                swallow = true;
+                return;
+            }
+            _ => {}
         }
         match hook_verdict(&st, boundary, backspace, false, replay) {
             HookVerdict::SwallowBoundary => {
@@ -539,6 +609,13 @@ pub fn disarm() {
     ARMED_SEQ.store(u64::MAX, Ordering::Release);
 }
 
+/// A suggestion was just typed after the Tab with this sequence number: the next boundary key
+/// is swallowed (so punctuation can take the place of the space it added).
+pub fn arm_after_take(seq: u64) {
+    LAST_CHAR_SEQ.store(seq, Ordering::Release);
+    ARMED_SEQ.store(seq, Ordering::Release);
+}
+
 /// A suggestion of `count` words shows for the key with this sequence number (`u64::MAX`:
 /// none); the first is highlighted.
 pub fn arm_suggest(seq: u64, count: usize) {
@@ -551,4 +628,47 @@ pub fn arm_suggest(seq: u64, count: usize) {
 pub fn arm_undo(on: bool) {
     UNDO_ARMED_AT.store(qpc::now(), Ordering::Relaxed);
     UNDO_ARMED.store(on, Ordering::Release);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_bubble_keys_follow_the_settings() {
+        let (tab, right, left, up, down) = (VK_TAB.0 as u32, VK_RIGHT.0 as u32, VK_LEFT.0 as u32, VK_UP.0 as u32, VK_DOWN.0 as u32);
+        use BubbleKey::*;
+        // the defaults: Tab takes, Shift+Tab moves on, arrows are arrows
+        let (t, c) = (TakeKey::Tab, CycleKeys::ShiftTab);
+        assert_eq!(bubble_key(tab, false, t, c), Some(Take));
+        assert_eq!(bubble_key(tab, true, t, c), Some(Next));
+        assert_eq!(bubble_key(right, false, t, c), None);
+        assert_eq!(bubble_key(right, true, t, c), None);
+        // Right arrow takes; Shift+arrows go both ways
+        let (t, c) = (TakeKey::Right, CycleKeys::ShiftLeftRight);
+        assert_eq!(bubble_key(tab, false, t, c), None);
+        assert_eq!(bubble_key(tab, true, t, c), None);
+        assert_eq!(bubble_key(right, false, t, c), Some(Take));
+        assert_eq!(bubble_key(right, true, t, c), Some(Next));
+        assert_eq!(bubble_key(left, true, t, c), Some(Prev));
+        assert_eq!(bubble_key(left, false, t, c), None);
+        let (t, c) = (TakeKey::TabOrRight, CycleKeys::ShiftUpDown);
+        assert_eq!(bubble_key(tab, false, t, c), Some(Take));
+        assert_eq!(bubble_key(right, false, t, c), Some(Take));
+        assert_eq!(bubble_key(down, true, t, c), Some(Next));
+        assert_eq!(bubble_key(up, true, t, c), Some(Prev));
+        assert_eq!(bubble_key(down, false, t, c), None);
+        assert_eq!(bubble_key(tab, true, TakeKey::Tab, CycleKeys::Off), None);
+    }
+
+    #[test]
+    fn the_bubble_keys_survive_the_atomic() {
+        for t in [TakeKey::Tab, TakeKey::Right, TakeKey::TabOrRight] {
+            for c in [CycleKeys::ShiftTab, CycleKeys::ShiftLeftRight, CycleKeys::ShiftUpDown, CycleKeys::Off] {
+                set_suggest_keys(t, c);
+                assert_eq!(suggest_keys(), (t, c));
+            }
+        }
+        set_suggest_keys(TakeKey::Tab, CycleKeys::ShiftTab);
+    }
 }

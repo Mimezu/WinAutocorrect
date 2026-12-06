@@ -576,6 +576,7 @@ impl Engine {
                 Src::Accent => (Kind::Accent, Reason::AccentSkeleton),
                 Src::Doubled => (Kind::Typo, Reason::DoubledLetter),
                 Src::SymSpell if c.align.accents_only => (Kind::Accent, Reason::AccentSkeleton),
+                Src::SymSpell if c.dist >= 3 => (Kind::Typo, Reason::Distance3),
                 Src::SymSpell if c.dist >= 2 => (Kind::Typo, Reason::Distance2),
                 Src::SymSpell => (Kind::Typo, Reason::Distance1),
             };

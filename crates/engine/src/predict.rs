@@ -254,6 +254,16 @@ impl Engine {
         out
     }
 
+    /// The running P(French) of the text before the caret (the engine's estimate).
+    pub fn p_french(&self, before: &str, p_fr_prior: Option<f32>, layout: Layout) -> f32 {
+        let p = &self.params;
+        let prior = p_fr_prior.unwrap_or(match layout {
+            Layout::Azerty => p.lang_prior_azerty,
+            _ => p.lang_prior_us,
+        });
+        lang::analyse(before, &self.data.lexicon, p, prior, &self.abbreviations).p_fr
+    }
+
     /// The word as it would be typed here: the dictionary casing (Paris), the typed prefix's
     /// casing (PROD -> PRODUCTION, Prod -> Production), a sentence capital.
     fn cased(&self, lower_word: &str, id: Option<u32>, prefix: &str, sentence_start: bool) -> String {
