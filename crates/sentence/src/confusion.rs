@@ -29,9 +29,25 @@ pub enum Kind {
     Spelling,
     /// a frequent word one edit from a rare one: tha -> that
     RareWord,
+    /// English number or person, the -s: two dog -> dogs, the dogs barks -> bark, is -> are
+    Number,
+    /// another form of an English verb: yesterday I walk -> walked, has finish -> finished
+    VerbForm,
+    /// French number, the silent -s / -x: les enfant -> enfants, ils sont content -> contents
+    Accord,
+    /// French gender (and gender with number): elle est petit -> petite, allé -> allée. Its own
+    /// kind: who is spoken of is often not in the sentence, so the model needs to be surer
+    Gender,
+    /// French verb person: ils mange -> mangent, je fait -> fais, vous manger -> mangez
+    Conjugation,
 }
 
 impl Kind {
+    /// Another form of the typed word (`family.rs`): judged by the family rule of `review.rs`.
+    pub fn is_family(self) -> bool {
+        matches!(self, Kind::Number | Kind::VerbForm | Kind::Accord | Kind::Gender | Kind::Conjugation)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Kind::Set => "set",
@@ -40,6 +56,11 @@ impl Kind {
             Kind::Participle => "participle",
             Kind::Spelling => "spelling",
             Kind::RareWord => "rare-word",
+            Kind::Number => "number",
+            Kind::VerbForm => "verb-form",
+            Kind::Accord => "accord",
+            Kind::Gender => "gender",
+            Kind::Conjugation => "conjugation",
         }
     }
 }

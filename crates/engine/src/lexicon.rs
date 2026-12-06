@@ -319,6 +319,20 @@ impl Lexicon {
         self.map.stream()
     }
 
+    /// The (form, id) pairs whose form starts with `lower_prefix`, in order.
+    pub fn prefix_stream(&self, lower_prefix: &str) -> fst::map::Stream<'_> {
+        let lo = lower_prefix.as_bytes().to_vec();
+        let mut hi = lo.clone();
+        // (UTF-8 never holds 0xFF, so the last byte can always go up by one)
+        if let Some(b) = hi.last_mut() {
+            *b += 1;
+        }
+        if lo.is_empty() {
+            return self.map.stream();
+        }
+        fst::IntoStreamer::into_stream(self.map.range().ge(lo).lt(hi))
+    }
+
     /// The raw fst bytes (build time: written to disk).
     pub fn fst_bytes(&self) -> &[u8] {
         self.map.as_fst().as_bytes()

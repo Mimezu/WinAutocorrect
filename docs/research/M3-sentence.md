@@ -3,6 +3,12 @@
 Date: 2026-12-06. Crate: `crates/sentence` (library + the bench `sent-eval`). Test set:
 `data/eval/sentence_{en,fr}.tsv`. Nothing in `crates/engine` or `crates/app` was changed.
 
+**Later the same day: docs/research/M3b-grammar.md** added the grammar side (the other forms of a
+word as alternatives: dog / dogs, walk / walked, petit / petite, mange / mangent), a line of text
+the model reads first, and new numbers for every row below (French homophones 56 % → 76 %,
+French false changes 0.88 → 0.29 per 1,000, English 0 → 0.38). The design and the tables of this
+file stand; where M3b changed a value it says so there.
+
 What it is: the engine decides each word alone when Space is pressed, with one word of context.
 The second look re-reads a word a moment later, once the two next words exist, and lets a local
 language model (Qwen3-0.6B Q8 through llama.cpp) choose between the word as typed and a short
@@ -183,7 +189,8 @@ Does not work, or not yet:
   non-words (`yu`, `fo`, `qe`: gate `Short`), never a two-letter target (`ikn` → `in`, `bne` →
   `be`), and only accent readings in French text.
 - **Agreement sees one pattern**: pronoun + verb, adjacent. `the dogs barks`, `it never start`
-  and French agreement (`les enfant`) are out of reach of a candidate table.
+  and French agreement (`les enfant`) are out of reach of a candidate table. (Now offered as
+  inflection families: M3b-grammar.md.)
 - **The first word of a text** has no left context; the first-word decisions were right 8 times
   in 10 on dev against 217 in 218 elsewhere.
 - **Unknown lowercase words that are right** (slang, jargon) are the untested risk: the public

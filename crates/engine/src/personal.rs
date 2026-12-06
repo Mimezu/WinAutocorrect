@@ -431,6 +431,13 @@ impl Personal {
         s.accepts_at = now;
     }
 
+    /// The user turned a correction down without keeping what they typed (they undid it, then
+    /// edited the word): only the pair stops for this session. Nothing is counted and the typed
+    /// word is not protected (it was a typo too).
+    pub fn suppress_for_session(&mut self, typed: &str, corrected: &str) {
+        self.session_suppressed.insert((lc(typed), lc(corrected)));
+    }
+
     /// The user fixed `typed` into `intended` themselves (02 §3.1).
     pub fn on_self_correction(&mut self, typed: &str, intended: &str, now: u64, p: &Params) {
         let key = (lc(typed), lc(intended));

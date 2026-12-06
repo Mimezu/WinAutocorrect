@@ -85,11 +85,16 @@ pub struct LlamaConfig {
     pub threads: i32,
     /// One pass for all variants (false: one pass per variant, the slow reference path).
     pub batched: bool,
+    /// Layers given to a GPU backend when the DLL folder has one (`ggml-vulkan.dll`). None: the
+    /// library's default (all of them); Some(0): the CPU, whatever the folder holds.
+    pub gpu_layers: Option<i32>,
+    /// Let llama.cpp write its own log to stderr (which backend and device it uses).
+    pub verbose: bool,
 }
 
 impl LlamaConfig {
     pub fn new(dll_dir: impl Into<PathBuf>, model: impl Into<PathBuf>) -> LlamaConfig {
-        LlamaConfig { dll_dir: dll_dir.into(), model: model.into(), n_ctx: 512, max_variants: 8, threads: 8, batched: true }
+        LlamaConfig { dll_dir: dll_dir.into(), model: model.into(), n_ctx: 512, max_variants: 8, threads: 8, batched: true, gpu_layers: None, verbose: false }
     }
 }
 
@@ -185,6 +190,7 @@ unsafe extern "C" fn quiet_log(_level: i32, _text: *const c_char, _user: *mut c_
 
 /// Offsets inside `llama_context_params` (llama.h of the build this was written against;
 /// `Llama::load` checks every one of them against the context's getters and refuses a mismatch).
+const MODEL_N_GPU_LAYERS: usize = 16;
 const CTX_N_CTX: usize = 0;
 const CTX_N_BATCH: usize = 4;
 const CTX_N_UBATCH: usize = 8;
@@ -261,11 +267,22 @@ impl Llama {
         // backends loaded from the DLL folder, parameter blocks filled by the library itself
         // (the blocks are larger than any version's struct), pointers checked before use.
         let (model, ctx, unified) = unsafe {
-            (api.log_set)(Some(quiet_log), std::ptr::null_mut());
+            if !cfg.verbose {
+                (api.log_set)(Some(quiet_log), std::ptr::null_mut());
+            }
             load_backends(dir_c.as_ptr());
             (api.backend_init)();
             let mut mp = ParamBlock([0; 1024]);
             (api.model_default_params)(&mut mp);
+            if let Some(n) = cfg.gpu_layers {
+                // (n_gpu_layers follows two pointers; written only where the library's default
+                // stands: 999 in older builds, -1 "all" in newer ones)
+                let now = i32::from_le_bytes([mp.0[MODEL_N_GPU_LAYERS], mp.0[MODEL_N_GPU_LAYERS + 1], mp.0[MODEL_N_GPU_LAYERS + 2], mp.0[MODEL_N_GPU_LAYERS + 3]]);
+                if now != 999 && now != -1 {
+                    return Err(format!("llama.dll does not have the model parameter layout this crate was written for (n_gpu_layers reads {now})"));
+                }
+                mp.0[MODEL_N_GPU_LAYERS..MODEL_N_GPU_LAYERS + 4].copy_from_slice(&n.to_le_bytes());
+            }
             let model = (api.model_load_from_file)(model_c.as_ptr(), &mp);
             if model.is_null() {
                 return Err(format!("cannot load the model {}", cfg.model.display()));

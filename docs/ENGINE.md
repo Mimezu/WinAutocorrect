@@ -127,6 +127,7 @@ are `tau_base`, `k_protect`, `w_bias`, `margin_runner_up`, `log_p_unknown`, `lam
 |---|---|
 | User list (`dictionary.txt`) | `word` (never correct), `Word!` (always this casing), `typed => intended`, `#` comments. `load_user_list` / `user_list_text` keep comments and unknown lines |
 | Learned store | One tab-separated record per line, tagged `W` word, `P` pair, `S` sightings, `A` app word, `G` group; `learned_text` / `load_learned` |
+| Undo then edit | The app calls `on_reject` at the undo (the pair stops for the session, nothing counted, the typed word not protected) and `on_revert` only once the restored word is kept (the next word starts with it untouched). Edited instead: `on_self_correction(typed, what the user wrote)`, a decaying prior like accepts (app `typing.rs`, `PendingRevert`) |
 | Reverts | `on_revert`: 1 → the pair is suppressed for the session and the typed word joins the session lexicon; `reverts_to_learn` (2) → permanent "keep as typed" (`Source::Reverted`). A casing-only revert stores the casing at once. Reverts never decay |
 | Accepts | `on_correction` (the app calls it once the correction stood past the next boundary): decayed count, half-life 60 days, a prior for the edit model |
 | Confident use (off) | **Off since 2026-12-06** (`learn_from_typing` = false, the user's decision: only an undone correction teaches a word; their own `tyo`, typed fast four times, had been learned). With it off, `on_word_typed` does nothing and `on_session_start` drops `Source::ConfidentUse` words, sightings and app words (`Personal::forget_typed`); the M1 scores did not move. With it on: `on_word_typed` for an unknown word typed with no Backspace and no pause > 1.5 s: 3 sightings across 2+ sessions, or 5 in one, promote it (`Source::ConfidentUse`); ≥ 80 % one casing with inner capitals or all caps → forced casing. One sighting already protects (+1.5 log-odds), two make the word untouchable for the session |
@@ -168,3 +169,28 @@ max. `--json`, `--dump-errors N`, `--dump-misses N`, `--only NAME`, `--param`, `
 `--tune [passes] --random [draws] --write-params f.json`. The tuner maximises recall(d1, 4+) + 0.2·recall
 minus heavy penalties for every target of SPEC §5 missed (`eval::objective`); the personal model is
 reset per file and per name row so no run learns the test set.
+
+## 9. Suggestions (`predict.rs`, `phrases.rs`)
+
+`Engine::suggest(before, prefix, app, p_fr_prior, layout, n)`: up to `n` words for the caret.
+- **Completion** (`prefix` of 2+ letters): every lexicon word with that prefix (an fst range,
+  at most 40 000 read), skipping `nosuggest` and abbreviations, and proper names unless the
+  prefix has a capital. Each is scored by the bigram mixture `lm_logp(word | previous word)` and
+  normalised over all of them, the typed word itself included (so `in` does not become
+  `information`). Kept: words that add 2+ letters.
+- **Next word** (empty prefix): the 3 000 most frequent suggestible words (built once, ~40 ms),
+  scored by `exp(lm_logp)`.
+- **The user's phrases** (`Phrases`): the followers of "previous two words", else of "previous
+  word", in the app's table and in the global one, filtered by the prefix. Mixed as
+  P = a·P_app + g·P_global + (1 − a − g)·P_lm with a = 0.75·n_app/(n_app + 2) and
+  g = (1 − a)·0.7·n_global/(n_global + 2) (n = counts seen in that context).
+- Shown when the best reaches `suggest_min_p` (0.30; `suggest_next_min_p` for a next word),
+  alternatives from `suggest_alt_min_p` (0.06). Casing: the dictionary's (Paris), the prefix's
+  (PROD -> PRODUCTION, Prod -> Production), a sentence capital for a next word.
+- Cost on the real data: 0.1 to 1.6 ms per call.
+
+`Engine::learn_phrases(text, sentence_start, app)`: runs of known words (lexicon, or the user's
+own) in finished text; an unknown word, a number or punctuation ends a run, a sentence end
+starts the next one with `^`. Each run counts (a b) -> c and b -> c in the global table and in
+the app's. Caps: 8 followers per context, 30 000 contexts globally, 8 000 per app, 40 apps (the
+least used go first). Correction never reads these tables.

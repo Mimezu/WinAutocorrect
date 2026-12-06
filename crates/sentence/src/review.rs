@@ -15,6 +15,7 @@ use engine::keyboard::KeyboardModel;
 
 use crate::candidates::{Candidate, CandidateParams, Env, Proposal, Skip, propose};
 use crate::confusion::{Confusions, Kind};
+use crate::family::Families;
 use crate::llm::{Lm, Token};
 use crate::words::{Word, split};
 
@@ -34,6 +35,10 @@ pub struct Fix {
     pub end: usize,
 }
 
+/// What the model reads before the user's text (docs/research/M3b-grammar.md §3).
+pub const PREAMBLE_EN: &str = "Here is a text written in correct English, with perfect grammar and spelling.\n\n";
+pub const PREAMBLE_FR: &str = "Voici un texte écrit dans un français correct, sans aucune faute de grammaire ni d'orthographe.\n\n";
+
 /// The decision thresholds (natural-log units: 2.3 is 10:1, 4.6 is 100:1).
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -50,6 +55,21 @@ pub struct Config {
     pub margin_participle: f32,
     pub margin_spelling: f32,
     pub margin_rare: f32,
+    /// The inflection families (`family.rs`): English -s, English verb forms, French gender
+    /// and number, French verb persons.
+    pub margin_number: f32,
+    pub margin_verb_form: f32,
+    pub margin_accord: f32,
+    pub margin_gender: f32,
+    pub margin_conjugation: f32,
+    /// Taken off the score of an English verb-form alternative (`Kind::VerbForm`) before the
+    /// alternatives are compared: changing the tense changes what is said, so the form that
+    /// only fixes number or person (was for were) goes first, and "is" needs a real lead.
+    pub tense_penalty: f32,
+    /// A family form must also win at the word itself, read with the text before it only, by
+    /// this much: what a form must agree with (determiner, subject, auxiliary) comes before it.
+    /// When only the words after it speak ("the dogs barks": dog?), they are the ones to look at.
+    pub own_min: f32,
     /// Added margin per unit of the engine's protection score (spelling only).
     pub k_protect: f32,
     /// The winner must beat the next alternative by this much (more for a spelling candidate:
@@ -59,6 +79,11 @@ pub struct Config {
     pub runner_up_spelling: f32,
     /// Weight of the keyboard cost of a spelling candidate.
     pub w_cost: f32,
+    /// Text the model reads before the user's text, by the language of the word looked at
+    /// (empty: nothing). It says what kind of text follows: carefully written, so a form that
+    /// does not agree is a surprise.
+    pub preamble_en: String,
+    pub preamble_fr: String,
     pub candidates: CandidateParams,
 }
 
@@ -74,10 +99,19 @@ impl Default for Config {
             margin_participle: 4.0,
             margin_spelling: 8.0,
             margin_rare: 6.0,
+            margin_number: 5.0,
+            margin_verb_form: 3.0,
+            margin_accord: 5.0,
+            margin_gender: 9.0,
+            margin_conjugation: 5.0,
+            tense_penalty: 3.0,
+            own_min: 3.0,
             k_protect: 8.0,
             runner_up: 1.5,
             runner_up_spelling: 3.0,
             w_cost: 1.0,
+            preamble_en: PREAMBLE_EN.to_string(),
+            preamble_fr: PREAMBLE_FR.to_string(),
             candidates: CandidateParams::default(),
         }
     }
@@ -92,6 +126,11 @@ impl Config {
             Kind::Participle => self.margin_participle,
             Kind::Spelling => self.margin_spelling,
             Kind::RareWord => self.margin_rare,
+            Kind::Number => self.margin_number,
+            Kind::VerbForm => self.margin_verb_form,
+            Kind::Accord => self.margin_accord,
+            Kind::Gender => self.margin_gender,
+            Kind::Conjugation => self.margin_conjugation,
         }
     }
 
@@ -107,6 +146,28 @@ impl Config {
             "margin_participle" => self.margin_participle = value,
             "margin_spelling" => self.margin_spelling = value,
             "margin_rare" => self.margin_rare = value,
+            "margin_number" => self.margin_number = value,
+            "margin_verb_form" => self.margin_verb_form = value,
+            "margin_accord" => self.margin_accord = value,
+            "margin_gender" => self.margin_gender = value,
+            "tense_penalty" => self.tense_penalty = value,
+            "preamble" if value == 0.0 => {
+                self.preamble_en.clear();
+                self.preamble_fr.clear();
+            }
+            "margin_conjugation" => self.margin_conjugation = value,
+            "own_min" => self.own_min = value,
+            "family_en" => self.candidates.family_en = value != 0.0,
+            "family_fr" => self.candidates.family_fr = value != 0.0,
+            "family" => {
+                self.candidates.family_en = value != 0.0;
+                self.candidates.family_fr = value != 0.0;
+            }
+            "family_max" => self.candidates.family_max = value as usize,
+            "family_min_fpm" => self.candidates.family_min_fpm = value,
+            "family_min_fpm_fr" => self.candidates.family_min_fpm_fr = value,
+            "article" => self.candidates.article = value != 0.0,
+            "french" => self.candidates.french = value != 0.0,
             "k_protect" => self.k_protect = value,
             "runner_up" => self.runner_up = value,
             "runner_up_spelling" => self.runner_up_spelling = value,
@@ -126,11 +187,18 @@ impl Config {
 /// The decision over scored alternatives: `typed` is the log-probability of the text as typed,
 /// `scores[i]` that of candidate `i`. Returns the winner and its margin above the threshold.
 pub fn decide(cfg: &Config, typed: f32, cands: &[Candidate], scores: &[f32], protect: f32) -> Option<(usize, f32)> {
+    decide_split(cfg, typed, cands, scores, protect, None)
+}
+
+/// `decide`, with `own[i]`: how much candidate `i` beats the typed word at the word itself,
+/// before the words after it are read (None: not measured). A family form (`Kind::is_family`)
+/// that wins only through the words after it changes nothing.
+pub fn decide_split(cfg: &Config, typed: f32, cands: &[Candidate], scores: &[f32], protect: f32, own: Option<&[f32]>) -> Option<(usize, f32)> {
     let mut best: Option<(usize, f32)> = None;
     let mut second = f32::NEG_INFINITY;
     for (i, c) in cands.iter().enumerate() {
         let Some(&s) = scores.get(i) else { break };
-        let adj = s - cfg.w_cost * c.cost;
+        let adj = s - cfg.w_cost * c.cost - if c.kind == Kind::VerbForm { cfg.tense_penalty } else { 0.0 };
         match best {
             Some((_, b)) if adj <= b => second = second.max(adj),
             Some((_, b)) => {
@@ -146,6 +214,12 @@ pub fn decide(cfg: &Config, typed: f32, cands: &[Candidate], scores: &[f32], pro
     let over = adj - typed - need;
     let lead = if matches!(kind, Kind::Spelling | Kind::RareWord) { cfg.runner_up_spelling } else { cfg.runner_up };
     if !over.is_finite() || over < 0.0 || adj - second < lead {
+        return None;
+    }
+    if kind.is_family()
+        && let Some(own) = own.and_then(|o| o.get(i))
+        && *own < cfg.own_min
+    {
         return None;
     }
     Some((i, over))
@@ -215,6 +289,8 @@ pub struct Look {
     /// Log-probability of the typed text and of each candidate (word + right context).
     pub typed_score: f32,
     pub scores: Vec<f32>,
+    /// Per candidate: its lead over the typed word at the word itself (text before it only).
+    pub own: Vec<f32>,
     pub protect: f32,
     pub chosen: Option<usize>,
     /// Tokens sent to the model for this look.
@@ -225,6 +301,7 @@ pub struct Look {
 pub struct Reviewer<L: Lm> {
     lm: L,
     table: Confusions,
+    families: Families,
     cfg: Config,
     kb: Option<(engine::Layout, KeyboardModel)>,
     /// Every look of the last `review` call (cleared at each call).
@@ -235,7 +312,7 @@ pub struct Reviewer<L: Lm> {
 
 impl<L: Lm> Reviewer<L> {
     pub fn new(lm: L, cfg: Config) -> Reviewer<L> {
-        Reviewer { lm, table: Confusions::shipped(), cfg, kb: None, looks: Vec::new(), skips: Vec::new() }
+        Reviewer { lm, table: Confusions::shipped(), families: Families::shipped(), cfg, kb: None, looks: Vec::new(), skips: Vec::new() }
     }
 
     pub fn config(&self) -> &Config {
@@ -300,7 +377,7 @@ impl<L: Lm> Reviewer<L> {
             self.kb = Some((env.layout, KeyboardModel::new(env.layout, engine.params())));
         }
         let kb = &self.kb.as_ref()?.1;
-        let Proposal { candidates, protect, .. } = match propose(engine, &self.table, kb, &self.cfg.candidates, text, words, i, env) {
+        let Proposal { candidates, protect, p_fr, .. } = match propose(engine, &self.table, &self.families, kb, &self.cfg.candidates, text, words, i, env) {
             Ok(p) => p,
             Err(skip) => {
                 self.skips.push((i, skip));
@@ -313,6 +390,10 @@ impl<L: Lm> Reviewer<L> {
         // the prefix ends where the previous word ends; the variant starts with the space
         let cut = if i > first { words[i - 1].end } else { w.start };
         let mut prefix: Vec<Token> = vec![self.lm.start_token()];
+        let preamble = if p_fr >= self.cfg.candidates.fr_min_p { &self.cfg.preamble_fr } else { &self.cfg.preamble_en };
+        if !preamble.is_empty() {
+            prefix.extend(self.lm.tokenize(preamble));
+        }
         prefix.extend(self.lm.tokenize(&text[words[first].start..cut]));
         let variant = |core: &str| format!("{}{}{}", &text[cut..w.core_start], core, &text[w.core_end..end]);
         let mut variants: Vec<Vec<Token>> = Vec::with_capacity(candidates.len() + 1);
@@ -324,9 +405,17 @@ impl<L: Lm> Reviewer<L> {
         let rows = self.lm.score(&prefix, &variants).ok()?;
         let totals: Vec<f32> = rows.iter().map(|r| r.iter().sum()).collect();
         let (typed_score, scores) = totals.split_first()?;
-        let chosen = decide(&self.cfg, *typed_score, &candidates, scores, protect);
+        // the part of each score that belongs to the word itself: its first `n` tokens, when
+        // the variant's tokens start with the tokens of the word alone (else: the whole score)
+        let own_score = |k: usize, core: &str| -> f32 {
+            let alone = self.lm.tokenize(&format!("{}{}", &text[cut..w.core_start], core));
+            if alone.len() <= variants[k].len() && variants[k][..alone.len()] == alone[..] { rows[k][..alone.len()].iter().sum() } else { totals[k] }
+        };
+        let typed_own = own_score(0, w.core(text));
+        let own: Vec<f32> = candidates.iter().enumerate().map(|(k, c)| own_score(k + 1, &c.to) - typed_own).collect();
+        let chosen = decide_split(&self.cfg, *typed_score, &candidates, scores, protect, Some(&own));
         let result = chosen.map(|(k, over)| (candidates[k].to.clone(), candidates[k].kind, over));
-        self.looks.push(Look { word_index: i, typed: w.core(text).to_string(), candidates, typed_score: *typed_score, scores: scores.to_vec(), protect, chosen: chosen.map(|c| c.0), tokens });
+        self.looks.push(Look { word_index: i, typed: w.core(text).to_string(), candidates, typed_score: *typed_score, scores: scores.to_vec(), own, protect, chosen: chosen.map(|c| c.0), tokens });
         result
     }
 }
@@ -379,6 +468,31 @@ mod tests {
         let c = [cand("throne", Kind::Spelling, 1.0)];
         assert!(decide(&cfg, -22.0, &c, &[-10.0], 0.0).is_some());
         assert!(decide(&cfg, -22.0, &c, &[-10.0], 0.4).is_none());
+    }
+
+    #[test]
+    fn a_family_form_must_win_at_the_word_itself() {
+        let cfg = Config::default();
+        let c = [cand("dog", Kind::Number, 0.0)];
+        // "the dogs barks": dog wins by 8 with the words after it, by nothing before them
+        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, Some(&[0.2])), None);
+        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, Some(&[cfg.own_min + 0.1])).map(|g| g.0), Some(0));
+        // not measured: the whole score decides
+        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, None).map(|g| g.0), Some(0));
+        // the other kinds are read with both sides, as before
+        let c = [cand("there", Kind::Set, 0.0)];
+        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, Some(&[-1.0])).map(|g| g.0), Some(0));
+    }
+
+    #[test]
+    fn the_form_that_keeps_the_tense_goes_first() {
+        let cfg = Config::default();
+        // "the dogs was": the model likes "is" a little more than "were"; "were" keeps the tense
+        let c = [cand("were", Kind::Number, 0.0), cand("is", Kind::VerbForm, 0.0)];
+        assert_eq!(decide(&cfg, -20.0, &c, &[-11.0, -10.0], 0.0).map(|g| g.0), Some(0));
+        // a tense change wins when it leads by more than the penalty and the runner-up margin
+        assert_eq!(decide(&cfg, -20.0, &c, &[-11.0, -6.0], 0.0).map(|g| g.0), Some(1));
+        assert_eq!(decide(&cfg, -20.0, &c, &[-11.0, -8.0], 0.0), None);
     }
 
     #[test]

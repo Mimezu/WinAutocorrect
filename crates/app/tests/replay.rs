@@ -349,6 +349,9 @@ impl Sim {
                     }
                     // (the sentence model is not in the replay)
                     Learn::SentenceRevert(_) => {}
+                    Learn::Reject { typed, corrected } => self.engine.on_reject(&typed, &corrected),
+                    Learn::SelfCorrection { typed, intended } => self.engine.on_self_correction(&typed, &intended),
+                    Learn::Phrase { text, start, app } => self.engine.learn_phrases(&text, start, app.as_deref()),
                 },
             }
         }
@@ -434,15 +437,17 @@ fn backspace_right_after_a_correction_restores_the_word_and_two_reverts_make_it_
     s.type_str("\u{8}");
     assert_eq!(s.text(), "teh ", "exactly what was typed, space included");
     assert_eq!(s.undos, 1);
-    assert_eq!(s.reverts, vec![RevertOutcome::Session]);
+    // (counted once the word is kept: when the next word starts)
+    assert!(s.reverts.is_empty());
     // the same session: the pair is suppressed, the word stays
     s.type_str("teh ");
+    assert_eq!(s.reverts, vec![RevertOutcome::Session]);
     assert_eq!(s.text(), "teh teh ");
     assert_eq!(s.corrections.len(), 1);
-    // a new session: corrected again, reverted again: permanent
+    // a new session: corrected again, reverted again and kept: permanent
     s.new_session();
-    s.type_str("teh \u{8}");
-    assert_eq!(s.text(), "teh ");
+    s.type_str("teh \u{8}x");
+    assert_eq!(s.text(), "teh x");
     assert_eq!(s.reverts.last(), Some(&RevertOutcome::Learned("teh".into())));
     s.new_session();
     s.type_str("teh ");
@@ -535,4 +540,26 @@ fn names_typed_before_are_never_touched() {
     s.type_str("hello Veyrith ");
     assert!(s.text().ends_with("Veyrith "), "{} then {}", first, s.text());
     assert!(s.corrections.iter().all(|(t, _)| t != "Veyrith"), "{:?}", s.corrections);
+}
+
+#[test]
+fn an_undo_followed_by_a_hand_fix_learns_only_the_hand_fix() {
+    // the user's case: a typo, a wrong correction, Backspace, then the word written by hand
+    let mut s = sim!();
+    for _ in 0..3 {
+        s.new_session();
+        s.type_str("teh ");
+        assert_eq!(s.text(), "The ");
+        // undo, delete the space and two letters, write "tea"
+        s.type_str("\u{8}\u{8}\u{8}\u{8}ea ");
+        assert_eq!(s.text(), "Tea ", "the sentence capital is the engine's");
+        s.type_str("now ");
+    }
+    assert!(s.reverts.is_empty(), "never a 'keep as typed'");
+    assert!(!s.engine.personal().is_user_or_learned_word("teh"), "the typo is not learned as a word");
+    assert!(s.engine.personal().pair_stats("teh", "tea").is_some_and(|p| p.self_corrections > 0.0));
+    // "the" was never marked wrong: a new session corrects to a word again
+    s.new_session();
+    s.type_str("teh ");
+    assert_ne!(s.text(), "teh ");
 }

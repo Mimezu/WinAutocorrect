@@ -3,6 +3,7 @@
 //! it was copied from (spikes/keys, spikes/context, Mosaic, WowHelper).
 
 pub mod autostart;
+pub mod bubble;
 pub mod context;
 pub mod download;
 pub mod notice;

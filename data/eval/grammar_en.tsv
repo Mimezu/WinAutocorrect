@@ -1,0 +1,346 @@
+# WinAutocorrect grammar test set, built by `sent-eval --build` (crates/sentence, docs/research/M3b-grammar.md).
+# The sentences of sentence_*.tsv (Tatoeba, CC BY 2.0 FR; see sentence_ATTRIBUTION.md), each with one word put in
+# another form of itself by the program: agreement, number, tense, participle. Same three columns and tags.
+id=gen-0001;lang=en;type=en-sva;word=3;split=dev	Staying in love are something special.	Staying in love is something special.
+id=gen-0002;lang=en;type=en-sva;word=3;split=test	The towel rack are ready to install.	The towel rack is ready to install.
+id=gen-0003;lang=en;type=en-sva;word=6;split=test	His score on the English test are quite satisfactory.	His score on the English test is quite satisfactory.
+id=gen-0004;lang=en;type=en-sva;word=3;split=test	These potato chips is a bit too salty.	These potato chips are a bit too salty.
+id=gen-0005;lang=en;type=en-sva;word=4;split=dev	The movie we saw were in French.	The movie we saw was in French.
+id=gen-0006;lang=en;type=en-sva;word=1;split=dev	Pity are akin to love.	Pity is akin to love.
+id=gen-0007;lang=en;type=en-sva;word=6;split=dev	The day when we first met were a rainy day.	The day when we first met was a rainy day.
+id=gen-0008;lang=en;type=en-sva;word=1;split=dev	Today are certainly a pleasant day.	Today is certainly a pleasant day.
+id=gen-0009;lang=en;type=en-sva;word=1;split=test	This are the obvious solution.	This is the obvious solution.
+id=gen-0010;lang=en;type=en-sva;word=3;split=dev	How many counties is there in Florida?	How many counties are there in Florida?
+id=gen-0011;lang=en;type=en-sva;word=2;split=test	The bank were held	The bank was held
+id=gen-0012;lang=en;type=en-sva;word=2;split=test	Elon Musk want a slave labor colony on Mars, free from the constraints of any country's laws.	Elon Musk wants a slave labor colony on Mars, free from the constraints of any country's laws.
+id=gen-0013;lang=en;type=en-sva;word=2;split=dev	The Earth are under	The Earth is under
+id=gen-0014;lang=en;type=en-sva;word=2;split=test	The fan are set incorrectly.	The fan is set incorrectly.
+id=gen-0015;lang=en;type=en-sva;word=2;split=dev	That job were really difficult.	That job was really difficult.
+id=gen-0016;lang=en;type=en-sva;word=2;split=dev	Benedito's research have been recognized with awards and honors.	Benedito's research has been recognized with awards and honors.
+id=gen-0017;lang=en;type=en-sva;word=1;split=test	Fred were thrilled to buy the car.	Fred was thrilled to buy the car.
+id=gen-0018;lang=en;type=en-sva;word=2;split=test	Vinyl records is popular with fans of all ages.	Vinyl records are popular with fans of all ages.
+id=gen-0019;lang=en;type=en-sva;word=3;split=dev	Who and who is classmates?	Who and who are classmates?
+id=gen-0020;lang=en;type=en-sva;word=2;split=test	Market Square are the historic centre of the city.	Market Square is the historic centre of the city.
+id=gen-0021;lang=en;type=en-sva;word=4;split=dev	I didn't know what were wrong.	I didn't know what was wrong.
+id=gen-0022;lang=en;type=en-sva;word=2;split=test	How hot are too hot to go outside?	How hot is too hot to go outside?
+id=gen-0023;lang=en;type=en-sva;word=4;split=dev	A lot of children lives from hand to mouth	A lot of children live from hand to mouth
+id=gen-0024;lang=en;type=en-sva;word=2;split=dev	What time do the train get in?	What time does the train get in?
+id=gen-0025;lang=en;type=en-sva;word=1;split=test	Why are no one here?	Why is no one here?
+id=gen-0026;lang=en;type=en-sva;word=1;split=dev	Algeria are moving slowly but surely	Algeria is moving slowly but surely
+id=gen-0027;lang=en;type=en-sva;word=1;split=test	Michael were shaking so badly it was hard for him to dial.	Michael was shaking so badly it was hard for him to dial.
+id=gen-0028;lang=en;type=en-sva;word=3;split=dev	I think now are the right	I think now is the right
+id=gen-0029;lang=en;type=en-sva;word=2;split=test	My wife are going	My wife is going
+id=gen-0030;lang=en;type=en-sva;word=2;split=test	Our father go to work by car.	Our father goes to work by car.
+id=gen-0031;lang=en;type=en-sva;word=2;split=test	The problem are not so much the cost	The problem is not so much the cost
+id=gen-0032;lang=en;type=en-sva;word=1;split=test	Dragonflies was flying over the water.	Dragonflies were flying over the water.
+id=gen-0033;lang=en;type=en-sva;word=1;split=dev	Why doesn't we have a look inside?	Why don't we have a look inside?
+id=gen-0034;lang=en;type=en-sva;word=1;split=test	Why doesn't we go cycling?	Why don't we go cycling?
+id=gen-0035;lang=en;type=en-sva;word=1;split=dev	Robert were specifically chosen because of his illness.	Robert was specifically chosen because of his illness.
+id=gen-0036;lang=en;type=en-sva;word=5;split=test	Do you think this lake are frozen enough for skating?	Do you think this lake is frozen enough for skating?
+id=gen-0037;lang=en;type=en-sva;word=1;split=dev	Why doesn't you go to bed?	Why don't you go to bed?
+id=gen-0038;lang=en;type=en-sva;word=1;split=test	God continue to give me hope.	God continues to give me hope.
+id=gen-0039;lang=en;type=en-sva;word=1;split=dev	English don't suit rich people.	English doesn't suit rich people.
+id=gen-0040;lang=en;type=en-sva;word=1;split=dev	What is the options available to Algeria?	What are the options available to Algeria?
+id=gen-0041;lang=en;type=en-sva;word=1;split=test	Who do not have two-thirds of his day for himself, is a slave.	Who does not have two-thirds of his day for himself, is a slave.
+id=gen-0042;lang=en;type=en-sva;word=4;split=test	My sleep at night are not very deep.	My sleep at night is not very deep.
+id=gen-0043;lang=en;type=en-sva;word=1;split=dev	When are the next bus to Boston?	When is the next bus to Boston?
+id=gen-0044;lang=en;type=en-sva;word=1;split=dev	Marriage are one thing and love	Marriage is one thing and love
+id=gen-0045;lang=en;type=en-sva;word=12;split=test	The term 'greenhouse effect' is often used when people talk about global change of climate nowadays.	The term 'greenhouse effect' is often used when people talk about global changes of climate nowadays.
+id=gen-0046;lang=en;type=en-sva;word=4;split=test	Read such books as is useful to you.	Read such books as are useful to you.
+id=gen-0047;lang=en;type=en-sva;word=2;split=dev	The stone shine in the water.	The stone shines in the water.
+id=gen-0048;lang=en;type=en-sva;word=3;split=test	All the soldiers was	All the soldiers were
+id=gen-0049;lang=en;type=en-sva;word=2;split=test	No one are to leave.	No one is to leave.
+id=gen-0050;lang=en;type=en-sva;word=1;split=dev	What are an endurance test?	What is an endurance test?
+id=gen-0051;lang=en;type=en-sva;word=2;split=dev	The rain have just stopped.	The rain has just stopped.
+id=gen-0052;lang=en;type=en-sva;word=2;split=dev	The weather have been nice all week; it is high time we went on a hike.	The weather has been nice all week; it is high time we went on a hike.
+id=gen-0053;lang=en;type=en-sva;word=3;split=test	How many Canadians was injured?	How many Canadians were injured?
+id=gen-0054;lang=en;type=en-sva;word=7;split=test	What remains after ten years of marriage are the routine.	What remains after ten years of marriage is the routine.
+id=gen-0055;lang=en;type=en-sva;word=1;split=test	How is you, Mr.	How are you, Mr.
+id=gen-0056;lang=en;type=en-sva;word=2;split=test	My camera are the same as your camera.	My camera is the same as your camera.
+id=gen-0057;lang=en;type=en-sva;word=2;split=dev	Financial support are given to them.	Financial support is given to them.
+id=gen-0058;lang=en;type=en-sva;word=1;split=dev	Bananas is gold in the morning, silver in the afternoon, and many say they	Bananas are gold in the morning, silver in the afternoon, and many say they
+id=gen-0059;lang=en;type=en-sva;word=10;split=dev	Do you want me to fix your broken shovel or doesn't you?	Do you want me to fix your broken shovel or don't you?
+id=gen-0060;lang=en;type=en-sva;word=1;split=dev	That were a bit of work, but I got it done.	That was a bit of work, but I got it done.
+id=gen-0061;lang=en;type=en-sva;word=7;split=test	I may be imagining it, but something smell weird.	I may be imagining it, but something smells weird.
+id=gen-0062;lang=en;type=en-sva;word=1;split=test	This are the real Algeria.	This is the real Algeria.
+id=gen-0063;lang=en;type=en-sva;word=2;split=dev	Her dress were made	Her dress was made
+id=gen-0064;lang=en;type=en-sva;word=3;split=test	They aren't good cook, are they?	They aren't good cooks, are they?
+id=gen-0065;lang=en;type=en-sva;word=2;split=test	It reads likes a fairy tale.	It reads like a fairy tale.
+id=gen-0066;lang=en;type=en-sva;word=2;split=test	The criminal are terrifying local residents.	The criminal is terrifying local residents.
+id=gen-0067;lang=en;type=en-sva;word=1;split=test	Why is they staring	Why are they staring
+id=gen-0068;lang=en;type=en-sva;word=2;split=test	Although ambitions is well worth having, they are not to be achieved easily.	Although ambitions are well worth having, they are not to be achieved easily.
+id=gen-0069;lang=en;type=en-sva;word=2;split=test	The mosque are two houses ahead.	The mosque is two houses ahead.
+id=gen-0070;lang=en;type=en-sva;word=2;split=test	Our luggage have arrived.	Our luggage has arrived.
+id=gen-0071;lang=en;type=en-sva;word=1;split=dev	Janos are finally eating some good food.	Janos is finally eating some good food.
+id=gen-0072;lang=en;type=en-sva;word=2;split=dev	These people is free?	These people are free?
+id=gen-0073;lang=en;type=en-sva;word=2;split=test	Your behavior leave much to be desired.	Your behavior leaves much to be desired.
+id=gen-0074;lang=en;type=en-sva;word=3;split=test	A single almond need one gallon of water to grow.	A single almond needs one gallon of water to grow.
+id=gen-0075;lang=en;type=en-sva;word=2;split=test	It looks likes you're pleased.	It looks like you're pleased.
+id=gen-0076;lang=en;type=en-sva;word=8;split=dev	One can't learn to do anything without making mistake.	One can't learn to do anything without making mistakes.
+id=gen-0077;lang=en;type=en-sva;word=1;split=dev	Where is the three	Where are the three
+id=gen-0078;lang=en;type=en-sva;word=2;split=test	She always have more than	She always has more than
+id=gen-0079;lang=en;type=en-sva;word=7;split=dev	The weather was bad so the plane were delayed.	The weather was bad so the plane was delayed.
+id=gen-0080;lang=en;type=en-sva;word=3;split=dev	Where his heart call	Where his heart calls
+id=gen-0081;lang=en;type=en-sva;word=3;split=test	Building a doghouse are harder than you think.	Building a doghouse is harder than you think.
+id=gen-0082;lang=en;type=en-sva;word=1;split=test	Stupidity are no excuse.	Stupidity is no excuse.
+id=gen-0083;lang=en;type=en-sva;word=2;split=dev	My name are Richard, but you can call	My name is Richard, but you can call
+id=gen-0084;lang=en;type=en-sva;word=1;split=test	Which have the biggest brain, an elephant or a person?	Which has the biggest brain, an elephant or a person?
+id=gen-0085;lang=en;type=en-sva;word=2;split=test	The world need more affections.	The world needs more affections.
+id=gen-0086;lang=en;type=en-sva;word=1;split=test	Stefan were spending time with his girlfriend.	Stefan was spending time with his girlfriend.
+id=gen-0087;lang=en;type=en-sva;word=1;split=test	What are it you'd like me to say exactly?	What is it you'd like me to say exactly?
+id=gen-0088;lang=en;type=en-sva;word=1;split=test	Why doesn't we grab something to eat?	Why don't we grab something to eat?
+id=gen-0089;lang=en;type=en-sva;word=2;split=test	Your car are blocking the driveway.	Your car is blocking the driveway.
+id=gen-0090;lang=en;type=en-sva;word=1;split=test	Egypt have the best food and the best music in the Arab	Egypt has the best food and the best music in the Arab
+id=gen-0091;lang=en;type=en-sva;word=2;split=dev	This project are currently shelved.	This project is currently shelved.
+id=gen-0092;lang=en;type=en-sva;word=12;split=dev	I look and walk around the streets outside, and I see people looks jaded.	I look and walk around the streets outside, and I see people look jaded.
+id=gen-0093;lang=en;type=en-sva;word=2;split=dev	Their ailment are constant.	Their ailment is constant.
+id=gen-0094;lang=en;type=en-sva;word=3;split=test	How many rooms do this house have?	How many rooms does this house have?
+id=gen-0095;lang=en;type=en-sva;word=2;split=dev	My father drive a very old car.	My father drives a very old car.
+id=gen-0096;lang=en;type=en-sva;word=1;split=dev	This are the fastest car in our showroom.	This is the fastest car in our showroom.
+id=gen-0097;lang=en;type=en-sva;word=1;split=dev	Man are the only animal that can make use of fire.	Man is the only animal that can make use of fire.
+id=gen-0098;lang=en;type=en-sva;word=6;split=dev	In terms of geography, a sea are part of the ocean partially enclosed by land.	In terms of geography, a sea is part of the ocean partially enclosed by land.
+id=gen-0099;lang=en;type=en-sva;word=1;split=dev	Women is submissive and men are dominant.	Women are submissive and men are dominant.
+id=gen-0100;lang=en;type=en-sva;word=1;split=dev	Algeria are relatively poor.	Algeria is relatively poor.
+id=gen-0101;lang=en;type=en-sva;word=2;split=test	This duty have priority over all others.	This duty has priority over all others.
+id=gen-0102;lang=en;type=en-sva;word=1;split=dev	Karim have a significant role in the film.	Karim has a significant role in the film.
+id=gen-0103;lang=en;type=en-sva;word=3;split=test	Falling in love are easy.	Falling in love is easy.
+id=gen-0104;lang=en;type=en-sva;word=1;split=test	Cream are a white and light yellow liquid composed of concentrated proteins and fat.	Cream is a white and light yellow liquid composed of concentrated proteins and fat.
+id=gen-0105;lang=en;type=en-sva;word=6;split=dev	The judge concluded that the prisoner were guilty.	The judge concluded that the prisoner was guilty.
+id=gen-0106;lang=en;type=en-sva;word=5;split=test	The steak at Adriano's restaurant are worth every penny.	The steak at Adriano's restaurant is worth every penny.
+id=gen-0107;lang=en;type=en-sva;word=1;split=dev	This are a book about public policy.	This is a book about public policy.
+id=gen-0108;lang=en;type=en-sva;word=6;split=dev	My gas bill for last month were very high.	My gas bill for last month was very high.
+id=gen-0109;lang=en;type=en-sva;word=4;split=test	I wonder why Dad want to buy that house.	I wonder why Dad wants to buy that house.
+id=gen-0110;lang=en;type=en-sva;word=8;split=test	She was trying to mimic Michael Jackson's dance move.	She was trying to mimic Michael Jackson's dance moves.
+id=gen-0111;lang=en;type=en-sva;word=8;split=dev	Silver is sometimes more valuable than gold, that are, in large quantities.	Silver is sometimes more valuable than gold, that is, in large quantities.
+id=gen-0112;lang=en;type=en-sva;word=2;split=dev	That slope are very steep.	That slope is very steep.
+id=gen-0113;lang=en;type=en-sva;word=1;split=dev	What were that like?	What was that like?
+id=gen-0114;lang=en;type=en-sva;word=1;split=dev	Love move the sun and other stars.	Love moves the sun and other stars.
+id=gen-0115;lang=en;type=en-sva;word=2;split=test	My father were busy.	My father was busy.
+id=gen-0116;lang=en;type=en-sva;word=3;split=dev	The boy who are playing guitar	The boy who is playing guitar
+id=gen-0117;lang=en;type=en-sva;word=4;split=test	A trip by boat take more time	A trip by boat takes more time
+id=gen-0118;lang=en;type=en-sva;word=3;split=dev	The French teacher were stumped by her student's question.	The French teacher was stumped by her student's question.
+id=gen-0119;lang=en;type=en-sva;word=2;split=dev	My neighbors is Canadians.	My neighbors are Canadians.
+id=gen-0120;lang=en;type=en-sva;word=2;split=dev	The mosque open at four in the morning.	The mosque opens at four in the morning.
+id=gen-0121;lang=en;type=en-sva;word=1;split=test	Why are a turtle on a skateboard	Why is a turtle on a skateboard
+id=gen-0122;lang=en;type=en-sva;word=6;split=dev	Everything you said in your mail are just right - except the price.	Everything you said in your mail is just right - except the price.
+id=gen-0123;lang=en;type=en-sva;word=4;split=test	None of the money are mine.	None of the money is mine.
+id=gen-0124;lang=en;type=en-sva;word=4;split=dev	There aren't many people likes you.	There aren't many people like you.
+id=gen-0125;lang=en;type=en-sva;word=1;split=dev	One have a nice view from the castle.	One has a nice view from the castle.
+id=gen-0126;lang=en;type=en-sva;word=2;split=test	Some things is better left undone.	Some things are better left undone.
+id=gen-0127;lang=en;type=en-sva;word=2;split=dev	He looks likes he's sure.	He looks like he's sure.
+id=gen-0128;lang=en;type=en-sva;word=4;split=dev	I'd say that Tagalog are particularly difficult	I'd say that Tagalog is particularly difficult
+id=gen-0129;lang=en;type=en-sva;word=7;split=dev	I want to make sure that that don't happen again.	I want to make sure that that doesn't happen again.
+id=gen-0130;lang=en;type=en-sva;word=2;split=test	The twinkling light and festive decorations create a magical ambiance that I adore during Christmas.	The twinkling lights and festive decorations create a magical ambiance that I adore during Christmas.
+id=gen-0131;lang=en;type=en-sva;word=2;split=dev	How long do it take you to get ready for school?	How long does it take you to get ready for school?
+id=gen-0132;lang=en;type=en-sva;word=1;split=dev	Maltese have a number of unique features that make it a fascinating language to study.	Maltese has a number of unique features that make it a fascinating language to study.
+id=gen-0133;lang=en;type=en-sva;word=1;split=dev	What are your favorite animal?	What is your favorite animal?
+id=gen-0134;lang=en;type=en-sva;word=7;split=test	Landing safely on the surface of Mars are dangerous.	Landing safely on the surface of Mars is dangerous.
+id=gen-0135;lang=en;type=en-sva;word=2;split=dev	A house are made of bricks, but the bricks do not contain instructions for building the house.	A house is made of bricks, but the bricks do not contain instructions for building the house.
+id=gen-0136;lang=en;type=en-sva;word=2;split=test	This book are my father's.	This book is my father's.
+id=gen-0137;lang=en;type=en-sva;word=1;split=test	Biking are becoming more and more popular in North America.	Biking is becoming more and more popular in North America.
+id=gen-0138;lang=en;type=en-sva;word=3;split=dev	Claudio's German Shepherd were pulling him through	Claudio's German Shepherd was pulling him through
+id=gen-0139;lang=en;type=en-sva;word=2;split=test	The fact are that she lied.	The fact is that she lied.
+id=gen-0140;lang=en;type=en-sva;word=2;split=dev	This ticket hold good	This ticket holds good
+id=gen-0141;lang=en;type=en-sva;word=2;split=dev	I'll buy drink for you all.	I'll buy drinks for you all.
+id=gen-0142;lang=en;type=en-sva;word=1;split=dev	This are where we're going to stay.	This is where we're going to stay.
+id=gen-0143;lang=en;type=en-sva;word=1;split=dev	That are always great fun.	That is always great fun.
+id=gen-0144;lang=en;type=en-sva;word=7;split=test	Of all affirmative answers, the simplest one are yes.	Of all affirmative answers, the simplest one is yes.
+id=gen-0145;lang=en;type=en-sva;word=1;split=dev	Michael are pretty famous.	Michael is pretty famous.
+id=gen-0146;lang=en;type=en-sva;word=2;split=dev	This land are hers.	This land is hers.
+id=gen-0147;lang=en;type=en-sva;word=1;split=test	When are the paper due?	When is the paper due?
+id=gen-0148;lang=en;type=en-sva;word=2;split=dev	Our plan are solid.	Our plan is solid.
+id=gen-0149;lang=en;type=en-sva;word=8;split=dev	This man's wealth is big, but his madness are even bigger.	This man's wealth is big, but his madness is even bigger.
+id=gen-0150;lang=en;type=en-sva;word=2;split=test	You really is a hero!	You really are a hero!
+id=gen-0151;lang=en;type=en-number;word=2;split=test	How many room does this house have?	How many rooms does this house have?
+id=gen-0152;lang=en;type=en-number;word=3;split=dev	We have a lots of earthquakes in Japan.	We have a lot of earthquakes in Japan.
+id=gen-0153;lang=en;type=en-number;word=3;split=test	There are many sight to see in Boston.	There are many sights to see in Boston.
+id=gen-0154;lang=en;type=en-number;word=2;split=dev	I'm a mans who can't stand being alone.	I'm a man who can't stand being alone.
+id=gen-0155;lang=en;type=en-number;word=6;split=test	This has been happening for several decade now.	This has been happening for several decades now.
+id=gen-0156;lang=en;type=en-number;word=4;split=test	The sculptor carved a statues of Buddha from wood.	The sculptor carved a statue of Buddha from wood.
+id=gen-0157;lang=en;type=en-number;word=7;split=test	Are you available next week for a meetings?	Are you available next week for a meeting?
+id=gen-0158;lang=en;type=en-number;word=3;split=test	Cream is a whites and light yellow liquid composed of concentrated proteins and fat.	Cream is a white and light yellow liquid composed of concentrated proteins and fat.
+id=gen-0159;lang=en;type=en-number;word=3;split=test	I'll buy a pairs of shoes.	I'll buy a pair of shoes.
+id=gen-0160;lang=en;type=en-number;word=5;split=test	I have to write a reports for next	I have to write a report for next
+id=gen-0161;lang=en;type=en-number;word=4;split=test	We've still got an hours to go until the meeting.	We've still got an hour to go until the meeting.
+id=gen-0162;lang=en;type=en-number;word=4;split=test	I'll be giving a speeches in Boston on Monday.	I'll be giving a speech in Boston on Monday.
+id=gen-0163;lang=en;type=en-number;word=8;split=test	The steak at Adriano's restaurant is worth every pennies.	The steak at Adriano's restaurant is worth every penny.
+id=gen-0164;lang=en;type=en-number;word=3;split=dev	It wants five minute	It wants five minutes
+id=gen-0165;lang=en;type=en-number;word=4;split=test	We can make a starts.	We can make a start.
+id=gen-0166;lang=en;type=en-number;word=4;split=test	You really are a heroes!	You really are a hero!
+id=gen-0167;lang=en;type=en-number;word=4;split=test	What remains after ten year of marriage is the routine.	What remains after ten years of marriage is the routine.
+id=gen-0168;lang=en;type=en-number;word=10;split=test	Increase the heat to brown the corn cake on both side.	Increase the heat to brown the corn cake on both sides.
+id=gen-0169;lang=en;type=en-number;word=4;split=test	It was quite a shocks.	It was quite a shock.
+id=gen-0170;lang=en;type=en-number;word=4;split=test	The mosque is two house ahead.	The mosque is two houses ahead.
+id=gen-0171;lang=en;type=en-number;word=9;split=test	Which has the biggest brain, an elephant or a persons?	Which has the biggest brain, an elephant or a person?
+id=gen-0172;lang=en;type=en-number;word=4;split=dev	They're talking over a cups of coffee in the cafeteria.	They're talking over a cup of coffee in the cafeteria.
+id=gen-0173;lang=en;type=en-number;word=3;split=test	Why is a turtles on a skateboard	Why is a turtle on a skateboard
+id=gen-0174;lang=en;type=en-number;word=8;split=test	All of this must have cost her an arms and a leg.	All of this must have cost her an arm and a leg.
+id=gen-0175;lang=en;type=en-number;word=5;split=test	Will you decide on a baths?	Will you decide on a bath?
+id=gen-0176;lang=en;type=en-number;word=3;split=dev	Maltese has a numbers of unique features that make it a fascinating language to study.	Maltese has a number of unique features that make it a fascinating language to study.
+id=gen-0177;lang=en;type=en-number;word=5;split=dev	I've been sick for three day.	I've been sick for three days.
+id=gen-0178;lang=en;type=en-number;word=6;split=test	I hope I can find a buyers for this.	I hope I can find a buyer for this.
+id=gen-0179;lang=en;type=en-number;word=7;split=test	She knows what she did was a mistakes.	She knows what she did was a mistake.
+id=gen-0180;lang=en;type=en-number;word=4;split=test	She is writing an articles for the school newspaper.	She is writing an article for the school newspaper.
+id=gen-0181;lang=en;type=en-number;word=3;split=dev	Two of a kinds.	Two of a kind.
+id=gen-0182;lang=en;type=en-number;word=8;split=dev	It's a word I'd like to find a substitutes for.	It's a word I'd like to find a substitute for.
+id=gen-0183;lang=en;type=en-number;word=5;split=test	They are currently attending a meetings.	They are currently attending a meeting.
+id=gen-0184;lang=en;type=en-number;word=6;split=dev	Have you ever fallen into a wells?	Have you ever fallen into a well?
+id=gen-0185;lang=en;type=en-number;word=8;split=dev	Free cheese can only be found inside a traps.	Free cheese can only be found inside a trap.
+id=gen-0186;lang=en;type=en-number;word=4;split=test	She just wrote a books.	She just wrote a book.
+id=gen-0187;lang=en;type=en-number;word=2;split=test	The two runner reached the finish line at the same time.	The two runners reached the finish line at the same time.
+id=gen-0188;lang=en;type=en-number;word=2;split=test	There's a books with me.	There's a book with me.
+id=gen-0189;lang=en;type=en-number;word=6;split=test	He cheated on her with a prostitutes.	He cheated on her with a prostitute.
+id=gen-0190;lang=en;type=en-number;word=4;split=test	I wasn't making a moves	I wasn't making a move
+id=gen-0191;lang=en;type=en-number;word=5;split=test	The ship disappeared without a traces.	The ship disappeared without a trace.
+id=gen-0192;lang=en;type=en-number;word=15;split=dev	The weather has been nice all week; it is high time we went on a hikes.	The weather has been nice all week; it is high time we went on a hike.
+id=gen-0193;lang=en;type=en-number;word=4;split=dev	The book costs four coin.	The book costs four coins.
+id=gen-0194;lang=en;type=en-number;word=1;split=dev	Those day never existed.	Those days never existed.
+id=gen-0195;lang=en;type=en-number;word=5;split=test	James started dressing like a stars.	James started dressing like a star.
+id=gen-0196;lang=en;type=en-number;word=4;split=test	We're in for a treats.	We're in for a treat.
+id=gen-0197;lang=en;type=en-number;word=3;split=dev	There are a lots of white Muslims in this	There are a lot of white Muslims in this
+id=gen-0198;lang=en;type=en-number;word=3;split=dev	I signed a leases.	I signed a lease.
+id=gen-0199;lang=en;type=en-number;word=10;split=dev	All I need is some hot water, soap and a towels.	All I need is some hot water, soap and a towel.
+id=gen-0200;lang=en;type=en-number;word=4;split=dev	It's already been three month since I came to Boston.	It's already been three months since I came to Boston.
+id=gen-0201;lang=en;type=en-number;word=4;split=dev	Michael stopped for a seconds.	Michael stopped for a second.
+id=gen-0202;lang=en;type=en-number;word=4;split=test	He gave her a bars of chocolate.	He gave her a bar of chocolate.
+id=gen-0203;lang=en;type=en-number;word=4;split=dev	There are no two way about it.	There are no two ways about it.
+id=gen-0204;lang=en;type=en-number;word=3;split=dev	Marriage is one things and love	Marriage is one thing and love
+id=gen-0205;lang=en;type=en-number;word=1;split=dev	These person are free?	These people are free?
+id=gen-0206;lang=en;type=en-number;word=5;split=dev	In terms of geography, a seas is part of the ocean partially enclosed by land.	In terms of geography, a sea is part of the ocean partially enclosed by land.
+id=gen-0207;lang=en;type=en-number;word=1;split=dev	A houses is made of bricks, but the bricks do not contain instructions for building the house.	A house is made of bricks, but the bricks do not contain instructions for building the house.
+id=gen-0208;lang=en;type=en-number;word=3;split=test	He upped one ends of the plank.	He upped one end of the plank.
+id=gen-0209;lang=en;type=en-number;word=6;split=test	I had no idea how many person would be here.	I had no idea how many people would be here.
+id=gen-0210;lang=en;type=en-number;word=1;split=dev	A couples of days passed by.	A couple of days passed by.
+id=gen-0211;lang=en;type=en-number;word=1;split=dev	A lots of children live from hand to mouth	A lot of children live from hand to mouth
+id=gen-0212;lang=en;type=en-number;word=6;split=test	Gorillas can lift up to ten time their weight,	Gorillas can lift up to ten times their weight,
+id=gen-0213;lang=en;type=en-number;word=3;split=test	He has a lots of acquaintances.	He has a lot of acquaintances.
+id=gen-0214;lang=en;type=en-number;word=4;split=dev	He gave me an oranges	He gave me an orange
+id=gen-0215;lang=en;type=en-number;word=2;split=dev	How many county are there in Florida?	How many counties are there in Florida?
+id=gen-0216;lang=en;type=en-number;word=4;split=dev	He gave me an explanations for his mistake.	He gave me an explanation for his mistake.
+id=gen-0217;lang=en;type=en-number;word=6;split=dev	All right, let's give it a tries.	All right, let's give it a try.
+id=gen-0218;lang=en;type=en-number;word=8;split=test	This person always plays the role of a criminals.	This person always plays the role of a criminal.
+id=gen-0219;lang=en;type=en-number;word=5;split=test	I'd like to make a reservations for this weekend.	I'd like to make a reservation for this weekend.
+id=gen-0220;lang=en;type=en-number;word=10;split=test	He had no idea how to take care of a babies.	He had no idea how to take care of a baby.
+id=gen-0221;lang=en;type=en-number;word=3;split=dev	That was a bits of work, but I got it done.	That was a bit of work, but I got it done.
+id=gen-0222;lang=en;type=en-number;word=3;split=dev	I bought two bag of popcorn.	I bought two bags of popcorn.
+id=gen-0223;lang=en;type=en-number;word=3;split=test	I for one welcomes	I for one welcome
+id=gen-0224;lang=en;type=en-number;word=3;split=test	There are several cafe in the park.	There are several cafes in the park.
+id=gen-0225;lang=en;type=en-number;word=8;split=dev	She should get to the school in an hours.	She should get to the school in an hour.
+id=gen-0226;lang=en;type=en-number;word=5;split=test	Maybe I just need a hugs.	Maybe I just need a hug.
+id=gen-0227;lang=en;type=en-number;word=1;split=test	A trips by boat takes more time	A trip by boat takes more time
+id=gen-0228;lang=en;type=en-number;word=12;split=test	Who does not have two-thirds of his day for himself, is a slaves.	Who does not have two-thirds of his day for himself, is a slave.
+id=gen-0229;lang=en;type=en-number;word=4;split=dev	Yuri made Martha a servants in his own house.	Yuri made Martha a servant in his own house.
+id=gen-0230;lang=en;type=en-number;word=5;split=test	A single almond needs one gallons of water to grow.	A single almond needs one gallon of water to grow.
+id=gen-0231;lang=en;type=en-number;word=3;split=dev	There aren't many person like you.	There aren't many people like you.
+id=gen-0232;lang=en;type=en-number;word=3;split=dev	He got a doses of karma.	He got a dose of karma.
+id=gen-0233;lang=en;type=en-tense;word=1;split=dev	You are wearing the same T-shirt yesterday.	You were wearing the same T-shirt yesterday.
+id=gen-0234;lang=en;type=en-tense;word=1;split=dev	When is the last time you played violin?	When was the last time you played violin?
+id=gen-0235;lang=en;type=en-tense;word=3;split=test	The bananas you bring to me last night	The bananas you brought to me last night
+id=gen-0236;lang=en;type=en-tense;word=2;split=test	Yesterday I see you at the convenience	Yesterday I saw you at the convenience
+id=gen-0237;lang=en;type=en-tense;word=6;split=dev	My gas bill for last month is very high.	My gas bill for last month was very high.
+id=gen-0238;lang=en;type=en-tense-seq;word=1;split=test	I stay home because it was raining.	I stayed home because it was raining.
+id=gen-0239;lang=en;type=en-tense-seq;word=1;split=dev	I feel it was love right away.	I felt it was love right away.
+id=gen-0240;lang=en;type=en-tense-seq;word=4;split=test	More important than we realize, it became.	More important than we realized, it became.
+id=gen-0241;lang=en;type=en-tense-seq;word=1;split=test	I think he was your brother.	I thought he was your brother.
+id=gen-0242;lang=en;type=en-tense-seq;word=1;split=test	I come to realise that she was just using me.	I came to realise that she was just using me.
+id=gen-0243;lang=en;type=en-tense-seq;word=1;split=test	She look like she was unconscious.	She looked like she was unconscious.
+id=gen-0244;lang=en;type=en-tense-seq;word=4;split=test	Bruno had no fingers leave.	Bruno had no fingers left.
+id=gen-0245;lang=en;type=en-tense-seq;word=1;split=test	We are better when it was worse.	We were better when it was worse.
+id=gen-0246;lang=en;type=en-tense-seq;word=7;split=test	Since I couldn't pay the rent, I ask	Since I couldn't pay the rent, I asked
+id=gen-0247;lang=en;type=en-tense-seq;word=12;split=test	Paul really didn't want to come across as uncaring, despite what he say.	Paul really didn't want to come across as uncaring, despite what he said.
+id=gen-0248;lang=en;type=en-tense-seq;word=8;split=dev	That was a bit of work, but I get it done.	That was a bit of work, but I got it done.
+id=gen-0249;lang=en;type=en-tense-seq;word=5;split=test	They told me they weren't embarrass.	They told me they weren't embarrassed.
+id=gen-0250;lang=en;type=en-tense-seq;word=5;split=dev	They never did what they say they'd do.	They never did what they said they'd do.
+id=gen-0251;lang=en;type=en-tense-seq;word=1;split=test	They admit they were	They admitted they were
+id=gen-0252;lang=en;type=en-tense-seq;word=1;split=dev	She look like she wasn't tired.	She looked like she wasn't tired.
+id=gen-0253;lang=en;type=en-tense-seq;word=4;split=test	Bruno and his friends go to the beach at night and had a little bonfire with some drinks.	Bruno and his friends went to the beach at night and had a little bonfire with some drinks.
+id=gen-0254;lang=en;type=en-tense-seq;word=2;split=dev	The judge conclude that the prisoner was guilty.	The judge concluded that the prisoner was guilty.
+id=gen-0255;lang=en;type=en-tense-seq;word=1;split=dev	She say that she wasn't offended.	She said that she wasn't offended.
+id=gen-0256;lang=en;type=en-tense-seq;word=2;split=dev	Our car break down and we had to spend the night	Our car broke down and we had to spend the night
+id=gen-0257;lang=en;type=en-tense-seq;word=5;split=dev	The day when we first meet was a rainy day.	The day when we first met was a rainy day.
+id=gen-0258;lang=en;type=en-tense-seq;word=1;split=dev	They are sick, so they didn't come.	They were sick, so they didn't come.
+id=gen-0259;lang=en;type=en-tense-seq;word=9;split=test	He was wearing a gold necklace and a coat make of bird feathers.	He was wearing a gold necklace and a coat made of bird feathers.
+id=gen-0260;lang=en;type=en-tense-seq;word=7;split=test	They'd kill me if they knew I tell you.	They'd kill me if they knew I told you.
+id=gen-0261;lang=en;type=en-tense-seq;word=3;split=test	I knew they are lying!	I knew they were lying!
+id=gen-0262;lang=en;type=en-tense-seq;word=4;split=dev	The movie we saw is in French.	The movie we saw was in French.
+id=gen-0263;lang=en;type=en-tense-seq;word=2;split=dev	The weather is bad so the plane was delayed.	The weather was bad so the plane was delayed.
+id=gen-0264;lang=en;type=en-tense-seq;word=1;split=test	Michael is shaking so badly it was hard for him to dial.	Michael was shaking so badly it was hard for him to dial.
+id=gen-0265;lang=en;type=en-tense-seq;word=1;split=dev	I think that you were going to be gone all day.	I thought that you were going to be gone all day.
+id=gen-0266;lang=en;type=en-tense-seq;word=7;split=dev	As I had met him before, I recognize him at once.	As I had met him before, I recognized him at once.
+id=gen-0267;lang=en;type=en-tense-seq;word=4;split=dev	I didn't know what is wrong.	I didn't know what was wrong.
+id=gen-0268;lang=en;type=en-tense-seq;word=1;split=dev	She say she was done, too.	She said she was done, too.
+id=gen-0269;lang=en;type=en-tense-seq;word=1;split=dev	They say they didn't mean to hurt you.	They said they didn't mean to hurt you.
+id=gen-0270;lang=en;type=en-participle;word=5;split=test	At one time I was say I want to become a novelist.	At one time I was saying I want to become a novelist.
+id=gen-0271;lang=en;type=en-participle;word=2;split=dev	I've never see eggs that big.	I've never seen eggs that big.
+id=gen-0272;lang=en;type=en-participle;word=6;split=dev	That decision will have to be took sooner or later.	That decision will have to be taken sooner or later.
+id=gen-0273;lang=en;type=en-participle;word=1;split=dev	I'm hide from them.	I'm hiding from them.
+id=gen-0274;lang=en;type=en-participle;word=5;split=test	At one time I was say I want to become	At one time I was saying I want to become
+id=gen-0275;lang=en;type=en-participle;word=1;split=test	I'm wait for the right	I'm waiting for the right
+id=gen-0276;lang=en;type=en-participle;word=4;split=dev	Claudio's German Shepherd was pull him through	Claudio's German Shepherd was pulling him through
+id=gen-0277;lang=en;type=en-participle;word=2;split=dev	You're not think straight.	You're not thinking straight.
+id=gen-0278;lang=en;type=en-participle;word=1;split=dev	She's sing in the rain.	She's singing in the rain.
+id=gen-0279;lang=en;type=en-participle;word=1;split=dev	We're leave here tomorrow.	We're leaving here tomorrow.
+id=gen-0280;lang=en;type=en-participle;word=2;split=dev	I was speak and thinking	I was speaking and thinking
+id=gen-0281;lang=en;type=en-participle;word=2;split=test	I'll be give a speech in Boston on Monday.	I'll be giving a speech in Boston on Monday.
+id=gen-0282;lang=en;type=en-participle;word=2;split=test	I am listen to music in my room	I am listening to music in my room
+id=gen-0283;lang=en;type=en-participle;word=3;split=dev	Janos is finally eat some good food.	Janos is finally eating some good food.
+id=gen-0284;lang=en;type=en-participle;word=3;split=dev	Do you have steam vegetables?	Do you have steamed vegetables?
+id=gen-0285;lang=en;type=en-participle;word=3;split=test	Your car is block the driveway.	Your car is blocking the driveway.
+id=gen-0286;lang=en;type=en-participle;word=2;split=test	I'm not die for them.	I'm not dying for them.
+id=gen-0287;lang=en;type=en-participle;word=2;split=test	He was wear a gold necklace and a coat made of bird feathers.	He was wearing a gold necklace and a coat made of bird feathers.
+id=gen-0288;lang=en;type=en-participle;word=1;split=dev	I've came to help	I've come to help
+id=gen-0289;lang=en;type=en-participle;word=6;split=test	I stayed home because it was rain.	I stayed home because it was raining.
+id=gen-0290;lang=en;type=en-participle;word=3;split=dev	Financial support is give to them.	Financial support is given to them.
+id=gen-0291;lang=en;type=en-participle;word=2;split=test	I haven't ring her back.	I haven't rung her back.
+id=gen-0292;lang=en;type=en-participle;word=3;split=dev	As I had meet him before, I recognized him at once.	As I had met him before, I recognized him at once.
+id=gen-0293;lang=en;type=en-participle;word=3;split=test	I would have call you, but I didn't know your number.	I would have called you, but I didn't know your number.
+id=gen-0294;lang=en;type=en-participle;word=2;split=dev	I haven't get around to doing that yet.	I haven't gotten around to doing that yet.
+id=gen-0295;lang=en;type=en-participle;word=2;split=test	It's not go to be easy	It's not going to be easy
+id=gen-0296;lang=en;type=en-participle;word=2;split=dev	You were wear the same T-shirt yesterday.	You were wearing the same T-shirt yesterday.
+id=gen-0297;lang=en;type=en-participle;word=2;split=test	She was try to mimic Michael Jackson's dance moves.	She was trying to mimic Michael Jackson's dance moves.
+id=gen-0298;lang=en;type=en-participle;word=2;split=test	He was try to distract	He was trying to distract
+id=gen-0299;lang=en;type=en-participle;word=1;split=dev	I'm struggle to follow your logic.	I'm struggling to follow your logic.
+id=gen-0300;lang=en;type=en-participle;word=1;split=dev	He's come to my house.	He's coming to my house.
+id=gen-0301;lang=en;type=en-participle;word=4;split=dev	This is where we're go to stay.	This is where we're going to stay.
+id=gen-0302;lang=en;type=en-participle;word=2;split=test	Dragonflies were fly over the water.	Dragonflies were flying over the water.
+id=gen-0303;lang=en;type=en-participle;word=1;split=dev	They're talk over a cup of coffee in the cafeteria.	They're talking over a cup of coffee in the cafeteria.
+id=gen-0304;lang=en;type=en-participle;word=3;split=test	This has been happen for several decades now.	This has been happening for several decades now.
+id=gen-0305;lang=en;type=en-participle;word=8;split=test	I came to realise that she was just use me.	I came to realise that she was just using me.
+id=gen-0306;lang=en;type=en-participle;word=2;split=dev	I was think about it.	I was thinking about it.
+id=gen-0307;lang=en;type=en-participle;word=1;split=dev	I'm try to catch up with the rest of the class.	I'm trying to catch up with the rest of the class.
+id=gen-0308;lang=en;type=en-participle;word=5;split=dev	I thought that you were go to be gone all day.	I thought that you were going to be gone all day.
+id=gen-0309;lang=en;type=en-participle;word=2;split=test	Michael was shake so badly it was hard for him to dial.	Michael was shaking so badly it was hard for him to dial.
+id=gen-0310;lang=en;type=en-participle;word=2;split=dev	You're not go to get fired, are you?	You're not going to get fired, are you?
+id=gen-0311;lang=en;type=en-participle;word=3;split=dev	Will they be meet	Will they be meeting
+id=gen-0312;lang=en;type=en-participle;word=2;split=dev	She was shelter from the rain	She was sheltering from the rain
+id=gen-0313;lang=en;type=en-participle;word=1;split=dev	We've accomplish everything we set out to do.	We've accomplished everything we set out to do.
+id=gen-0314;lang=en;type=en-participle;word=2;split=test	Biking is become more and more popular in North America.	Biking is becoming more and more popular in North America.
+id=gen-0315;lang=en;type=en-participle;word=3;split=test	Our luggage has arrive.	Our luggage has arrived.
+id=gen-0316;lang=en;type=en-participle;word=4;split=test	I knew they were lie!	I knew they were lying!
+id=gen-0317;lang=en;type=en-participle;word=2;split=dev	People are rush to stock	People are rushing to stock
+id=gen-0318;lang=en;type=en-participle;word=3;split=test	I may be imagine it, but something smells weird.	I may be imagining it, but something smells weird.
+id=gen-0319;lang=en;type=en-participle;word=1;split=dev	He's go to do the washing-up.	He's going to do the washing-up.
+id=gen-0320;lang=en;type=en-participle;word=4;split=dev	I hope I'm just imagine it.	I hope I'm just imagining it.
+id=gen-0321;lang=en;type=en-participle;word=2;split=test	I wasn't make a move	I wasn't making a move
+id=gen-0322;lang=en;type=en-participle;word=4;split=dev	The rain has just stop.	The rain has just stopped.
+id=gen-0323;lang=en;type=en-participle;word=2;split=test	There was knock at the door.	There was knocking at the door.
+id=gen-0324;lang=en;type=en-participle;word=6;split=test	Do you think this lake is froze enough for skating?	Do you think this lake is frozen enough for skating?
+id=gen-0325;lang=en;type=en-participle;word=2;split=test	Somebody isn't tell the truth here.	Somebody isn't telling the truth here.
+id=gen-0326;lang=en;type=en-participle;word=2;split=dev	Algeria is move slowly but surely	Algeria is moving slowly but surely
+id=gen-0327;lang=en;type=en-participle;word=1;split=dev	I'm get a lot better at speaking French.	I'm getting a lot better at speaking French.
+id=gen-0328;lang=en;type=en-participle;word=3;split=dev	If you've never make fun of the Spanish accent, you've failed as a Latin American.	If you've never made fun of the Spanish accent, you've failed as a Latin American.
+id=gen-0329;lang=en;type=en-participle;word=2;split=dev	They have ate caviar.	They have eaten caviar.
+id=gen-0330;lang=en;type=en-participle;word=1;split=dev	He's star at the newspaper.	He's staring at the newspaper.
+id=gen-0331;lang=en;type=en-participle;word=1;split=dev	He's learn Arabic and Berber at the same time.	He's learning Arabic and Berber at the same time.
+id=gen-0332;lang=en;type=en-participle;word=2;split=test	She is write an article for the school newspaper.	She is writing an article for the school newspaper.
+id=gen-0333;lang=en;type=en-participle;word=2;split=dev	We have use up the coal.	We have used up the coal.
+id=gen-0334;lang=en;type=en-participle;word=2;split=dev	She was wear a decidedly tight T-shirt.	She was wearing a decidedly tight T-shirt.
+id=gen-0335;lang=en;type=en-participle;word=3;split=test	My wife is go	My wife is going
+id=gen-0336;lang=en;type=en-participle;word=2;split=dev	I am learn Swedish and German.	I am learning Swedish and German.
+id=gen-0337;lang=en;type=en-participle;word=2;split=test	Stefan was spend time with his girlfriend.	Stefan was spending time with his girlfriend.
+id=gen-0338;lang=en;type=en-participle;word=4;split=dev	The boy who is play guitar	The boy who is playing guitar
+id=gen-0339;lang=en;type=en-participle;word=2;split=test	I was hope you'd do that.	I was hoping you'd do that.
+id=gen-0340;lang=en;type=en-participle;word=7;split=dev	We must focus on what we are become, not who we used	We must focus on what we are becoming, not who we used
+id=gen-0341;lang=en;type=en-participle;word=1;split=test	I'm look forward to having some time off.	I'm looking forward to having some time off.
+id=gen-0342;lang=en;type=en-participle;word=1;split=test	You've leave your umbrella on the bus.	You've left your umbrella on the bus.
+id=gen-0343;lang=en;type=en-participle;word=3;split=test	The glacier is melt.	The glacier is melting.

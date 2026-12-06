@@ -77,6 +77,10 @@ pub fn load_engine(settings: &Settings) -> Result<Engine, String> {
             }
         }
     }
+    if let Some(text) = store::load_learned(&store::phrases_path(), &secret::Dpapi) {
+        *engine.phrases_mut() = engine::Phrases::from_text(&text);
+        log!("phrases loaded: {} contexts", engine.phrases().len());
+    }
     let words = store::load_words(&store::words_path());
     engine.personal_mut().load_user_list(&words);
     engine.on_session_start();

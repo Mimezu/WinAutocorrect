@@ -99,6 +99,10 @@ pub struct Settings {
     pub sentence_check: bool,
     /// The second look in French text too (less sure than in English).
     pub sentence_french: bool,
+    /// The suggestion bubble: the end of the word being typed (Tab takes it).
+    pub suggest: bool,
+    /// ... and the next word after a space.
+    pub suggest_next: bool,
     /// Check the word against the field through UI Automation before correcting (Tier 1).
     pub uia_verify: bool,
     // Languages
@@ -157,6 +161,8 @@ impl Default for Settings {
             strength: engine::Strength::Balanced,
             sentence_check: true,
             sentence_french: false,
+            suggest: true,
+            suggest_next: true,
             uia_verify: true,
             english: EnglishVariant::Canadian,
             french: true,

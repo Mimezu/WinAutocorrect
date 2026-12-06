@@ -4,7 +4,7 @@
 //! shortcuts (Ctrl / left Alt / Win), `ToUnicodeEx` with flag 0x4 and the foreground thread's
 //! layout, decide with `typing::hook_verdict`, push a small `Ev` to the engine thread, return.
 //! It swallows only: the boundary right after an armed word, Backspace while undo is armed
-//! (within 5 s), and held keys. The mouse callback pushes button-downs only (a click resets
+//! (within 5 s), Tab while a suggestion shows for the last key typed, and held keys. The mouse callback pushes button-downs only (a click resets
 //! the word model). Timing goes to `stats`; no content is kept here.
 
 use std::cell::RefCell;
@@ -47,6 +47,11 @@ pub static HOLD_ABORT_US: AtomicU32 = AtomicU32::new(40_000);
 /// Serialises "hook pushes a Held event" against "engine drains the queue and clears HOLDING".
 static HOLD_LOCK: AtomicBool = AtomicBool::new(false);
 pub static PROBES_SEEN: AtomicU64 = AtomicU64::new(0);
+/// A suggestion shows for the key with this sequence number: Tab right after it takes it.
+pub static SUGGEST_SEQ: AtomicU64 = AtomicU64::new(u64::MAX);
+/// Sequence number of the last real key-down of any kind (Tab must come right after the key
+/// the suggestion was made for).
+pub static LAST_DOWN_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -58,6 +63,8 @@ pub enum Kind {
     Boundary,
     /// Backspace swallowed to undo the last correction.
     Undo,
+    /// Tab swallowed to take the suggestion on screen.
+    Accept,
     /// Real key with Ctrl / left Alt / Win: a shortcut, model reset.
     Shortcut,
     /// A mouse button went down.
@@ -292,6 +299,8 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
         let mods = l.mods;
 
         // 4. a real key down
+        let prev_down = LAST_DOWN_SEQ.swap(seq, Ordering::AcqRel);
+        let suggest = SUGGEST_SEQ.swap(u64::MAX, Ordering::AcqRel);
         if mods.shortcut() {
             ARMED_SEQ.store(u64::MAX, Ordering::Relaxed);
             UNDO_ARMED.store(false, Ordering::Relaxed);
@@ -312,6 +321,17 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
         let backspace = vk == VK_BACK.0 as u32;
         let undo_armed = UNDO_ARMED.swap(false, Ordering::AcqRel) && qpc::ticks_to_us(t0 - UNDO_ARMED_AT.load(Ordering::Relaxed)) <= UNDO_WINDOW_US;
         let st = HookState { armed_seq: ARMED_SEQ.load(Ordering::Acquire), last_char_seq: LAST_CHAR_SEQ.load(Ordering::Relaxed), undo_armed, holding: false };
+        let tab = vk == VK_TAB.0 as u32 && !mods.shift();
+        if tab && !replay && suggest != u64::MAX && suggest == prev_down {
+            // (the suggestion is for the very key before this one)
+            l.swallow_up = Some(vk);
+            ARMED_SEQ.store(u64::MAX, Ordering::Relaxed);
+            start_hold(t0);
+            ev.kind = Kind::Accept;
+            push(ev);
+            swallow = true;
+            return;
+        }
         match hook_verdict(&st, boundary, backspace, false, replay) {
             HookVerdict::SwallowBoundary => {
                 l.swallow_up = Some(vk);
@@ -362,6 +382,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
     if code >= 0 {
         let msg = wp.0 as u32;
         if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN) {
+            SUGGEST_SEQ.store(u64::MAX, Ordering::Release);
             push(Ev { t: qpc::now(), seq: 0, vk: 0, scan: 0, flags: 0, up: false, kind: Kind::Mouse, ret: i32::MIN, chars: [0; 4], caps: false, hkl: 0, fg: 0 });
         }
     }
@@ -427,6 +448,7 @@ pub fn start(tx: Sender<Msg>) -> HookThread {
                         HOLDING.store(false, Ordering::Release);
                         ARMED_SEQ.store(u64::MAX, Ordering::Relaxed);
                         UNDO_ARMED.store(false, Ordering::Relaxed);
+                        SUGGEST_SEQ.store(u64::MAX, Ordering::Relaxed);
                         inst2.store(false, Ordering::Release);
                         ack2.store(if ok { 1 } else { 2 }, Ordering::Release);
                     }
@@ -488,6 +510,11 @@ pub fn arm(seq: u64) {
 
 pub fn disarm() {
     ARMED_SEQ.store(u64::MAX, Ordering::Release);
+}
+
+/// A suggestion shows for the key with this sequence number (`u64::MAX`: none).
+pub fn arm_suggest(seq: u64) {
+    SUGGEST_SEQ.store(seq, Ordering::Release);
 }
 
 /// A correction just stood: the very next Backspace undoes it.

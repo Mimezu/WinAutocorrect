@@ -153,6 +153,17 @@ pub struct Params {
     /// times while talking about it, was learned as a word). Only an undone correction teaches
     /// a word now; with this off, `Engine::on_session_start` drops what typing alone taught.
     pub learn_from_typing: bool,
+    // --- suggestions (predict.rs) ---
+    /// Shortest typed prefix (letters) that gets completions.
+    pub suggest_min_prefix: usize,
+    /// A completion adds at least this many letters.
+    pub suggest_min_added: usize,
+    /// The best completion shows only at or above this probability.
+    pub suggest_min_p: f32,
+    /// The best next word shows only at or above this probability.
+    pub suggest_next_min_p: f32,
+    /// Other suggestions show at or above this probability.
+    pub suggest_alt_min_p: f32,
     /// Confident sightings before an unknown word is learned.
     pub confident_to_learn: u32,
     /// ... across at least this many sessions.
@@ -289,6 +300,11 @@ impl Default for Params {
 
             reverts_to_learn: 2,
             learn_from_typing: false,
+            suggest_min_prefix: 2,
+            suggest_min_added: 2,
+            suggest_min_p: 0.30,
+            suggest_next_min_p: 0.30,
+            suggest_alt_min_p: 0.06,
             confident_to_learn: 3,
             confident_sessions: 2,
             confident_one_session: 5,

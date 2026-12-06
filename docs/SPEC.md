@@ -163,6 +163,7 @@ Your own WoW names score 10.4 per 1,000 on first sighting (short names one lette
 ### 6.1 From your reverts
 
 - **Backspace as the very next key** (within 5 s) restores exactly what you typed, separator included, and suppresses that correction for the session.
+- **An undo counts only if you keep the word** (decided 2026-12-06): Backspace stops that change for the session at once, but it counts as "keep as typed" only when you go on to the next word with the restored word untouched. If you edit the restored word instead (your typo was a typo too), nothing is kept: the app only notes the fix you wrote by hand (typo → your word) as a hint for next time. The corrected word itself is never marked wrong.
 - **2 reverts** of the same correction, at any time → learned permanently as "keep as typed". A small toast says so: "Learned: 'MKO' stays as you type it. Undo". The number is a setting (1–5).
 - Also counted as a revert: deleting the corrected word and retyping the original. So is choosing Revert in the tray's Recent corrections.
 
@@ -200,6 +201,7 @@ The honest limit: a brand-new invented word that is exactly one transposition fr
 - **Hide:** any other key (passes through), click, caret move, focus change, 8 s idle.
 - **Off by default** in terminals, code editors, address/search bars and spreadsheets.
 - **Where the ghost is drawn:** WowHelper's layered, click-through, no-activate overlay at the caret rect (UIA → `OBJID_CARET` → `GUITHREADINFO`). No caret found → no ghost. An optional chip bar is the fallback.
+- **Built first (2026-12-06): the suggestion bubble.** Instead of ghost text, a small card under the caret with up to three words, the first in the accent: the end of the word being typed (2+ letters typed, 2+ added) or, after a space, the next word. **Tab** takes the first, armed in the hook only while the card shows for the very last key; any other key, a click or a focus change makes it go. Ranked by the bigram model plus the user's phrases (global and per app, §11); shown only when the best is likely enough. Off in games, WoW, code, address bars and password fields. Settings: Correction › Suggestions. Docs: APP.md §13, ENGINE.md §9. Ghost text stays the plan below.
 - **Engine:**
   - v1: personal word n-gram (orders 1–4, Kneser-Ney) per app + recency cache, seeded with general EN+FR counts. Shows next words only at p ≥ 0.6.
   - v2: + Qwen3-0.6B (Apache-2.0, real French, exact KV rollback on Backspace) through `llama-cpp-2`. Mixed as α·n-gram + (1−α)·model (α ≈ 0.3–0.4), with a logit bias toward your words and the window's words, and temperature calibrated from your accept/reject log. A visible "neural off" toggle. Measured in M0 ([M0-bench](research/M0-bench.md)):
@@ -243,7 +245,7 @@ Pages: **General · Correction · Languages · Names & words · Prediction · Tr
 ## 11. Privacy (04 §4)
 
 - **Never stored:** raw keystrokes or field text. The word buffer lives in memory for the current field only.
-- **Stored, encrypted with DPAPI (your Windows account):** settings, your lists, learned pairs with counts, word n-gram counts for prediction (pruned, capped), per-app rules.
+- **Stored, encrypted with DPAPI (your Windows account):** settings, your lists, learned pairs with counts, word n-gram counts for suggestions (`phrases.dat`: which word followed one or two words, kept once for all apps and once per app, because a Slack message is not a Word document; pruned and capped), per-app rules. Phrases come only from finished text (a sentence once the next one starts, a chat line sent, a field left), only from runs of known words, never in incognito, password or code fields, and correction never reads them: a phrase never protects a typo.
 - **Recent corrections:** 50 single-word pairs, in memory only by default.
 - **Never learned:** tokens that look like passwords or keys (16+ characters mixing case, digits and symbols).
 - **Incognito** (tray and shortcut, automatic in InPrivate/Incognito windows): it still works, but learns and keeps nothing.

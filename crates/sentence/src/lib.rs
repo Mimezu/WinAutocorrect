@@ -25,6 +25,7 @@
 
 pub mod candidates;
 pub mod confusion;
+pub mod family;
 pub mod inject;
 pub mod llm;
 pub mod review;
@@ -32,5 +33,6 @@ pub mod words;
 
 pub use candidates::{Candidate, CandidateParams, Env, Proposal, Skip};
 pub use confusion::{Confusions, Kind, Lang};
+pub use family::Families;
 pub use llm::{Llama, LlamaConfig, Lm, Token};
 pub use review::{Config, Fix, Look, Reviewer};

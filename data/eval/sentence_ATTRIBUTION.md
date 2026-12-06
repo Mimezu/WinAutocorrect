@@ -9,6 +9,7 @@ and `typos_fr.tsv`, which come from [Tatoeba](https://tatoeba.org), licensed
 by Tatoeba contributors (see `ATTRIBUTION.md`).
 - The `typed` column is the same sentence with one error put in by the program (a keyboard slip, an
 extra key, a swapped confusable word, a dropped apostrophe, a verb agreement slip, a French
-homophone or -er / -é ending). The errors are synthetic; the rows are distributed under the same
+homophone or -er / -é ending; in `grammar_en.tsv` and `grammar_fr.tsv`, built from the same
+sentences: another form of the same word, wrong for agreement, number or tense). The errors are synthetic; the rows are distributed under the same
 CC BY 2.0 FR terms as the sentences.
 - Nothing from `data/eval-private/` and nothing written by the user is in these files.

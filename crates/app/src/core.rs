@@ -351,6 +351,10 @@ pub struct Core {
     /// The second look is wanted (settings: on, typos on); its French setting.
     second_on: bool,
     second_french: bool,
+    /// The suggestion bubble (settings), and whether one was offered (to take it down).
+    suggest_on: bool,
+    suggest_next: bool,
+    bubble_up: bool,
 }
 
 /// Start the engine thread. `engine` is `None` when the data is missing (`problem` says why).
@@ -390,6 +394,9 @@ pub fn start(shared: Arc<Shared>, rx: Receiver<Msg>, hook: HookThread, engine: O
         second_reverted: HashSet::new(),
         second_on: false,
         second_french: false,
+        suggest_on: false,
+        suggest_next: false,
+        bubble_up: false,
     };
     std::thread::Builder::new()
         .name("engine".into())
@@ -454,6 +461,11 @@ impl Core {
                 }
             }
         }
+        self.suggest_on = s.suggest;
+        self.suggest_next = s.suggest_next;
+        if !self.suggest_on {
+            self.hide_bubble();
+        }
         self.second_on = s.sentence_check && s.typos;
         if !self.second_on && self.second.take().is_some() {
             log!("sentence check: off (model unloaded)");
@@ -497,6 +509,7 @@ impl Core {
         let active = want_hook && self.hook.installed() && self.snapshot.corrects();
         if active != self.active {
             self.active = active;
+            self.hide_bubble();
             hook::disarm();
             hook::arm_undo(false);
             self.armed_seq = u64::MAX;
@@ -664,6 +677,7 @@ impl Core {
                         }
                         Forget::Everything => {
                             e.reset_personal();
+                            e.phrases_mut().clear(None);
                             let text = store::load_words(&store::words_path());
                             e.personal_mut().load_user_list(&text);
                             e.on_session_start();
@@ -750,6 +764,7 @@ impl Core {
             let mut out = vec![];
             self.machine.focus(field, self.snapshot.before_empty, &mut out);
             self.composer.reset();
+            self.hide_bubble();
             hook::disarm();
             hook::arm_undo(false);
             self.learn_all(out);
@@ -788,6 +803,10 @@ impl Core {
         match ev.kind {
             hook::Kind::Probe => {
                 STATS.probes_seen.fetch_add(1, Ordering::Relaxed);
+                return;
+            }
+            hook::Kind::Accept => {
+                self.take_suggestion(ev);
                 return;
             }
             hook::Kind::Held => {
@@ -839,7 +858,7 @@ impl Core {
                     (KeyKind::Text(self.composer.feed(&self.table, ev.ret, &ev.chars, vk == VK_SPACE)), false)
                 }
             },
-            hook::Kind::Held | hook::Kind::Probe => return,
+            hook::Kind::Held | hook::Kind::Probe | hook::Kind::Accept => return,
         };
         if self.composer.take_desynced() {
             // (the kernel's dead-key state and ours disagree: whatever this key is, no
@@ -858,6 +877,80 @@ impl Core {
         }
         let k = KeyIn { seq: ev.seq, t_ms, kind, swallowed, caps_lock: ev.caps, raw };
         self.feed(k);
+        self.suggest(ev.seq);
+    }
+
+    // --- the suggestion bubble (sys/bubble.rs) -------------------------------------------------
+
+    fn hide_bubble(&mut self) {
+        if self.bubble_up {
+            crate::sys::bubble::hide();
+            self.bubble_up = false;
+        }
+    }
+
+    /// After key `seq`: offer what is likely enough for the caret, or take the bubble down.
+    fn suggest(&mut self, seq: u64) {
+        let snap = &self.snapshot;
+        let field_ok = matches!(self.machine.field().kind, FieldKind::Text | FieldKind::Chat);
+        let place_ok = self.suggest_on && self.active && !snap.via_link() && snap.kind != crate::apps::RuleKind::Game && !snap.password && field_ok;
+        let Some(engine) = self.engine.as_ref().filter(|_| place_ok) else {
+            self.hide_bubble();
+            return;
+        };
+        let (before, prefix) = self.machine.suggest_context();
+        if prefix.is_empty() && (!self.suggest_next || !before.ends_with(' ')) {
+            self.hide_bubble();
+            return;
+        }
+        let f = self.machine.field();
+        let t0 = Instant::now();
+        let s = engine.suggest(&before, &prefix, f.app.as_deref(), f.p_fr_prior, f.layout, 3);
+        let dt = t0.elapsed().as_micros();
+        if dt > 5_000 {
+            vlog!("suggestions took {dt} µs");
+        }
+        if s.is_empty() {
+            self.hide_bubble();
+        } else {
+            crate::sys::bubble::offer(seq, s.into_iter().map(|x| x.word).collect());
+            self.bubble_up = true;
+        }
+    }
+
+    /// Tab while the bubble showed: type the first word (the hook holds keys meanwhile), or
+    /// send the Tab on when it no longer fits.
+    fn take_suggestion(&mut self, ev: Ev) {
+        let shown = crate::sys::bubble::shown().filter(|(seq, _)| *seq != u64::MAX);
+        self.hide_bubble();
+        crate::sys::bubble::hide();
+        let mut out = vec![];
+        let word = shown.and_then(|(_, w)| w.into_iter().next());
+        let taken = if self.active { word.and_then(|w| self.machine.accept_suggestion(&w, &mut out)) } else { None };
+        match taken {
+            Some((backspaces, insert)) => {
+                let mut inputs = Vec::with_capacity(backspaces * 2 + insert.len() * 2);
+                inject::backspaces(backspaces, self.hkl, &mut inputs);
+                inject::unicode_text(&insert, MARK_OURS, &mut inputs);
+                inject::send(&inputs);
+                let held = self.release_hold();
+                hook::arm_undo(false);
+                hook::disarm();
+                STATS.suggestions_taken.fetch_add(1, Ordering::Relaxed);
+                vlog!("suggestion taken: {} letters typed, {held} keys held", insert.chars().count());
+            }
+            None => {
+                let ext = ev.flags & 1 != 0;
+                inject::send(&[inject::replay_event(ev.vk, ev.scan, ext, false, MARK_OURS), inject::replay_event(ev.vk, ev.scan, ext, true, MARK_OURS)]);
+                self.release_hold();
+                hook::arm_undo(false);
+                let t_ms = self.t_ms(ev.t);
+                let mut k = KeyIn::new(ev.seq, t_ms, KeyKind::Nav);
+                k.raw = RawKey { vk: ev.vk, scan: ev.scan, extended: ext };
+                self.feed(k);
+            }
+        }
+        self.learn_all(out);
     }
 
     fn t_ms(&self, t: i64) -> u64 {
@@ -1154,6 +1247,9 @@ impl Core {
         engine.set_now(unix_now());
         let app = self.snapshot.app_key.clone();
         match l {
+            Learn::Phrase { text, start, app } => {
+                engine.learn_phrases(&text, start, app.as_deref());
+            }
             Learn::SentenceRevert(pairs) => {
                 STATS.reverts_retyped.fetch_add(1, Ordering::Relaxed);
                 vlog!("sentence fix undone: {} words left as typed this session", pairs.len());
@@ -1163,6 +1259,15 @@ impl Core {
                 return;
             }
             Learn::Correction { typed, corrected } => engine.on_correction(&typed, &corrected),
+            Learn::Reject { typed, corrected } => {
+                engine.on_reject(&typed, &corrected);
+                vlog!("undo: the change stops for the session");
+                return;
+            }
+            Learn::SelfCorrection { typed, intended } => {
+                engine.on_self_correction(&typed, &intended);
+                vlog!("undo, then fixed by hand: that fix is preferred next time");
+            }
             Learn::Revert { typed, corrected } => {
                 STATS.reverts_retyped.fetch_add(1, Ordering::Relaxed);
                 match engine.on_revert(&typed, &corrected) {
@@ -1196,6 +1301,15 @@ impl Core {
         let Some(engine) = &self.engine else { return };
         let text = engine.personal().learned_text();
         let path = store::learned_path();
+        if let Some(e) = &mut self.engine
+            && e.phrases_mut().take_dirty()
+        {
+            let p = e.phrases().to_text();
+            let ok = if now { store::save_learned_now(&store::phrases_path(), &p, &self.cipher).is_ok() } else { store::save_learned(&store::phrases_path(), &p, &self.cipher) };
+            if !ok {
+                log!("phrases not saved");
+            }
+        }
         if now {
             if let Err(e) = store::save_learned_now(&path, &text, &self.cipher) {
                 log!("learned data not saved: {e}");

@@ -20,6 +20,7 @@ use engine::token::strip_accent;
 use engine::{Context, Decision, Engine, FieldKind, Layout};
 
 use crate::confusion::{self, Confusions, Kind, Lang};
+use crate::family::Families;
 use crate::words::{Shape, Word, fold, recase, shape};
 
 /// What the app knows about the field (the same things it tells the engine).
@@ -64,11 +65,21 @@ pub struct CandidateParams {
     /// Look at words in French (or mixed) text at all. The app ships English first: off there
     /// until French is safe (docs/research/M3-sentence.md §5).
     pub french: bool,
+    /// Offer the other forms of a known word (`family.rs`): English / French.
+    pub family_en: bool,
+    pub family_fr: bool,
+    /// At most this many family forms per word (number partners first, then the most frequent).
+    pub family_max: usize,
+    /// A family form must reach this frequency per million in its language.
+    pub family_min_fpm: f32,
+    pub family_min_fpm_fr: f32,
+    /// Offer a / an when the next word starts with the other kind of letter.
+    pub article: bool,
 }
 
 impl Default for CandidateParams {
     fn default() -> Self {
-        CandidateParams { fr_min_p: 0.6, max_spelling: 4, max_protect: 0.5, rare_max_fpm: 1.5, rare_min_neighbour_fpm: 150.0, rare_min_ratio: 300.0, rare_max_len: 4, agree_min_fpm: 1.0, fallback_min_fpm: 20.0, fallback_max_len: 7, french: true }
+        CandidateParams { fr_min_p: 0.6, max_spelling: 4, max_protect: 0.5, rare_max_fpm: 1.5, rare_min_neighbour_fpm: 150.0, rare_min_ratio: 300.0, rare_max_len: 4, agree_min_fpm: 1.0, fallback_min_fpm: 20.0, fallback_max_len: 7, french: true, family_en: true, family_fr: true, family_max: 4, family_min_fpm: 1.0, family_min_fpm_fr: 0.5, article: true }
     }
 }
 
@@ -116,7 +127,7 @@ fn gate_allows_table(g: Gate) -> bool {
 }
 
 /// The alternatives of word `i` of `text`.
-pub fn propose(engine: &Engine, table: &Confusions, kb: &KeyboardModel, p: &CandidateParams, text: &str, words: &[Word], i: usize, env: &Env) -> Result<Proposal, Skip> {
+pub fn propose(engine: &Engine, table: &Confusions, families: &Families, kb: &KeyboardModel, p: &CandidateParams, text: &str, words: &[Word], i: usize, env: &Env) -> Result<Proposal, Skip> {
     let w = words[i];
     let core = w.core(text);
     if core.is_empty() {
@@ -197,6 +208,42 @@ pub fn propose(engine: &Engine, table: &Confusions, kb: &KeyboardModel, p: &Cand
         && lex.lookup_str(&alt).is_some_and(|id| lex.lang(id) & LANG_FR != 0)
     {
         add(&alt, Kind::Participle, 0.0);
+    }
+    // 3b. a / an before the other kind of letter (the model knows "an hour", "a user")
+    if lang == Some(Lang::En)
+        && p.article
+        && !w.has_trailing_punct()
+        && let Some(next) = words.get(i + 1).and_then(|n| n.core(text).chars().next())
+        && next.is_ascii_alphabetic()
+    {
+        let vowel = matches!(next.to_ascii_lowercase(), 'a' | 'e' | 'i' | 'o' | 'u');
+        if folded == "a" && vowel {
+            add("an", Kind::Set, 0.0);
+        } else if folded == "an" && !vowel {
+            add("a", Kind::Set, 0.0);
+        }
+    }
+    // 3c. the other forms of the same word (dog / dogs, walk / walked, petit / petite): for a
+    // word the dictionaries know, the engine's own fix of a typo included. Never the first word
+    // of a sentence: what a form agrees with comes before it, and nothing does there
+    if !trace.sentence_start && trace.gate.is_none_or(|g| matches!(g, Gate::Short | Gate::InnerApostrophe)) {
+        let members = match lang {
+            Some(Lang::En) if p.family_en => {
+                let fpm = |f: &str| lex.lookup_str(f).filter(|&id| lex.lang(id) & LANG_EN != 0).map(|id| lex.fpm_en(id));
+                // (a two-letter word is gated before the engine looks it up: ask the lexicon)
+                if fpm(&folded).is_some() { families.english(&folded, &fpm, p.family_min_fpm) } else { Vec::new() }
+            }
+            Some(Lang::Fr) if p.family_fr => {
+                let fpm = |f: &str| lex.lookup_str(f).filter(|&id| lex.lang(id) & LANG_FR != 0).map(|id| lex.fpm_fr(id));
+                // (the typed form must be a French word itself: "j'aime" is "aime")
+                let tail = folded.rsplit('\'').next().unwrap_or("");
+                if fpm(tail).is_some() { families.french(&folded, &fpm, p.family_min_fpm_fr) } else { Vec::new() }
+            }
+            _ => Vec::new(),
+        };
+        for m in members.into_iter().take(p.family_max) {
+            add(&m.to, m.kind, 0.0);
+        }
     }
     let typed: Vec<char> = folded.chars().collect();
     let cost_of = |cand: &str| kb.align(&cand.chars().collect::<Vec<char>>(), &typed).cost;

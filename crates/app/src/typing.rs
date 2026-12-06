@@ -11,6 +11,11 @@
 //! The sentence model's fixes (`sentence_fix`) land here too: an earlier word changes only when
 //! the text from it to the caret is still what the model read, and Backspace right after puts
 //! the typed words back.
+//! An undo is learned only when its word is kept: Backspace right after a correction restores
+//! the typed word and stops that change for the session at once (`Learn::Reject`), but counts
+//! as "keep as typed" (`Learn::Revert`) only once the next word starts with the restored word
+//! untouched. Edited instead (the typo was a typo too), it teaches only the hand fix
+//! (`Learn::SelfCorrection`: typed -> what the user wrote there).
 //! Pure parts (tested): everything here. Doc: docs/APP.md.
 
 use engine::{Context, Decision, FieldKind, Kind, Layout, Reason, TypingStats};
@@ -93,6 +98,14 @@ pub enum Learn {
     WordTyped { word: String, stats: TypingStats },
     /// The user undid a sentence fix: these (typed, fixed) word pairs stay as typed.
     SentenceRevert(Vec<(String, String)>),
+    /// Backspace undid a correction: the change stops for this session (counted as a revert
+    /// only if the word is then kept).
+    Reject { typed: String, corrected: String },
+    /// The user undid a correction, then wrote the word differently by hand.
+    SelfCorrection { typed: String, intended: String },
+    /// Finished text for the phrase tables (suggestions): a sentence once the next one starts,
+    /// a chat line sent, the text of a field left. `start`: it begins a sentence.
+    Phrase { text: String, start: bool, app: Option<String> },
 }
 
 /// What the engine thread must do.
@@ -214,6 +227,18 @@ struct LastCorrection {
     accepted: bool,
 }
 
+/// An undone correction whose word may still be edited.
+#[derive(Clone, Debug)]
+struct PendingRevert {
+    typed: String,
+    corrected: String,
+    /// Absolute positions (chars) of the restored word.
+    start: usize,
+    end: usize,
+    /// Backspace went into the restored word.
+    edited: bool,
+}
+
 /// The machine.
 pub struct Machine {
     field: Field,
@@ -236,6 +261,15 @@ pub struct Machine {
     epoch: u64,
     /// Words ended so far (the sentence model is asked after each).
     words_ended: u64,
+    pending_revert: Option<PendingRevert>,
+    /// Learning produced where no action list is at hand (a chat line sent), flushed by `key`.
+    settled: Vec<Action>,
+    /// Phrase learning: the absolute position where text not yet learned starts, whether it
+    /// starts a sentence, and the end of a sentence closed but not yet learned (it is, once the
+    /// next word starts: a Backspace right after the period can still change it).
+    learn_mark: usize,
+    learn_start: bool,
+    sentence_close: Option<usize>,
 }
 
 /// The text the sentence model reads: everything before the word being typed.
@@ -294,6 +328,11 @@ impl Machine {
             typed_buf: String::new(),
             epoch: 0,
             words_ended: 0,
+            pending_revert: None,
+            settled: vec![],
+            learn_mark: 0,
+            learn_start: false,
+            sentence_close: None,
         }
     }
 
@@ -382,18 +421,28 @@ impl Machine {
     /// Focus landed in a field: everything resets. `empty`: the caret is at the start of an
     /// empty field (the first word takes a sentence capital); `None` = unknown.
     pub fn focus(&mut self, field: Field, empty: Option<bool>, out: &mut Vec<Action>) {
+        self.emit_phrase(self.abs_len(), out);
         self.field = field;
         self.accept_pending(out);
+        self.pending_revert = None;
         self.before.clear();
         self.base = 0;
         self.epoch += 1;
         self.unknown = empty != Some(true);
+        self.learn_mark = 0;
+        self.learn_start = empty == Some(true);
+        self.sentence_close = None;
         self.clear_word();
         self.last = None;
     }
 
     /// Feed one key. Actions go to `out` in order.
     pub fn key(&mut self, k: KeyIn, d: &dyn Decider, out: &mut Vec<Action>) {
+        self.key_inner(k, d, out);
+        out.append(&mut self.settled);
+    }
+
+    fn key_inner(&mut self, k: KeyIn, d: &dyn Decider, out: &mut Vec<Action>) {
         match k.kind.clone() {
             KeyKind::Text(s) => {
                 if k.swallowed {
@@ -442,6 +491,21 @@ impl Machine {
         }
     }
 
+    /// A new word starts (or the line was sent): an undone correction whose word is still
+    /// as restored is a revert now. One being edited waits for its word to end, unless the
+    /// user went elsewhere.
+    fn settle_revert(&mut self, out: &mut Vec<Action>) {
+        let Some(p) = self.pending_revert.take() else { return };
+        if p.edited {
+            if self.abs_len() == p.start {
+                // (the word was deleted whole and is being retyped from its start)
+                self.pending_revert = Some(p);
+            }
+            return;
+        }
+        out.push(Action::Learn(Learn::Revert { typed: p.typed, corrected: p.corrected }));
+    }
+
     fn disarm_key(&mut self) {
         self.armed = None;
         if let Some(l) = &mut self.last {
@@ -469,6 +533,13 @@ impl Machine {
 
     fn reset(&mut self, out: &mut Vec<Action>) {
         self.accept_pending(out);
+        self.pending_revert = None;
+        // (the caret may be going back to fix something: only a closed sentence is learned)
+        if let Some(end) = self.sentence_close.take() {
+            self.emit_phrase(end, out);
+        }
+        self.learn_mark = 0;
+        self.learn_start = false;
         self.before.clear();
         self.base = 0;
         self.epoch += 1;
@@ -493,7 +564,11 @@ impl Machine {
     fn letter(&mut self, c: char, k: &KeyIn, d: &dyn Decider, out: &mut Vec<Action>) {
         let first = self.word.is_empty();
         if first {
+            self.settle_revert(out);
             self.accept_pending(out);
+            if let Some(end) = self.sentence_close.take() {
+                self.emit_phrase(end, out);
+            }
             self.word_start = self.abs_len();
         } else if let Some(l) = &mut self.last {
             l.undo_armed = false;
@@ -547,6 +622,18 @@ impl Machine {
         }
         self.words_ended += 1;
         let typed: String = self.word.iter().collect();
+        // (an edited restored word ends here: the hand fix is learned; one left as restored
+        // waits for the next word)
+        if self.pending_revert.as_ref().is_some_and(|p| p.edited)
+            && let Some(p) = self.pending_revert.take()
+            && self.word_start == p.start
+            && !self.incognito
+        {
+            let t = typed.to_lowercase();
+            if t != p.typed.to_lowercase() && t != p.corrected.to_lowercase() {
+                out.push(Action::Learn(Learn::SelfCorrection { typed: p.typed, intended: typed.clone() }));
+            }
+        }
         // a retype revert: the corrected word was deleted and the original typed at the same spot
         let retype = self.last.as_ref().is_some_and(|l| l.after.is_none() && l.start == self.word_start && l.typed == typed);
         if retype {
@@ -598,16 +685,87 @@ impl Machine {
     fn push_boundary(&mut self, c: char) {
         if c == '\n' && self.field.kind == FieldKind::Chat {
             // Enter sent the message: the box is empty now
+            let mut out = vec![];
+            self.settle_revert(&mut out);
+            self.emit_phrase(self.abs_len(), &mut out);
+            self.settled.extend(out);
             self.before.clear();
             self.base = 0;
             self.epoch += 1;
             self.unknown = false;
+            self.learn_mark = 0;
+            self.learn_start = true;
+            self.sentence_close = None;
             if let Some(l) = &mut self.last {
                 l.undo_armed = false;
             }
             return;
         }
         self.push_before(c);
+        if matches!(c, '.' | '!' | '?' | '\n' | '…') {
+            self.sentence_close = Some(self.abs_len());
+        }
+    }
+
+    /// Hand the text from the learn mark to `end` (absolute) to the phrase tables.
+    fn emit_phrase(&mut self, end: usize, out: &mut Vec<Action>) {
+        let from = self.learn_mark.max(self.base);
+        let start = self.learn_start && from == self.learn_mark;
+        if end > from && end <= self.abs_len() && !self.incognito && matches!(self.field.kind, FieldKind::Text | FieldKind::Chat) {
+            let text: String = self.before[from - self.base..end - self.base].iter().collect();
+            if text.split_whitespace().nth(1).is_some() {
+                out.push(Action::Learn(Learn::Phrase { text, start, app: self.field.app.clone() }));
+            }
+        }
+        self.learn_mark = end.max(self.learn_mark);
+        self.learn_start = true;
+    }
+
+    /// The text before the word being typed and the word, for suggestions (the same context
+    /// the engine reads at a boundary).
+    pub fn suggest_context(&self) -> (String, String) {
+        let n = self.word.len();
+        let mut before = String::new();
+        if self.unknown {
+            before.push_str(UNKNOWN_MARK);
+        }
+        before.extend(self.before[..self.before.len() - n].iter());
+        (before, self.word.iter().collect())
+    }
+
+    /// The user took a suggestion (Tab): `word` replaces the word being typed (or comes as the
+    /// next word), with a space after it. Returns (Backspaces, text to type); None when it no
+    /// longer fits what is typed.
+    pub fn accept_suggestion(&mut self, word: &str, out: &mut Vec<Action>) -> Option<(usize, String)> {
+        let typed: String = self.word.iter().collect();
+        if word.is_empty() || word.chars().count() <= typed.chars().count() || !word.to_lowercase().starts_with(&typed.to_lowercase()) {
+            return None;
+        }
+        if typed.is_empty() {
+            if self.before.last().is_some_and(|&c| c != ' ') {
+                return None;
+            }
+            self.settle_revert(out);
+            self.accept_pending(out);
+            if let Some(end) = self.sentence_close.take() {
+                self.emit_phrase(end, out);
+            }
+            self.word_start = self.abs_len();
+        }
+        let p = common_prefix(&typed, word);
+        let backspaces = typed.chars().count() - p;
+        let mut insert: String = word.chars().skip(p).collect();
+        insert.push(' ');
+        let cut = self.before.len() - self.word.len();
+        self.before.truncate(cut);
+        for c in word.chars() {
+            self.push_before(c);
+        }
+        self.words_ended += 1;
+        self.last = None;
+        self.clear_word();
+        self.push_boundary(' ');
+        Some((backspaces, insert))
     }
 
     fn backspace(&mut self, k: &KeyIn, d: &dyn Decider, out: &mut Vec<Action>) {
@@ -628,9 +786,14 @@ impl Machine {
                 }
                 self.clear_word();
                 out.push(Action::Undo { backspaces, insert, typed: l.typed.clone(), corrected: l.corrected.clone() });
-                if !self.incognito && l.pairs.is_empty() {
-                    out.push(Action::Learn(Learn::Revert { typed: l.typed, corrected: l.corrected }));
-                } else if !l.pairs.is_empty() {
+                if l.pairs.is_empty() {
+                    // (the change stops now; "keep as typed" waits until the word is kept)
+                    out.push(Action::Learn(Learn::Reject { typed: l.typed.clone(), corrected: l.corrected.clone() }));
+                    if !self.incognito {
+                        let end = l.start + l.typed.chars().count();
+                        self.pending_revert = Some(PendingRevert { typed: l.typed, corrected: l.corrected, start: l.start, end, edited: false });
+                    }
+                } else {
                     // (a session suppression, not learning: kept even in incognito)
                     out.push(Action::Learn(Learn::SentenceRevert(l.pairs)));
                 }
@@ -639,6 +802,22 @@ impl Machine {
             out.push(Action::PassBackspace(k.raw));
         }
         self.disarm_key();
+        let len = self.abs_len();
+        if let Some(p) = &mut self.pending_revert
+            && len <= p.end
+            && len > 0
+        {
+            // (this Backspace deletes a letter of the restored word)
+            p.edited = true;
+        }
+        if self.sentence_close.is_some_and(|e| len <= e) {
+            self.sentence_close = None;
+        }
+        if len > 0 && len - 1 < self.learn_mark {
+            // (deleting into text already learned: what follows is learned again, mid-sentence)
+            self.learn_mark = len - 1;
+            self.learn_start = false;
+        }
         if !self.word.is_empty() {
             self.word.pop();
             self.before.pop();
@@ -980,11 +1159,15 @@ mod tests {
             }
             _ => unreachable!(),
         }
-        assert_eq!(d.learns(), vec![Learn::Revert { typed: "teh".into(), corrected: "the".into() }]);
+        // the change stops now; "keep as typed" only once the word is kept
+        assert_eq!(d.learns(), vec![Learn::Reject { typed: "teh".into(), corrected: "the".into() }]);
         // an undo is not undoable
         d.feed(KeyKind::Backspace);
         assert_eq!(d.field, "teh");
         assert_eq!(d.actions.iter().filter(|a| matches!(a, Action::Undo { .. })).count(), 1);
+        // (deleting the space is not editing the word) the next word keeps it: a revert
+        d.type_str(" x");
+        assert!(d.learns().contains(&Learn::Revert { typed: "teh".into(), corrected: "the".into() }));
     }
 
     #[test]
@@ -1220,5 +1403,109 @@ mod tests {
         d.feed(KeyKind::Nav);
         let mut out = vec![];
         assert!(d.m.sentence_fix(snap.epoch, snap.abs0 + 3, "start to work ", "starts to work ", vec![], 0, &mut out).is_none());
+    }
+    #[test]
+    fn an_undone_correction_whose_word_is_then_edited_is_no_revert() {
+        let mut d = Drive::new();
+        d.type_str("teh ");
+        d.feed(KeyKind::Backspace);
+        assert_eq!(d.field, "teh ");
+        // into the word: " " then "h", then a different ending
+        d.type_str("\u{8}\u{8}a now ");
+        // (the test table gives the sentence capital)
+        assert_eq!(d.field, "Tea now ");
+        let learns = d.learns();
+        assert!(!learns.iter().any(|l| matches!(l, Learn::Revert { .. })), "{learns:?}");
+        assert!(learns.contains(&Learn::SelfCorrection { typed: "teh".into(), intended: "tea".into() }));
+        // the whole word deleted and written again from its start: the same
+        let mut d = Drive::new();
+        d.type_str("teh ");
+        d.feed(KeyKind::Backspace);
+        d.type_str("\u{8}\u{8}\u{8}\u{8}ten ");
+        assert_eq!(d.field.to_lowercase(), "ten ");
+        assert!(!d.learns().iter().any(|l| matches!(l, Learn::Revert { .. })));
+        assert!(d.learns().contains(&Learn::SelfCorrection { typed: "teh".into(), intended: "ten".into() }));
+        // a click away after the undo: nothing is learned beyond the session stop
+        let mut d = Drive::new();
+        d.type_str("teh ");
+        d.feed(KeyKind::Backspace);
+        d.feed(KeyKind::Mouse);
+        d.type_str("more ");
+        assert!(!d.learns().iter().any(|l| matches!(l, Learn::Revert { .. } | Learn::SelfCorrection { .. })));
+    }
+    fn phrases(d: &Drive) -> Vec<(String, bool)> {
+        d.learns().into_iter().filter_map(|l| match l {
+            Learn::Phrase { text, start, .. } => Some((text, start)),
+            _ => None,
+        }).collect()
+    }
+
+    #[test]
+    fn a_sentence_is_learned_once_the_next_one_starts() {
+        let mut d = Drive::new();
+        d.type_str("we went to school. ");
+        assert!(phrases(&d).is_empty(), "not yet: the period can still be undone");
+        d.type_str("then");
+        assert_eq!(phrases(&d).into_iter().map(|(t, s)| (t.to_lowercase(), s)).collect::<Vec<_>>(), vec![("we went to school.".to_string(), true)]);
+        // a Backspace over the period: nothing is learned at that point
+        let mut d = Drive::new();
+        d.type_str("we went to school.\u{8}\u{8} now");
+        assert!(phrases(&d).is_empty());
+    }
+
+    #[test]
+    fn a_field_left_or_a_chat_line_sent_is_learned_and_incognito_learns_nothing() {
+        let mut d = Drive::new();
+        d.type_str("see you soon ");
+        let mut out = vec![];
+        d.m.focus(Field::default(), Some(true), &mut out);
+        assert!(out.iter().any(|a| matches!(a, Action::Learn(Learn::Phrase { text, start: true, .. }) if text.to_lowercase() == "see you soon ")));
+        // a click mid-sentence: the caret may go back to fix it, nothing is learned
+        let mut d = Drive::new();
+        d.type_str("see you soon ");
+        d.feed(KeyKind::Mouse);
+        assert!(phrases(&d).is_empty());
+        // a chat line
+        let mut d = Drive::new();
+        d.m.field.kind = FieldKind::Chat;
+        d.type_str("see you soon\n");
+        assert_eq!(phrases(&d).into_iter().map(|(t, s)| (t.to_lowercase(), s)).collect::<Vec<_>>(), vec![("see you soon".to_string(), true)]);
+        // incognito, a code field: nothing
+        let mut d = Drive::new();
+        d.m.set_incognito(true);
+        d.type_str("we went to school. then");
+        assert!(phrases(&d).is_empty());
+        let mut d = Drive::new();
+        d.m.field.kind = FieldKind::Code;
+        d.type_str("we went to school. then");
+        assert!(phrases(&d).is_empty());
+    }
+
+    #[test]
+    fn a_suggestion_taken_completes_the_word_and_the_model_follows() {
+        let mut d = Drive::new();
+        d.type_str("we went to sc");
+        assert_eq!(d.m.suggest_context(), ("we went to ".to_string(), "sc".to_string()));
+        let mut out = vec![];
+        let (bs, ins) = d.m.accept_suggestion("school", &mut out).unwrap();
+        assert_eq!((bs, ins.as_str()), (0, "hool "));
+        assert_eq!(d.m.text(), "we went to school ");
+        // a casing change retypes the letters that differ
+        let mut d = Drive::new();
+        d.type_str("we met in pa");
+        let (bs, ins) = d.m.accept_suggestion("Paris", &mut out).unwrap();
+        assert_eq!((bs, ins.as_str()), (2, "Paris "));
+        // the next word, only right after a space
+        let mut d = Drive::new();
+        d.type_str("we went ");
+        assert_eq!(d.m.accept_suggestion("to", &mut out), Some((0, "to ".to_string())));
+        assert_eq!(d.m.text(), "we went to ");
+        let mut d = Drive::new();
+        d.type_str("we went,");
+        assert_eq!(d.m.accept_suggestion("to", &mut out), None);
+        // a word that no longer fits
+        let mut d = Drive::new();
+        d.type_str("we went to sx");
+        assert_eq!(d.m.accept_suggestion("school", &mut out), None);
     }
 }

@@ -166,6 +166,54 @@ impl Uia {
     /// Up to `n` UTF-16 units before the caret (TextPattern2's caret range, else the end of
     /// the selection). `None` when the element exposes no text.
     pub fn text_before_caret(&self, el: &IUIAutomationElement, class: &Classification, n: i32) -> Option<String> {
+        unsafe {
+            let c = self.caret_range(el, class)?;
+            let before = c.Clone().ok()?;
+            let _ = before.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -n);
+            // (the whole range: it is n characters long, but a line break is one character and
+            // two UTF-16 units, so GetText(n) would cut off its end: the very word being checked)
+            let b = before.GetText(-1).ok()?.to_string();
+            let skip = b.chars().count().saturating_sub(n.max(0) as usize);
+            Some(b.chars().skip(skip).collect())
+        }
+    }
+
+    /// The caret on screen, (left, top, bottom) in physical pixels: the right edge of the
+    /// character before it (a collapsed range has no rectangle in most apps). Never the text.
+    pub fn caret_rect(&self, el: &IUIAutomationElement, class: &Classification) -> Option<(i32, i32, i32)> {
+        unsafe {
+            let c = self.caret_range(el, class)?;
+            let back = c.Clone().ok()?;
+            let _ = back.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -1);
+            let last_rect = |r: &IUIAutomationTextRange| -> Option<(f64, f64, f64, f64)> {
+                let sa = r.GetBoundingRectangles().ok()?;
+                if sa.is_null() {
+                    return None;
+                }
+                let n = (*sa).rgsabound[0].cElements as usize;
+                let data = (*sa).pvData as *const f64;
+                let out = (n >= 4 && !data.is_null()).then(|| {
+                    let v = std::slice::from_raw_parts(data, n);
+                    let k = (n / 4 - 1) * 4;
+                    (v[k], v[k + 1], v[k + 2], v[k + 3])
+                });
+                let _ = windows::Win32::System::Ole::SafeArrayDestroy(sa);
+                out
+            };
+            let (l, t, w, h) = match last_rect(&back) {
+                Some((l, t, w, h)) if h > 0.0 => (l + w, t, w, h),
+                _ => {
+                    let (l, t, w, h) = last_rect(&c).filter(|r| r.3 > 0.0)?;
+                    (l, t, w, h)
+                }
+            };
+            let _ = w;
+            Some((l.round() as i32, t.round() as i32, (t + h).round() as i32))
+        }
+    }
+
+    /// The degenerate range at the caret (TextPattern2), else the end of the selection.
+    fn caret_range(&self, el: &IUIAutomationElement, class: &Classification) -> Option<IUIAutomationTextRange> {
         if class.password || !class.text_pattern {
             return None;
         }
@@ -189,14 +237,7 @@ impl Uia {
                 let _ = range.MoveEndpointByRange(TextPatternRangeEndpoint_Start, &range, TextPatternRangeEndpoint_End);
                 caret = Some(range);
             }
-            let c = caret?;
-            let before = c.Clone().ok()?;
-            let _ = before.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -n);
-            // (the whole range: it is n characters long, but a line break is one character and
-            // two UTF-16 units, so GetText(n) would cut off its end: the very word being checked)
-            let b = before.GetText(-1).ok()?.to_string();
-            let skip = b.chars().count().saturating_sub(n.max(0) as usize);
-            Some(b.chars().skip(skip).collect())
+            caret
         }
     }
 }

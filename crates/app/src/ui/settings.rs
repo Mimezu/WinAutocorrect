@@ -178,6 +178,8 @@ pub const ROWS: &[Row] = &[
     Row::new(P::Correction, "What is corrected", "Strength", "Careful leaves more typos; Bold fixes more and may touch a new name", strength_ctl).also("bold aggressive careful cautious balanced level confidence").resets(|s, d| s.strength = d.strength),
     Row::new(P::Correction, "What is corrected", "Sentence check", "Rereads the last words once the next ones are typed: their / there, it start / starts", sentence_check_ctl).also("grammar context model llm second look agreement that than your you're").resets(|s, d| s.sentence_check = d.sentence_check),
     Row::new(P::Correction, "What is corrected", "Sentence check in French", "a / à, -er / -é: less sure than in English", sentence_french_ctl).also("français grammaire accord homophone").resets(|s, d| s.sentence_french = d.sentence_french),
+    Row::new(P::Correction, "Suggestions", "Suggestions while typing", "The end of the word in a bubble under the caret; Tab takes it, any other key ignores it", suggest_ctl).also("prediction completion autocomplete bubble tab next word predict").resets(|s, d| s.suggest = d.suggest),
+    Row::new(P::Correction, "Suggestions", "Next word", "After a space, from the phrases you type often, in each app", suggest_next_ctl).also("prediction next word phrases predict").resets(|s, d| s.suggest_next = d.suggest_next),
     Row::new(P::Correction, "What is corrected", "Typos", "", typos_ctl).also("spelling mistakes").resets(|s, d| s.typos = d.typos),
     Row::new(P::Correction, "What is corrected", "Accents", "é, ç, à: added when missing", accents_ctl).also("diacritics french").resets(|s, d| s.accents = d.accents),
     Row::new(P::Correction, "What is corrected", "Capitals", "Names and casings you use", capitals_ctl).also("uppercase proper names casing").resets(|s, d| s.capitals = d.capitals),
@@ -410,6 +412,15 @@ fn sentence_check_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
     if !crate::second_look::model_installed() {
         note(ui, "The sentence model is not installed", DIM);
     }
+}
+
+fn suggest_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
+    switch_row(ui, &mut ed.s.suggest);
+}
+
+fn suggest_next_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
+    let on = ed.s.suggest;
+    ui.add_enabled_ui(on, |ui| switch_row(ui, &mut ed.s.suggest_next));
 }
 
 fn sentence_french_ctl(ed: &mut Ed, ui: &mut egui::Ui) {

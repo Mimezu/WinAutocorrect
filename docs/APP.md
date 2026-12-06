@@ -135,6 +135,8 @@ Until a layout's table is learned, an accented letter after a dead key counts as
 | `settings.json` | Settings, nothing personal (`settings.rs`) | JSON, `#[serde(default)]`, no BOM, atomic writes |
 | `words.txt` | The user's list: `word`, `Word!`, `typed => intended`, `#` comments | Plain text on purpose; reloaded when its time changes (checked at most every 5 s while typing, and when the settings window gets the focus) |
 | `learned.dat` | `Personal::learned_text()` | `WACL1\n` + DPAPI (this Windows account only) |
+| `phrases.dat` | `Phrases::to_text()`: the word sequences for suggestions, global and per app (§13) | `WACL1
+` + DPAPI, saved with `learned.dat` |
 | `learned-words.txt` | The export from Privacy & data (word, source, count, group) | Plain text, written on demand only |
 | `WinAutocorrect.log` | Rotated at each start (20 kept) and past 8 MB | Never a typed character; app names, counts and timings only. `--verbose` or `verbose_log` adds per-decision timings |
 | `data\` | The engine data when downloaded (§5) | The 8 files of docs/ENGINE.md §7 + `licenses\` + `data-manifest.json` |
@@ -362,6 +364,17 @@ them (each word once, by an absolute "read up to here" mark, so a request it ski
 newer one leaves no word unread) and, after a 600 ms pause, the last words too (without moving
 the mark: they are read again once their right context exists).
 
+What it weighs for a word (all in `crates/sentence`, the app only passes `Config::default()` and
+the French switch): the confusion table (their / there, a / à), the engine's spelling candidates,
+and, since M3b (docs/research/M3b-grammar.md), the other forms of the word itself: dog / dogs,
+walk / walks / walked, is / are, go / went / gone; in French petit / petite / petits, mange /
+manges / mangent, allé / allée / aller / allez. So it also repairs `two dog`, `the people is`,
+`he has finish`, `les enfant`, `ils mange`, and a typo the engine fixed to the wrong form
+(`verifies` for `verify`). The model reads one fixed line before the user's text ("Here is a
+text written in correct English…"), which makes it stricter about grammar. Cost: it is asked
+after about one word in three instead of one in ten (about 70 ms each on this PC's CPU, on its
+own below-normal thread).
+
 A fix goes back as `Cmd::SentenceFix { epoch, at, old, new, pairs }`. The engine thread:
 1. leaves it when a pair was undone this session, or the typed word is one of the user's words;
 2. starts a hold (`hook::begin_hold`), so keys typed now wait;
@@ -385,3 +398,29 @@ It is not part of the data package yet (about 640 MB with the DLLs): a published
 says "The sentence model is not installed" on the row. Memory: about 0.8 GB while on; turning
 the row off unloads it. The thread has its own `Engine` over the same mapped data, with the
 user's words mirrored from the engine thread at each learned-data save and words.txt reload.
+
+## 13. The suggestion bubble
+
+`sys/bubble.rs`, ranked by `Engine::suggest` (docs/ENGINE.md §9). After every key the engine
+thread asks for up to three words for the caret (`Machine::suggest_context`: the text before the
+word and the word so far) and offers them with the key's hook sequence number, or takes the card
+down. Nothing is asked in games, under the WoW link, in code, address-bar or password fields.
+
+The `bubble` thread shows the card after a 120 ms pause (at once when one is already up, so
+typing on updates it in place), under the caret (GetGUIThreadInfo, else UI Automation: the right
+edge of the character before the caret; no caret, no card), above it near the screen's bottom.
+Only once the card is on screen does it arm the hook (`hook::arm_suggest(seq)`): Tab is
+swallowed only when the last key down was that very key (`LAST_DOWN_SEQ`), so a key typed while
+the card was drawn lets Tab through as Tab. Shift+Tab always passes.
+
+Tab (`hook::Kind::Accept`, with a hold like a correction): `Machine::accept_suggestion` checks
+the word still fits what is typed, types the rest of it and a space (Backspaces first when the
+casing differs: `pa` -> `Paris`), and the field model follows. When it no longer fits, the Tab is
+sent on. A click, any other key, a focus change or 8 s idle take the card down.
+
+Learning (`Learn::Phrase`): the machine hands finished text to `Engine::learn_phrases`: a
+sentence once the next word starts (a Backspace over the period cancels it), a chat line when
+Enter sends it, the text of a field when the focus leaves it. A click or a navigation key
+mid-sentence learns nothing (the caret may be going back to fix it). Incognito, code and
+password fields learn nothing. Saved to `phrases.dat` with the learned data; "Forget
+everything" clears it.

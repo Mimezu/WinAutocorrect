@@ -39,6 +39,11 @@ pub fn learned_path() -> PathBuf {
     data_dir().join("learned.dat")
 }
 
+/// The phrase tables for suggestions (`Phrases::to_text()`), encrypted like `learned.dat`.
+pub fn phrases_path() -> PathBuf {
+    data_dir().join("phrases.dat")
+}
+
 /// The user list text; empty when the file is missing.
 pub fn load_words(path: &Path) -> String {
     std::fs::read_to_string(path).map(|s| s.trim_start_matches('\u{FEFF}').to_string()).unwrap_or_default()

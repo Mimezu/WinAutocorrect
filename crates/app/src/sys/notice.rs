@@ -60,18 +60,18 @@ fn frame(t: f32) -> Option<(f32, f32)> {
 }
 
 // --- look (the app's palette: ui/theme.rs) ---
-const PANEL: [f32; 3] = [0x16 as f32, 0x16 as f32, 0x16 as f32];
-const PANEL_A: f32 = 0.94;
-const ACCENT: [f32; 3] = [0x9d as f32, 0x84 as f32, 0xe0 as f32];
+pub(crate) const PANEL: [f32; 3] = [0x16 as f32, 0x16 as f32, 0x16 as f32];
+pub(crate) const PANEL_A: f32 = 0.94;
+pub(crate) const ACCENT: [f32; 3] = [0x9d as f32, 0x84 as f32, 0xe0 as f32];
 const GREY: [f32; 3] = [0xa0 as f32, 0xa0 as f32, 0xa0 as f32];
-const SUBTLE: [f32; 3] = [0x8c as f32, 0x8c as f32, 0x8c as f32];
+pub(crate) const SUBTLE: [f32; 3] = [0x8c as f32, 0x8c as f32, 0x8c as f32];
 const BORDER_A: f32 = 0.55;
 /// The second line's size against the title's.
 const SUB: f32 = 0.8;
 
 /// How far outside a rounded rectangle `0..w` x `0..h` with corner radius r pixel (x, y) is
 /// (negative inside), sampled at the pixel's centre.
-fn rounded_dist(x: i32, y: i32, w: i32, h: i32, r: i32) -> f32 {
+pub(crate) fn rounded_dist(x: i32, y: i32, w: i32, h: i32, r: i32) -> f32 {
     let (px, py) = (x as f32 + 0.5 - w as f32 / 2.0, y as f32 + 0.5 - h as f32 / 2.0);
     let (hx, hy) = (w as f32 / 2.0 - r as f32, h as f32 / 2.0 - r as f32);
     let (dx, dy) = ((px.abs() - hx).max(0.0), (py.abs() - hy).max(0.0));
@@ -81,12 +81,12 @@ fn rounded_dist(x: i32, y: i32, w: i32, h: i32, r: i32) -> f32 {
 }
 
 /// The card's shape at a pixel: (the panel's coverage 0-1, the one-pixel border's coverage 0-1).
-fn card_shape(d: f32) -> (f32, f32) {
+pub(crate) fn card_shape(d: f32) -> (f32, f32) {
     ((0.5 - d).clamp(0.0, 1.0), (1.0 - d.abs()).clamp(0.0, 1.0))
 }
 
 /// Compose one premultiplied BGRA pixel: panel, border, title coverage `t`, second-line coverage `u`.
-fn compose(fill: f32, edge: f32, t: f32, u: f32, title: [f32; 3]) -> [u8; 4] {
+pub(crate) fn compose(fill: f32, edge: f32, t: f32, u: f32, title: [f32; 3]) -> [u8; 4] {
     let mut a = fill * PANEL_A;
     let mut c = [PANEL[0] * a, PANEL[1] * a, PANEL[2] * a];
     let eb = edge * BORDER_A;
@@ -109,28 +109,27 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     unsafe { DefWindowProcW(h, m, w, l) }
 }
 
-struct Card {
-    hwnd: HWND,
-    dc: HDC,
+pub(crate) struct Card {
+    pub(crate) hwnd: HWND,
+    pub(crate) dc: HDC,
     bmp: HBITMAP,
     old: HGDIOBJ,
-    bits: *mut u8,
-    w: i32,
-    h: i32,
-    visible: bool,
+    pub(crate) bits: *mut u8,
+    pub(crate) w: i32,
+    pub(crate) h: i32,
+    pub(crate) visible: bool,
 }
 
 impl Card {
-    unsafe fn new() -> Option<Card> {
+    pub(crate) unsafe fn new(class: windows::core::PCWSTR, title: windows::core::PCWSTR) -> Option<Card> {
         unsafe {
             let inst = GetModuleHandleW(None).ok()?;
-            let class = w!("WinAutocorrectNotice");
             let wc = WNDCLASSW { lpfnWndProc: Some(proc), hInstance: inst.into(), lpszClassName: class, ..Default::default() };
             RegisterClassW(&wc);
             let hwnd = CreateWindowExW(
                 WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 class,
-                w!("WinAutocorrect notice"),
+                title,
                 WS_POPUP,
                 0,
                 0,
@@ -149,7 +148,7 @@ impl Card {
         }
     }
 
-    unsafe fn dib(dc: HDC, w: i32, h: i32) -> Option<(HBITMAP, *mut u8)> {
+    pub(crate) unsafe fn dib(dc: HDC, w: i32, h: i32) -> Option<(HBITMAP, *mut u8)> {
         unsafe {
             let mut info = BITMAPINFO::default();
             info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
@@ -164,7 +163,7 @@ impl Card {
         }
     }
 
-    unsafe fn resize(&mut self, w: i32, h: i32) -> bool {
+    pub(crate) unsafe fn resize(&mut self, w: i32, h: i32) -> bool {
         unsafe {
             if (self.w, self.h) == (w, h) {
                 return true;
@@ -247,7 +246,7 @@ impl Card {
         }
     }
 
-    unsafe fn put(&mut self, x: i32, y: i32, opacity: f32) {
+    pub(crate) unsafe fn put(&mut self, x: i32, y: i32, opacity: f32) {
         unsafe {
             let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: (opacity.clamp(0.0, 1.0) * 255.0) as u8, AlphaFormat: AC_SRC_ALPHA as u8 };
             let (dst, size, src) = (POINT { x, y }, SIZE { cx: self.w, cy: self.h }, POINT { x: 0, y: 0 });
@@ -260,7 +259,7 @@ impl Card {
         }
     }
 
-    unsafe fn hide(&mut self) {
+    pub(crate) unsafe fn hide(&mut self) {
         unsafe {
             if self.visible {
                 let _ = ShowWindow(self.hwnd, SW_HIDE);
@@ -271,7 +270,7 @@ impl Card {
 }
 
 /// The work area of the monitor the user is on (the foreground window's) and its scale (1.0 = 96 dpi).
-fn work_area() -> (RECT, f32) {
+pub(crate) fn work_area() -> (RECT, f32) {
     unsafe {
         let mon = MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY);
         let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
@@ -283,7 +282,7 @@ fn work_area() -> (RECT, f32) {
 }
 
 fn run(rx: Receiver<Notice>) {
-    let Some(mut card) = (unsafe { Card::new() }) else { return };
+    let Some(mut card) = (unsafe { Card::new(w!("WinAutocorrectNotice"), w!("WinAutocorrect notice")) }) else { return };
     // (the notice being shown, its start, where it rests, its slide distance)
     let mut cur: Option<(Instant, i32, i32, i32)> = None;
     loop {

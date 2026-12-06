@@ -1,0 +1,408 @@
+# WinAutocorrect grammar test set, built by `sent-eval --build` (crates/sentence, docs/research/M3b-grammar.md).
+# The sentences of sentence_*.tsv (Tatoeba, CC BY 2.0 FR; see sentence_ATTRIBUTION.md), each with one word put in
+# another form of itself by the program: agreement, number, tense, participle. Same three columns and tags.
+id=gfr-0001;lang=fr;type=fr-number;word=3;split=test	J'ai laissé mes clé	J'ai laissé mes clés
+id=gfr-0002;lang=fr;type=fr-number;word=6;split=dev	Vous êtes très injustes à mon égards.	Vous êtes très injustes à mon égard.
+id=gfr-0003;lang=fr;type=fr-number;word=7;split=test	On pourrait se retrouver pour discuter des différent types de désinfectants	On pourrait se retrouver pour discuter des différents types de désinfectants
+id=gfr-0004;lang=fr;type=fr-number;word=3;split=dev	Où est ma casquettes	Où est ma casquette
+id=gfr-0005;lang=fr;type=fr-number;word=4;split=dev	Il me donne des coup de pied !	Il me donne des coups de pied !
+id=gfr-0006;lang=fr;type=fr-number;word=1;split=test	Ces année sont malheureusement vite passées.	Ces années sont malheureusement vite passées.
+id=gfr-0007;lang=fr;type=fr-number;word=1;split=dev	Les mauvaise langues disent que les français sont mauvais en langues étrangères.	Les mauvaises langues disent que les français sont mauvais en langues étrangères.
+id=gfr-0008;lang=fr;type=fr-number;word=8;split=test	De retour dans votre pays, veuillez consulter un médecins interne.	De retour dans votre pays, veuillez consulter un médecin interne.
+id=gfr-0009;lang=fr;type=fr-number;word=4;split=dev	C'est dur pour mon pères	C'est dur pour mon père
+id=gfr-0010;lang=fr;type=fr-number;word=4;split=dev	Comment allons-nous surmonter ces problème	Comment allons-nous surmonter ces problèmes
+id=gfr-0011;lang=fr;type=fr-number;word=3;split=test	Elles font les lit.	Elles font les lits.
+id=gfr-0012;lang=fr;type=fr-number;word=9;split=dev	La nouvelle de sa mort soudaine arriva comme un éclairs	La nouvelle de sa mort soudaine arriva comme un éclair
+id=gfr-0013;lang=fr;type=fr-number;word=8;split=test	On a fait la queue pour obtenir des billet pour	On a fait la queue pour obtenir des billets pour
+id=gfr-0014;lang=fr;type=fr-number;word=5;split=test	Carla, la chanteuse, a une belles voix.	Carla, la chanteuse, a une belle voix.
+id=gfr-0015;lang=fr;type=fr-number;word=1;split=dev	Un amis à moi est décédé	Un ami à moi est décédé
+id=gfr-0016;lang=fr;type=fr-number;word=4;split=dev	Il nous faut une stratégies pour inverser la tendance dès maintenant.	Il nous faut une stratégie pour inverser la tendance dès maintenant.
+id=gfr-0017;lang=fr;type=fr-number;word=3;split=test	Quel est votre auteurs favori	Quel est votre auteur favori
+id=gfr-0018;lang=fr;type=fr-number;word=4;split=dev	Je lave toujours mes vêtement	Je lave toujours mes vêtements
+id=gfr-0019;lang=fr;type=fr-number;word=2;split=dev	C'est un sujets très épineux.	C'est un sujet très épineux.
+id=gfr-0020;lang=fr;type=fr-number;word=2;split=dev	Soignez votre orthographes, ça vous sera bénéfique.	Soignez votre orthographe, ça vous sera bénéfique.
+id=gfr-0021;lang=fr;type=fr-number;word=1;split=dev	Cette maisons est inhabitée depuis longtemps, on dit qu’elle est hantée.	Cette maison est inhabitée depuis longtemps, on dit qu’elle est hantée.
+id=gfr-0022;lang=fr;type=fr-number;word=6;split=test	La formation en secourisme est un atouts précieux pour gérer les situations d’urgence.	La formation en secourisme est un atout précieux pour gérer les situations d’urgence.
+id=gfr-0023;lang=fr;type=fr-number;word=2;split=dev	C'est un sujets interdit, n'en parlons pas !	C'est un sujet interdit, n'en parlons pas !
+id=gfr-0024;lang=fr;type=fr-number;word=3;split=dev	Thomas essuya ses main	Thomas essuya ses mains
+id=gfr-0025;lang=fr;type=fr-number;word=4;split=dev	Vous devez prendre une décisions.	Vous devez prendre une décision.
+id=gfr-0026;lang=fr;type=fr-number;word=6;split=test	Je rentre chez moi dans trois jour.	Je rentre chez moi dans trois jours.
+id=gfr-0027;lang=fr;type=fr-number;word=6;split=test	Il est absorbé à lire des roman de détectives.	Il est absorbé à lire des romans de détectives.
+id=gfr-0028;lang=fr;type=fr-number;word=6;split=dev	Un grand merci à toi, ma chères	Un grand merci à toi, ma chère
+id=gfr-0029;lang=fr;type=fr-number;word=3;split=test	J'ai engagé une assistantes.	J'ai engagé une assistante.
+id=gfr-0030;lang=fr;type=fr-number;word=8;split=test	Stefan et Amelia ont joué à tous les jeu vidéos	Stefan et Amelia ont joué à tous les jeux vidéos
+id=gfr-0031;lang=fr;type=fr-number;word=7;split=dev	Les chefs-d'œuvre ne sont jamais que des tentative heureuses.	Les chefs-d'œuvre ne sont jamais que des tentatives heureuses.
+id=gfr-0032;lang=fr;type=fr-number;word=1;split=dev	Les chat sont très drôles.	Les chats sont très drôles.
+id=gfr-0033;lang=fr;type=fr-number;word=4;split=dev	Il se cache les main.	Il se cache les mains.
+id=gfr-0034;lang=fr;type=fr-number;word=2;split=dev	Chez les femme rasées on peut voir clairement le mont de Vénus.	Chez les femmes rasées on peut voir clairement le mont de Vénus.
+id=gfr-0035;lang=fr;type=fr-number;word=3;split=test	L'homme porte des chaussure brunes.	L'homme porte des chaussures brunes.
+id=gfr-0036;lang=fr;type=fr-number;word=2;split=test	Aurons-nous un étés chaud	Aurons-nous un été chaud
+id=gfr-0037;lang=fr;type=fr-number;word=1;split=test	Des machine efficaces ont remplacé le travail	Des machines efficaces ont remplacé le travail
+id=gfr-0038;lang=fr;type=fr-number;word=6;split=test	Il faut beaucoup de patience aux parent.	Il faut beaucoup de patience aux parents.
+id=gfr-0039;lang=fr;type=fr-number;word=1;split=test	Les bâtiment à ossature bois sont de plus en plus populaires pour leur impact environnemental réduit.	Les bâtiments à ossature bois sont de plus en plus populaires pour leur impact environnemental réduit.
+id=gfr-0040;lang=fr;type=fr-number;word=2;split=test	Tous les tableau de la pièce	Tous les tableaux de la pièce
+id=gfr-0041;lang=fr;type=fr-number;word=5;split=test	Ils ne font pas les lit.	Ils ne font pas les lits.
+id=gfr-0042;lang=fr;type=fr-number;word=2;split=test	Tous les gouvernement tombent tôt ou tard.	Tous les gouvernements tombent tôt ou tard.
+id=gfr-0043;lang=fr;type=fr-number;word=2;split=dev	Même les enfant doivent prendre conscience du monde.	Même les enfants doivent prendre conscience du monde.
+id=gfr-0044;lang=fr;type=fr-number;word=6;split=dev	À mon avis, fumer est un actes ridicule et détestable, en plus d'être très nocif pour la santé.	À mon avis, fumer est un acte ridicule et détestable, en plus d'être très nocif pour la santé.
+id=gfr-0045;lang=fr;type=fr-number;word=4;split=test	Vous avez senti les cacahuète.	Vous avez senti les cacahuètes.
+id=gfr-0046;lang=fr;type=fr-number;word=2;split=dev	C'est une entreprises bien gérée.	C'est une entreprise bien gérée.
+id=gfr-0047;lang=fr;type=fr-number;word=1;split=dev	Un esprits sain dans un corps	Un esprit sain dans un corps
+id=gfr-0048;lang=fr;type=fr-number;word=4;split=dev	Ne prends que tes affaire.	Ne prends que tes affaires.
+id=gfr-0049;lang=fr;type=fr-number;word=4;split=dev	La femme chante une chansons magnifique.	La femme chante une chanson magnifique.
+id=gfr-0050;lang=fr;type=fr-number;word=4;split=test	Ne mangez pas les pépin	Ne mangez pas les pépins
+id=gfr-0051;lang=fr;type=fr-number;word=4;split=dev	Je me mélange les pinceau.	Je me mélange les pinceaux.
+id=gfr-0052;lang=fr;type=fr-number;word=1;split=dev	Un chats a deux oreilles.	Un chat a deux oreilles.
+id=gfr-0053;lang=fr;type=fr-number;word=1;split=dev	Mon ordonnances est prête	Mon ordonnance est prête
+id=gfr-0054;lang=fr;type=fr-number;word=2;split=test	Non, cette phrases ne peut pas être dite en français.	Non, cette phrase ne peut pas être dite en français.
+id=gfr-0055;lang=fr;type=fr-number;word=2;split=dev	J'attends un coups de téléphone	J'attends un coup de téléphone
+id=gfr-0056;lang=fr;type=fr-number;word=1;split=test	Mon frères me hait.	Mon frère me hait.
+id=gfr-0057;lang=fr;type=fr-number;word=4;split=test	Marie n'abîmera pas ses vêtement.	Marie n'abîmera pas ses vêtements.
+id=gfr-0058;lang=fr;type=fr-number;word=5;split=test	Il a finalement atteint ses objectif.	Il a finalement atteint ses objectifs.
+id=gfr-0059;lang=fr;type=fr-number;word=4;split=test	Elle s'est absentée six moi.	Elle s'est absentée six mois.
+id=gfr-0060;lang=fr;type=fr-number;word=1;split=test	Les œuf de cafards sont minuscules.	Les œufs de cafards sont minuscules.
+id=gfr-0061;lang=fr;type=fr-number;word=3;split=test	Vous êtes un nuisibles.	Vous êtes un nuisible.
+id=gfr-0062;lang=fr;type=fr-number;word=8;split=test	Il est riche, mais il vit comme un mendiants.	Il est riche, mais il vit comme un mendiant.
+id=gfr-0063;lang=fr;type=fr-number;word=3;split=dev	Souffle toutes les bougie du gâteau	Souffle toutes les bougies du gâteau
+id=gfr-0064;lang=fr;type=fr-number;word=2;split=dev	J'ai quelques question faciles pour	J'ai quelques questions faciles pour
+id=gfr-0065;lang=fr;type=fr-number;word=2;split=dev	C'est un hommes paisible.	C'est un homme paisible.
+id=gfr-0066;lang=fr;type=fr-number;word=7;split=test	Je vais quand même pas t'apprendre les bonne manières	Je vais quand même pas t'apprendre les bonnes manières
+id=gfr-0067;lang=fr;type=fr-number;word=7;split=test	Elle a amené des chocolats pour chaque enfants.	Elle a amené des chocolats pour chaque enfant.
+id=gfr-0068;lang=fr;type=fr-number;word=4;split=dev	Peut-être auriez-vous préféré un plats français.	Peut-être auriez-vous préféré un plat français.
+id=gfr-0069;lang=fr;type=fr-number;word=7;split=dev	Il suffirait d'une étincelle pour brûler une forêts.	Il suffirait d'une étincelle pour brûler une forêt.
+id=gfr-0070;lang=fr;type=fr-number;word=7;split=dev	Bien qu'elle ne soit pas longue, cette phrases est ambiguë.	Bien qu'elle ne soit pas longue, cette phrase est ambiguë.
+id=gfr-0071;lang=fr;type=fr-number;word=3;split=dev	J'ai acheté les chaussure les moins chères	J'ai acheté les chaussures les moins chères
+id=gfr-0072;lang=fr;type=fr-number;word=3;split=test	Elle fait des recherche sur les frères Grimm, parce qu'elle est étudiante	Elle fait des recherches sur les frères Grimm, parce qu'elle est étudiante
+id=gfr-0073;lang=fr;type=fr-number;word=4;split=test	Il faut prendre ces information avec des pincettes.	Il faut prendre ces informations avec des pincettes.
+id=gfr-0074;lang=fr;type=fr-number;word=1;split=dev	Les enfant passent trop de temps sur les réseaux	Les enfants passent trop de temps sur les réseaux
+id=gfr-0075;lang=fr;type=fr-number;word=1;split=dev	Les fille n'avaient pas peur, mais les garçons, si.	Les filles n'avaient pas peur, mais les garçons, si.
+id=gfr-0076;lang=fr;type=fr-number;word=6;split=test	Si l'on fait attention à une erreurs, on néglige	Si l'on fait attention à une erreur, on néglige
+id=gfr-0077;lang=fr;type=fr-number;word=3;split=dev	Il est un fins stratège.	Il est un fin stratège.
+id=gfr-0078;lang=fr;type=fr-number;word=11;split=test	Je me mettrais des baffes de ne pas avoir apporté une cartes.	Je me mettrais des baffes de ne pas avoir apporté une carte.
+id=gfr-0079;lang=fr;type=fr-number;word=7;split=test	Les élèves ont tendance à s'asseoir aux même	Les élèves ont tendance à s'asseoir aux mêmes
+id=gfr-0080;lang=fr;type=fr-number;word=1;split=test	Les main de celui qui jette de la saleté restent sales.	Les mains de celui qui jette de la saleté restent sales.
+id=gfr-0081;lang=fr;type=fr-number;word=4;split=test	Il a peur des lézard.	Il a peur des lézards.
+id=gfr-0082;lang=fr;type=fr-number;word=8;split=dev	En Kabylie, l’éthique de la réciprocité guide les relation sociales et économiques.	En Kabylie, l’éthique de la réciprocité guide les relations sociales et économiques.
+id=gfr-0083;lang=fr;type=fr-number;word=3;split=dev	Combien vaut cette maisons ?	Combien vaut cette maison ?
+id=gfr-0084;lang=fr;type=fr-number;word=3;split=dev	Maria dessine des robe.	Maria dessine des robes.
+id=gfr-0085;lang=fr;type=fr-number;word=2;split=dev	Les deux frère sont encore	Les deux frères sont encore
+id=gfr-0086;lang=fr;type=fr-number;word=4;split=test	Je devrais t'acheter un verres.	Je devrais t'acheter un verre.
+id=gfr-0087;lang=fr;type=fr-number;word=12;split=dev	La somme qui lui avait été promise n'était pas, selon lui, une récompenses	La somme qui lui avait été promise n'était pas, selon lui, une récompense
+id=gfr-0088;lang=fr;type=fr-number;word=4;split=test	Ce n'est pas mon pères.	Ce n'est pas mon père.
+id=gfr-0089;lang=fr;type=fr-number;word=6;split=dev	J’ai lu un livre sur les technique de la peinture murale, c’était vraiment captivant.	J’ai lu un livre sur les techniques de la peinture murale, c’était vraiment captivant.
+id=gfr-0090;lang=fr;type=fr-number;word=3;split=test	Êtes-vous libre cette fins de semaine?	Êtes-vous libre cette fin de semaine?
+id=gfr-0091;lang=fr;type=fr-number;word=4;split=test	Je pense que les chance sont bonnes.	Je pense que les chances sont bonnes.
+id=gfr-0092;lang=fr;type=fr-number;word=10;split=dev	Le restaurant a essayé de gonfler notre note avec des consommation supplémentaires.	Le restaurant a essayé de gonfler notre note avec des consommations supplémentaires.
+id=gfr-0093;lang=fr;type=fr-number;word=4;split=dev	Veuillez retirer tous vos vêtement, à l'exception de vos sous-vêtements.	Veuillez retirer tous vos vêtements, à l'exception de vos sous-vêtements.
+id=gfr-0094;lang=fr;type=fr-number;word=9;split=dev	Pendant mes jours de repos, je vais voir des film, je flemmarde dans des cafés,	Pendant mes jours de repos, je vais voir des films, je flemmarde dans des cafés,
+id=gfr-0095;lang=fr;type=fr-number;word=7;split=dev	Tu ne devrais pas abuser de ton autorités	Tu ne devrais pas abuser de ton autorité
+id=gfr-0096;lang=fr;type=fr-number;word=3;split=test	Veux-tu entendre ma théories	Veux-tu entendre ma théorie
+id=gfr-0097;lang=fr;type=fr-number;word=1;split=dev	Une histoires d'amour incroyable a été racontée.	Une histoire d'amour incroyable a été racontée.
+id=gfr-0098;lang=fr;type=fr-number;word=5;split=dev	Il y a toujours une premières	Il y a toujours une première
+id=gfr-0099;lang=fr;type=fr-number;word=5;split=dev	Il est entré dans cette écoles	Il est entré dans cette école
+id=gfr-0100;lang=fr;type=fr-number;word=1;split=dev	Votre signatures est illisible.	Votre signature est illisible.
+id=gfr-0101;lang=fr;type=fr-number;word=2;split=dev	C'est un jolis chapeau.	C'est un joli chapeau.
+id=gfr-0102;lang=fr;type=fr-number;word=3;split=dev	Veux-tu faire tes étude en Australie ?	Veux-tu faire tes études en Australie ?
+id=gfr-0103;lang=fr;type=fr-number;word=4;split=test	Elle a gardé les cordon de la bourse bien serrés.	Elle a gardé les cordons de la bourse bien serrés.
+id=gfr-0104;lang=fr;type=fr-number;word=15;split=test	On pourrait se retrouver pour discuter des défis liés à l’éducation des enfants dans une sociétés numérique.	On pourrait se retrouver pour discuter des défis liés à l’éducation des enfants dans une société numérique.
+id=gfr-0105;lang=fr;type=fr-number;word=2;split=dev	C'est un champs clôturé.	C'est un champ clôturé.
+id=gfr-0106;lang=fr;type=fr-number;word=3;split=test	L'amiante est une substances cancérigène.	L'amiante est une substance cancérigène.
+id=gfr-0107;lang=fr;type=fr-number;word=4;split=dev	Je crois que ma cousines deviendra obèse.	Je crois que ma cousine deviendra obèse.
+id=gfr-0108;lang=fr;type=fr-number;word=3;split=test	C'était juste une fourmis.	C'était juste une fourmi.
+id=gfr-0109;lang=fr;type=fr-number;word=1;split=dev	Une centaines d'années est appelée	Une centaine d'années est appelée
+id=gfr-0110;lang=fr;type=fr-number;word=4;split=dev	Ne pas prendre une décisions	Ne pas prendre une décision
+id=gfr-0111;lang=fr;type=fr-number;word=5;split=dev	Tu aurais dû brouiller les piste.	Tu aurais dû brouiller les pistes.
+id=gfr-0112;lang=fr;type=fr-number;word=3;split=test	Tu as les jeton	Tu as les jetons
+id=gfr-0113;lang=fr;type=fr-number;word=3;split=test	Elle a un airs dédaigneux.	Elle a un air dédaigneux.
+id=gfr-0114;lang=fr;type=fr-number;word=6;split=test	Je l'aime, peut-être aussi pour ses défaut.	Je l'aime, peut-être aussi pour ses défauts.
+id=gfr-0115;lang=fr;type=fr-number;word=3;split=test	Elles créent des œuvre littéraires	Elles créent des œuvres littéraires
+id=gfr-0116;lang=fr;type=fr-number;word=5;split=dev	Je me sens comme un étrangers	Je me sens comme un étranger
+id=gfr-0117;lang=fr;type=fr-number;word=5;split=dev	Je vais vous trouver une serviettes.	Je vais vous trouver une serviette.
+id=gfr-0118;lang=fr;type=fr-number;word=3;split=dev	Elle éprouvait un mélanges	Elle éprouvait un mélange
+id=gfr-0119;lang=fr;type=fr-number;word=5;split=dev	Le président a abandonné cette idées parce qu'elle n'était pas réaliste.	Le président a abandonné cette idée parce qu'elle n'était pas réaliste.
+id=gfr-0120;lang=fr;type=fr-number;word=5;split=test	Je n'ai pas apprécié ton sourires.	Je n'ai pas apprécié ton sourire.
+id=gfr-0121;lang=fr;type=fr-number;word=4;split=dev	Tu veux fumer un cônes ?	Tu veux fumer un cône ?
+id=gfr-0122;lang=fr;type=fr-number;word=9;split=test	Comment en es-tu venu à t'intéresser à l'étude des langue	Comment en es-tu venu à t'intéresser à l'étude des langues
+id=gfr-0123;lang=fr;type=fr-number;word=1;split=dev	Un verres de café calme mon mal de tête.	Un verre de café calme mon mal de tête.
+id=gfr-0124;lang=fr;type=fr-number;word=6;split=test	Combien y a-t-il d'habitants dans cette villes ?	Combien y a-t-il d'habitants dans cette ville ?
+id=gfr-0125;lang=fr;type=fr-number;word=3;split=dev	Elles aiment les oiseau, elles leur ont planté des arbres.	Elles aiment les oiseaux, elles leur ont planté des arbres.
+id=gfr-0126;lang=fr;type=fr-number;word=1;split=test	Les souffrance ont donné vie aux plus grandes	Les souffrances ont donné vie aux plus grandes
+id=gfr-0127;lang=fr;type=fr-number;word=4;split=dev	L'accusé a inventé une fausses histoire au tribunal.	L'accusé a inventé une fausse histoire au tribunal.
+id=gfr-0128;lang=fr;type=fr-number;word=1;split=dev	Les grand navires sont tous équipés	Les grands navires sont tous équipés
+id=gfr-0129;lang=fr;type=fr-number;word=1;split=dev	Les miracle existent vraiment et nous croyons	Les miracles existent vraiment et nous croyons
+id=gfr-0130;lang=fr;type=fr-number;word=4;split=dev	Il y a une nettes différence entre ces deux-là.	Il y a une nette différence entre ces deux-là.
+id=gfr-0131;lang=fr;type=fr-number;word=1;split=test	Les rivière ont débordé.	Les rivières ont débordé.
+id=gfr-0132;lang=fr;type=fr-number;word=3;split=test	Elle déposera les olive.	Elle déposera les olives.
+id=gfr-0133;lang=fr;type=fr-number;word=5;split=test	C'est embêtant de perdre ses clé.	C'est embêtant de perdre ses clés.
+id=gfr-0134;lang=fr;type=fr-number;word=4;split=dev	Pourriez-vous me prendre une autres bière	Pourriez-vous me prendre une autre bière
+id=gfr-0135;lang=fr;type=fr-number;word=5;split=test	Il faut oser dire les chose.	Il faut oser dire les choses.
+id=gfr-0136;lang=fr;type=fr-number;word=11;split=test	Je ne me suis pas encore habitué à vivre dans un appartements.	Je ne me suis pas encore habitué à vivre dans un appartement.
+id=gfr-0137;lang=fr;type=fr-number;word=4;split=test	Ne crains rien ma filles.	Ne crains rien ma fille.
+id=gfr-0138;lang=fr;type=fr-number;word=6;split=test	Vous ne ressemblez pas à un médecins.	Vous ne ressemblez pas à un médecin.
+id=gfr-0139;lang=fr;type=fr-number;word=1;split=test	Un faucons est un oiseau de proie.	Un faucon est un oiseau de proie.
+id=gfr-0140;lang=fr;type=fr-number;word=4;split=test	Il s'en lava les main.	Il s'en lava les mains.
+id=gfr-0141;lang=fr;type=fr-number;word=5;split=dev	Tous en quête de ta dignes dépouille.	Tous en quête de ta digne dépouille.
+id=gfr-0142;lang=fr;type=fr-number;word=1;split=test	Ses dernier travaux relèvent	Ses derniers travaux relèvent
+id=gfr-0143;lang=fr;type=fr-number;word=1;split=test	Ma mères est née pendant la guerre.	Ma mère est née pendant la guerre.
+id=gfr-0144;lang=fr;type=fr-number;word=2;split=dev	Prenez une autres photo.	Prenez une autre photo.
+id=gfr-0145;lang=fr;type=fr-number;word=5;split=test	Ils vont encore manger des chou.	Ils vont encore manger des choux.
+id=gfr-0146;lang=fr;type=fr-number;word=1;split=dev	Cet hôtels est le pire que je connaisse de toute la ville.	Cet hôtel est le pire que je connaisse de toute la ville.
+id=gfr-0147;lang=fr;type=fr-number;word=5;split=test	Elle a peut-être laissé les clé	Elle a peut-être laissé les clés
+id=gfr-0148;lang=fr;type=fr-number;word=1;split=dev	Les fille n'étaient pas effrayées,	Les filles n'étaient pas effrayées,
+id=gfr-0149;lang=fr;type=fr-number;word=1;split=test	Les zombie avaient complètement	Les zombies avaient complètement
+id=gfr-0150;lang=fr;type=fr-number;word=8;split=test	Nous n'avons plus eu de nouvelles de cette personnes depuis qu'elle est partie en Amérique.	Nous n'avons plus eu de nouvelles de cette personne depuis qu'elle est partie en Amérique.
+id=gfr-0151;lang=fr;type=fr-adj;word=1;split=dev	Un grande merci à toi, ma chère	Un grand merci à toi, ma chère
+id=gfr-0152;lang=fr;type=fr-adj;word=8;split=test	Le gouvernement a finalement été renversé par un coupe d'État révolutionnaire.	Le gouvernement a finalement été renversé par un coup d'État révolutionnaire.
+id=gfr-0153;lang=fr;type=fr-adj;word=3;split=test	Le dîner est prêts	Le dîner est prêt
+id=gfr-0154;lang=fr;type=fr-adj;word=2;split=dev	L'anglais est durs, n'est-ce pas ?	L'anglais est dur, n'est-ce pas ?
+id=gfr-0155;lang=fr;type=fr-adj;word=1;split=test	La fin ligne entre la lucidité	La fine ligne entre la lucidité
+id=gfr-0156;lang=fr;type=fr-adj;word=5;split=dev	Ah bah ça c'est la meilleur !	Ah bah ça c'est la meilleure !
+id=gfr-0157;lang=fr;type=fr-adj;word=1;split=test	La vrai valeur d'un homme n'est pas visible	La vraie valeur d'un homme n'est pas visible
+id=gfr-0158;lang=fr;type=fr-adj;word=4;split=dev	Je sais que la mis sur le marché d'un nouveau produit présente	Je sais que la mise sur le marché d'un nouveau produit présente
+id=gfr-0159;lang=fr;type=fr-adj;word=5;split=test	L'idée de Dieu serait plus intéressantes	L'idée de Dieu serait plus intéressante
+id=gfr-0160;lang=fr;type=fr-adj;word=3;split=test	Ils se sont couvert.	Ils se sont couverts.
+id=gfr-0161;lang=fr;type=fr-adj;word=3;split=dev	Ton micro est éteints.	Ton micro est éteint.
+id=gfr-0162;lang=fr;type=fr-adj;word=4;split=test	Gérer une entreprise est différents	Gérer une entreprise est différent
+id=gfr-0163;lang=fr;type=fr-adj;word=2;split=test	Elles sont partie en premier à Ait Bousliman.	Elles sont parties en premier à Ait Bousliman.
+id=gfr-0164;lang=fr;type=fr-adj;word=2;split=test	Elle s'est faits tringler par tous les mecs du village.	Elle s'est fait tringler par tous les mecs du village.
+id=gfr-0165;lang=fr;type=fr-adj;word=9;split=test	Une fois qu'une mauvaise habitude s'est installée, il est durs de s'en débarrasser.	Une fois qu'une mauvaise habitude s'est installée, il est dur de s'en débarrasser.
+id=gfr-0166;lang=fr;type=fr-adj;word=3;split=test	J'ai engagé une assistant.	J'ai engagé une assistante.
+id=gfr-0167;lang=fr;type=fr-adj;word=3;split=dev	Il est très patiente.	Il est très patient.
+id=gfr-0168;lang=fr;type=fr-adj;word=11;split=test	Elle fait des recherches sur les frères Grimm, parce qu'elle est étudiantes	Elle fait des recherches sur les frères Grimm, parce qu'elle est étudiante
+id=gfr-0169;lang=fr;type=fr-adj;word=3;split=dev	Le repas est froids.	Le repas est froid.
+id=gfr-0170;lang=fr;type=fr-adj;word=2;split=dev	Il est devenue complètement sénile.	Il est devenu complètement sénile.
+id=gfr-0171;lang=fr;type=fr-adj;word=3;split=test	Marie ferma la port sans	Marie ferma la porte sans
+id=gfr-0172;lang=fr;type=fr-adj;word=4;split=dev	Plus la cervelle est réduites,	Plus la cervelle est réduite,
+id=gfr-0173;lang=fr;type=fr-adj;word=6;split=test	La réunion d'aujourd'hui a fourni une puissant accélération à notre affaire.	La réunion d'aujourd'hui a fourni une puissante accélération à notre affaire.
+id=gfr-0174;lang=fr;type=fr-adj;word=3;split=test	Le sommeil est meilleurs que les médicaments.	Le sommeil est meilleur que les médicaments.
+id=gfr-0175;lang=fr;type=fr-adj;word=12;split=test	Nous n'avons plus eu de nouvelles de cette personne depuis qu'elle est parties en Amérique.	Nous n'avons plus eu de nouvelles de cette personne depuis qu'elle est partie en Amérique.
+id=gfr-0176;lang=fr;type=fr-adj;word=3;split=test	Les Kabyles sont musulman.	Les Kabyles sont musulmans.
+id=gfr-0177;lang=fr;type=fr-adj;word=8;split=test	Mais si le pont est franchi, l’armée est perdues, elle sera coupée	Mais si le pont est franchi, l’armée est perdue, elle sera coupée
+id=gfr-0178;lang=fr;type=fr-adj;word=4;split=dev	Elles ne seront pas prête.	Elles ne seront pas prêtes.
+id=gfr-0179;lang=fr;type=fr-adj;word=2;split=test	Il est revenus à la raison.	Il est revenu à la raison.
+id=gfr-0180;lang=fr;type=fr-adj;word=1;split=dev	Un amie à moi est décédé	Un ami à moi est décédé
+id=gfr-0181;lang=fr;type=fr-adj;word=2;split=dev	J'attends un coupe de téléphone	J'attends un coup de téléphone
+id=gfr-0182;lang=fr;type=fr-adj;word=4;split=dev	Les rues sont très bruyante, mais la bibliothèque est silencieuse.	Les rues sont très bruyantes, mais la bibliothèque est silencieuse.
+id=gfr-0183;lang=fr;type=fr-adj;word=3;split=dev	Tu es un vraie benêt !	Tu es un vrai benêt !
+id=gfr-0184;lang=fr;type=fr-adj;word=1;split=test	C'est durs, n'est-ce pas ?	C'est dur, n'est-ce pas ?
+id=gfr-0185;lang=fr;type=fr-adj;word=3;split=dev	Elle cherche un meilleure emploi.	Elle cherche un meilleur emploi.
+id=gfr-0186;lang=fr;type=fr-adj;word=13;split=dev	Je pense qu'il faut à nouveau accorder plus d'attention à ce qui est dits qu'à l'orateur.	Je pense qu'il faut à nouveau accorder plus d'attention à ce qui est dit qu'à l'orateur.
+id=gfr-0187;lang=fr;type=fr-adj;word=2;split=dev	C'est ma meilleur hypothèse.	C'est ma meilleure hypothèse.
+id=gfr-0188;lang=fr;type=fr-adj;word=3;split=test	Cette eau est pleines de sédiments.	Cette eau est pleine de sédiments.
+id=gfr-0189;lang=fr;type=fr-adj;word=8;split=dev	Peux-tu nous jouer un air de piano, ma chéri	Peux-tu nous jouer un air de piano, ma chérie
+id=gfr-0190;lang=fr;type=fr-adj;word=4;split=dev	Ils ne sont pas écrit	Ils ne sont pas écrits
+id=gfr-0191;lang=fr;type=fr-adj;word=8;split=test	De retour dans votre pays, veuillez consulter un médecine interne.	De retour dans votre pays, veuillez consulter un médecin interne.
+id=gfr-0192;lang=fr;type=fr-adj;word=3;split=dev	Il est un fine stratège.	Il est un fin stratège.
+id=gfr-0193;lang=fr;type=fr-adj;word=3;split=dev	À Paris, un grande incendie a détruit la cathédrale Notre-Dame.	À Paris, un grand incendie a détruit la cathédrale Notre-Dame.
+id=gfr-0194;lang=fr;type=fr-adj;word=2;split=test	Êtes-vous la petit amie de mon fils	Êtes-vous la petite amie de mon fils
+id=gfr-0195;lang=fr;type=fr-adj;word=3;split=test	L'exportation d'armes était interdites.	L'exportation d'armes était interdite.
+id=gfr-0196;lang=fr;type=fr-adj;word=3;split=dev	Mon ordonnance est prêtes	Mon ordonnance est prête
+id=gfr-0197;lang=fr;type=fr-adj;word=1;split=dev	Une parti de l'histoire est vraie.	Une partie de l'histoire est vraie.
+id=gfr-0198;lang=fr;type=fr-adj;word=4;split=test	La musique est une grand part de ma vie.	La musique est une grande part de ma vie.
+id=gfr-0199;lang=fr;type=fr-adj;word=2;split=dev	C'est un jolie chapeau.	C'est un joli chapeau.
+id=gfr-0200;lang=fr;type=fr-adj;word=6;split=dev	Un adversaire politique n'est pas un ennemie ; c'est un partenaire du débat	Un adversaire politique n'est pas un ennemi ; c'est un partenaire du débat
+id=gfr-0201;lang=fr;type=fr-adj;word=2;split=dev	C'était un coupe d'État.	C'était un coup d'État.
+id=gfr-0202;lang=fr;type=fr-adj;word=3;split=dev	Ses mains étaient bleue de froid.	Ses mains étaient bleues de froid.
+id=gfr-0203;lang=fr;type=fr-adj;word=4;split=dev	Sa femme est une ami à moi.	Sa femme est une amie à moi.
+id=gfr-0204;lang=fr;type=fr-adj;word=9;split=dev	Quelle est votre théorie quant à ce qui est survenus ?	Quelle est votre théorie quant à ce qui est survenu ?
+id=gfr-0205;lang=fr;type=fr-adj;word=3;split=test	Le racisme est communs dans de nombreuses sociétés.	Le racisme est commun dans de nombreuses sociétés.
+id=gfr-0206;lang=fr;type=fr-adj;word=2;split=dev	Il est sûre de battre un nouveau record au triple saut.	Il est sûr de battre un nouveau record au triple saut.
+id=gfr-0207;lang=fr;type=fr-adj;word=4;split=test	Il me faudra un certaine temps pour découvrir où il habite.	Il me faudra un certain temps pour découvrir où il habite.
+id=gfr-0208;lang=fr;type=fr-adj;word=5;split=test	Un flot de gens est sortis du théâtre.	Un flot de gens est sorti du théâtre.
+id=gfr-0209;lang=fr;type=fr-adj;word=2;split=dev	Il est sortis par la fenêtre.	Il est sorti par la fenêtre.
+id=gfr-0210;lang=fr;type=fr-adj;word=4;split=dev	Peut-être auriez-vous préféré un plate français.	Peut-être auriez-vous préféré un plat français.
+id=gfr-0211;lang=fr;type=fr-adj;word=3;split=test	Vous êtes la seul personne que je connaisse qui soit qualifiée	Vous êtes la seule personne que je connaisse qui soit qualifiée
+id=gfr-0212;lang=fr;type=fr-adj;word=1;split=dev	C'est durs pour mon père	C'est dur pour mon père
+id=gfr-0213;lang=fr;type=fr-adj;word=1;split=test	Un grande merci pour cette attention non méritée.	Un grand merci pour cette attention non méritée.
+id=gfr-0214;lang=fr;type=fr-adj;word=1;split=dev	C'est communs à toutes	C'est commun à toutes
+id=gfr-0215;lang=fr;type=fr-adj;word=3;split=test	Elle a un aire dédaigneux.	Elle a un air dédaigneux.
+id=gfr-0216;lang=fr;type=fr-adj;word=7;split=test	C'est la personne qui va mener la prochain génération.	C'est la personne qui va mener la prochaine génération.
+id=gfr-0217;lang=fr;type=fr-adj;word=4;split=dev	Je crois que ma cousin deviendra obèse.	Je crois que ma cousine deviendra obèse.
+id=gfr-0218;lang=fr;type=fr-adj;word=5;split=dev	Ma boîte aux lettres est pleines de publicités.	Ma boîte aux lettres est pleine de publicités.
+id=gfr-0219;lang=fr;type=fr-verb;word=3;split=test	C'était il y ont quelques semaines !	C'était il y a quelques semaines !
+id=gfr-0220;lang=fr;type=fr-verb;word=1;split=dev	Ils n'oses pas voir la réalité.	Ils n’osent pas voir la réalité.
+id=gfr-0221;lang=fr;type=fr-verb;word=1;split=dev	Il ont retiré sa cravate pendant qu'il conduisait et l'a jetée	Il a retiré sa cravate pendant qu'il conduisait et l'a jetée
+id=gfr-0222;lang=fr;type=fr-verb;word=1;split=dev	Elle m'ont félicité pour mon succès.	Elle m'a félicité pour mon succès.
+id=gfr-0223;lang=fr;type=fr-verb;word=8;split=test	Si l'on fait attention à une erreur, on négligent	Si l'on fait attention à une erreur, on néglige
+id=gfr-0224;lang=fr;type=fr-verb;word=1;split=test	Il sont allé devant cette commission.	Il est allé devant cette commission.
+id=gfr-0225;lang=fr;type=fr-verb;word=1;split=dev	Elle cherchent un meilleur emploi.	Elle cherche un meilleur emploi.
+id=gfr-0226;lang=fr;type=fr-verb;word=2;split=test	Finalement, ils a su la vérité.	Finalement, ils ont su la vérité.
+id=gfr-0227;lang=fr;type=fr-verb;word=1;split=dev	Elle m'ont dit qu'elle avait apprécié	Elle m'a dit qu'elle avait apprécié
+id=gfr-0228;lang=fr;type=fr-verb;word=2;split=dev	Je ne veut pas la mettre en colère.	Je ne veux pas la mettre en colère.
+id=gfr-0229;lang=fr;type=fr-verb;word=1;split=dev	Elle n'ont pas vu la présidente.	Elle n'a pas vu la présidente.
+id=gfr-0230;lang=fr;type=fr-verb;word=1;split=dev	Je suit désolé de t'avoir dérangé	Je suis désolé de t'avoir dérangé
+id=gfr-0231;lang=fr;type=fr-verb;word=1;split=test	Tu doit bien étudier.	Tu dois bien étudier.
+id=gfr-0232;lang=fr;type=fr-verb;word=2;split=dev	Je te conduit à la frontière.	Je te conduis à la frontière.
+id=gfr-0233;lang=fr;type=fr-verb;word=1;split=test	On pourraient se retrouver pour discuter des différents types de désinfectants	On pourrait se retrouver pour discuter des différents types de désinfectants
+id=gfr-0234;lang=fr;type=fr-verb;word=1;split=dev	Je penses que ce travail est éprouvant.	Je pense que ce travail est éprouvant.
+id=gfr-0235;lang=fr;type=fr-verb;word=2;split=dev	Je me sent mal de ne pas vous avoir encore payées.	Je me sens mal de ne pas vous avoir encore payées.
+id=gfr-0236;lang=fr;type=fr-verb;word=1;split=test	Il ont vécu ici ces dix années.	Il a vécu ici ces dix années.
+id=gfr-0237;lang=fr;type=fr-verb;word=1;split=test	Elle ont sorti un stylo de sa poche.	Elle a sorti un stylo de sa poche.
+id=gfr-0238;lang=fr;type=fr-verb;word=2;split=test	Si je suit un démon, hé bien oui je suis un démon.	Si je suis un démon, hé bien oui je suis un démon.
+id=gfr-0239;lang=fr;type=fr-verb;word=1;split=dev	Elle sont très bonne	Elle est très bonne
+id=gfr-0240;lang=fr;type=fr-verb;word=2;split=dev	Je me mélanges les pinceaux.	Je me mélange les pinceaux.
+id=gfr-0241;lang=fr;type=fr-verb;word=2;split=test	Je ne veut pas rentrer dans les détails.	Je ne veux pas rentrer dans les détails.
+id=gfr-0242;lang=fr;type=fr-verb;word=1;split=dev	Je pensent qu'il faut à nouveau accorder plus d'attention à ce qui est dit qu'à l'orateur.	Je pense qu'il faut à nouveau accorder plus d'attention à ce qui est dit qu'à l'orateur.
+id=gfr-0243;lang=fr;type=fr-verb;word=1;split=dev	Elle ont l'air d'une vraie aventurière	Elle a l'air d'une vraie aventurière
+id=gfr-0244;lang=fr;type=fr-verb;word=7;split=test	Lou est une fille à laquelle je penses souvent.	Lou est une fille à laquelle je pense souvent.
+id=gfr-0245;lang=fr;type=fr-verb;word=1;split=dev	Je voulaient juste te réchauffer.	Je voulais juste te réchauffer.
+id=gfr-0246;lang=fr;type=fr-verb;word=3;split=test	Alors, ils se est	Alors, ils se sont
+id=gfr-0247;lang=fr;type=fr-verb;word=1;split=test	Ils m'a causé beaucoup de problèmes.	Ils m'ont causé beaucoup de problèmes.
+id=gfr-0248;lang=fr;type=fr-verb;word=9;split=dev	À vrai dire, je n'aime pas ce que tu porte.	À vrai dire, je n'aime pas ce que tu portes.
+id=gfr-0249;lang=fr;type=fr-verb;word=1;split=dev	Je veut que vous veniez seules.	Je veux que vous veniez seules.
+id=gfr-0250;lang=fr;type=fr-verb;word=1;split=test	Ils a accordé de l'importance à ce sujet.	Ils ont accordé de l'importance à ce sujet.
+id=gfr-0251;lang=fr;type=fr-verb;word=1;split=dev	Je devrait cesser de toujours	Je devrais cesser de toujours
+id=gfr-0252;lang=fr;type=fr-verb;word=1;split=test	Elle ont acheté des cahiers neufs.	Elle a acheté des cahiers neufs.
+id=gfr-0253;lang=fr;type=fr-verb;word=1;split=test	Tu peut le faire mieux que moi.	Tu peux le faire mieux que moi.
+id=gfr-0254;lang=fr;type=fr-verb;word=1;split=test	Je penses que les chances sont bonnes.	Je pense que les chances sont bonnes.
+id=gfr-0255;lang=fr;type=fr-verb;word=1;split=dev	Elles a eu des nausées.	Elles ont eu des nausées.
+id=gfr-0256;lang=fr;type=fr-verb;word=1;split=dev	Je suit disposée à faire tout ce qu'il faut pour m'améliorer.	Je suis disposée à faire tout ce qu'il faut pour m'améliorer.
+id=gfr-0257;lang=fr;type=fr-verb;word=1;split=dev	Il dois encore avoir une panne de réveil.	Il doit encore avoir une panne de réveil.
+id=gfr-0258;lang=fr;type=fr-verb;word=4;split=test	Veux-tu que je te montrent comment le faire ?	Veux-tu que je te montre comment le faire ?
+id=gfr-0259;lang=fr;type=fr-verb;word=3;split=test	Est-ce que vous préféré	Est-ce que vous préférez
+id=gfr-0260;lang=fr;type=fr-verb;word=2;split=test	Je ne remorques pas leurs voitures.	Je ne remorque pas leurs voitures.
+id=gfr-0261;lang=fr;type=fr-verb;word=2;split=test	Il lui ont donné à manger.	Il lui a donné à manger.
+id=gfr-0262;lang=fr;type=fr-verb;word=1;split=test	Je penses que mon téléphone est sur écoute.	Je pense que mon téléphone est sur écoute.
+id=gfr-0263;lang=fr;type=fr-verb;word=1;split=dev	Il sont entré dans cette école	Il est entré dans cette école
+id=gfr-0264;lang=fr;type=fr-verb;word=1;split=dev	Il ont loupé son repas.	Il a loupé son repas.
+id=gfr-0265;lang=fr;type=fr-verb;word=1;split=test	Il s'sont blessé le genou en tombant.	Il s'est blessé le genou en tombant.
+id=gfr-0266;lang=fr;type=fr-verb;word=2;split=dev	Elles ne est pas allées à Sidi Ayad.	Elles ne sont pas allées à Sidi Ayad.
+id=gfr-0267;lang=fr;type=fr-verb;word=8;split=test	Une fois qu'une mauvaise habitude s'est installée, il sont dur de s'en débarrasser.	Une fois qu'une mauvaise habitude s'est installée, il est dur de s'en débarrasser.
+id=gfr-0268;lang=fr;type=fr-verb;word=1;split=test	Il jouent à Minecraft jour et nuit.	Il joue à Minecraft jour et nuit.
+id=gfr-0269;lang=fr;type=fr-verb;word=2;split=test	Il se dis qu'il a réussi	Il se dit qu'il a réussi
+id=gfr-0270;lang=fr;type=fr-verb;word=1;split=test	Je n'arrives pas à décrire	Je n'arrive pas à décrire
+id=gfr-0271;lang=fr;type=fr-verb;word=1;split=test	Je pensent qu'il se pourrait que tu aies besoin	Je pense qu'il se pourrait que tu aies besoin
+id=gfr-0272;lang=fr;type=fr-verb;word=6;split=test	Je trouvais le travail difficile, il m'ont vraiment épuisé.	Je trouvais le travail difficile, il m'a vraiment épuisé.
+id=gfr-0273;lang=fr;type=fr-verb;word=1;split=test	Je meurt de faim !	Je meurs de faim !
+id=gfr-0274;lang=fr;type=fr-verb;word=1;split=test	Je suit bien sûr de mon fait.	Je suis bien sûr de mon fait.
+id=gfr-0275;lang=fr;type=fr-verb;word=1;split=test	Je souhaitent la voir parmi	Je souhaite la voir parmi
+id=gfr-0276;lang=fr;type=fr-verb;word=2;split=dev	Il se trouves qu'il nous les a déjà payées.	Il se trouve qu'il nous les a déjà payées.
+id=gfr-0277;lang=fr;type=fr-verb;word=1;split=dev	Il sont devenu complètement sénile.	Il est devenu complètement sénile.
+id=gfr-0278;lang=fr;type=fr-verb;word=1;split=dev	Je resteraient chez moi plutôt	Je resterais chez moi plutôt
+id=gfr-0279;lang=fr;type=fr-verb;word=2;split=dev	Je me souvient d'eux.	Je me souviens d'eux.
+id=gfr-0280;lang=fr;type=fr-verb;word=1;split=dev	Elle ont voyagé au Japon.	Elle a voyagé au Japon.
+id=gfr-0281;lang=fr;type=fr-verb;word=1;split=dev	Tu let leur as arrachées.	Tu les leur as arrachées.
+id=gfr-0282;lang=fr;type=fr-verb;word=1;split=test	On devrais peut-être se séparer.	On devrait peut-être se séparer.
+id=gfr-0283;lang=fr;type=fr-verb;word=1;split=test	Ils a changé certaines règles	Ils ont changé certaines règles
+id=gfr-0284;lang=fr;type=fr-verb;word=2;split=test	Il se mes à faire noir.	Il se met à faire noir.
+id=gfr-0285;lang=fr;type=fr-verb;word=1;split=test	Je devrait t'acheter un verre.	Je devrais t'acheter un verre.
+id=gfr-0286;lang=fr;type=fr-verb;word=2;split=test	Je me mettrait des baffes de ne pas avoir apporté une carte.	Je me mettrais des baffes de ne pas avoir apporté une carte.
+id=gfr-0287;lang=fr;type=fr-verb;word=1;split=dev	Il suis actuellement un traitement médical.	Il suit actuellement un traitement médical.
+id=gfr-0288;lang=fr;type=fr-verb;word=1;split=dev	Il étaient déconcerté par la question.	Il était déconcerté par la question.
+id=gfr-0289;lang=fr;type=fr-verb;word=1;split=dev	Il ont tout mis sur le dos de son frère.	Il a tout mis sur le dos de son frère.
+id=gfr-0290;lang=fr;type=fr-verb;word=2;split=dev	Elle ne veulent pas entrer.	Elle ne veut pas entrer.
+id=gfr-0291;lang=fr;type=fr-verb;word=1;split=dev	Il planes à quinze mille.	Il plane à quinze mille.
+id=gfr-0292;lang=fr;type=fr-verb;word=1;split=dev	Elle ont presque été heurtée	Elle a presque été heurtée
+id=gfr-0293;lang=fr;type=fr-verb;word=1;split=dev	Je n'aimes pas son chapeau.	Je n'aime pas son chapeau.
+id=gfr-0294;lang=fr;type=fr-verb;word=1;split=dev	Elle ressembles beaucoup à sa mère.	Elle ressemble beaucoup à sa mère.
+id=gfr-0295;lang=fr;type=fr-verb;word=1;split=dev	Elle ont sorti un stylo	Elle a sorti un stylo
+id=gfr-0296;lang=fr;type=fr-verb;word=1;split=test	Il sont absorbé à lire des romans de détectives.	Il est absorbé à lire des romans de détectives.
+id=gfr-0297;lang=fr;type=fr-verb;word=1;split=test	Il fis grise mine et écouta	Il fit grise mine et écouta
+id=gfr-0298;lang=fr;type=fr-verb;word=2;split=dev	Ils ne est pas écrits	Ils ne sont pas écrits
+id=gfr-0299;lang=fr;type=fr-verb;word=1;split=test	Elle sont presque aussi grande que toi.	Elle est presque aussi grande que toi.
+id=gfr-0300;lang=fr;type=fr-verb;word=1;split=dev	Tu veut fumer un cône ?	Tu veux fumer un cône ?
+id=gfr-0301;lang=fr;type=fr-verb;word=1;split=dev	Je détestes l'humour noir.	Je déteste l'humour noir.
+id=gfr-0302;lang=fr;type=fr-verb;word=1;split=test	Je suit désolé si je vous ai effrayée.	Je suis désolé si je vous ai effrayée.
+id=gfr-0303;lang=fr;type=fr-verb;word=4;split=dev	Je veux que tu sachet que tu es pardonné.	Je veux que tu saches que tu es pardonné.
+id=gfr-0304;lang=fr;type=fr-verb;word=1;split=dev	Il ont brisé la vitre.	Il a brisé la vitre.
+id=gfr-0305;lang=fr;type=fr-verb;word=5;split=dev	Chez les femmes rasées on peuvent voir clairement le mont de Vénus.	Chez les femmes rasées on peut voir clairement le mont de Vénus.
+id=gfr-0306;lang=fr;type=fr-verb;word=1;split=test	Elle ont gardé les cordons de la bourse bien serrés.	Elle a gardé les cordons de la bourse bien serrés.
+id=gfr-0307;lang=fr;type=fr-verb;word=2;split=test	Je la suit sur Instagram.	Je la suis sur Instagram.
+id=gfr-0308;lang=fr;type=fr-verb;word=2;split=dev	Il y ont une nette différence entre ces deux-là.	Il y a une nette différence entre ces deux-là.
+id=gfr-0309;lang=fr;type=fr-verb;word=1;split=dev	Elles veut partir à la fête.	Elles veulent partir à la fête.
+id=gfr-0310;lang=fr;type=fr-verb;word=2;split=test	Je me sent comme	Je me sens comme
+id=gfr-0311;lang=fr;type=fr-verb;word=1;split=dev	On vont de nouveau voir	On va de nouveau voir
+id=gfr-0312;lang=fr;type=fr-verb;word=1;split=test	Je détestes les araignées.	Je déteste les araignées.
+id=gfr-0313;lang=fr;type=fr-verb;word=2;split=dev	Je te prient de virer tout ton bazar de cette pièce.	Je te prie de virer tout ton bazar de cette pièce.
+id=gfr-0314;lang=fr;type=fr-verb;word=1;split=test	On vont le trouver.	On va le trouver.
+id=gfr-0315;lang=fr;type=fr-verb;word=4;split=dev	Vers quelle heure tu pensent arriver ?	Vers quelle heure tu penses arriver ?
+id=gfr-0316;lang=fr;type=fr-verb;word=1;split=dev	Elle peuvent mener n'importe quel homme par le bout du nez.	Elle peut mener n'importe quel homme par le bout du nez.
+id=gfr-0317;lang=fr;type=fr-verb;word=5;split=test	Il est riche, mais il vis comme un mendiant.	Il est riche, mais il vit comme un mendiant.
+id=gfr-0318;lang=fr;type=fr-verb;word=3;split=dev	Aujourd'hui, je me suit rendu au marché pour acheter deux	Aujourd'hui, je me suis rendu au marché pour acheter deux
+id=gfr-0319;lang=fr;type=fr-verb;word=2;split=dev	On ne peuvent pas détester	On ne peut pas détester
+id=gfr-0320;lang=fr;type=fr-verb;word=1;split=dev	Je croit que ma cousine deviendra obèse.	Je crois que ma cousine deviendra obèse.
+id=gfr-0321;lang=fr;type=fr-verb;word=9;split=dev	Le passé de cet homme est exceptionnel ; il ont vraiment beaucoup vécu.	Le passé de cet homme est exceptionnel ; il a vraiment beaucoup vécu.
+id=gfr-0322;lang=fr;type=fr-verb;word=1;split=test	Il ont bu une rasade de whisky.	Il a bu une rasade de whisky.
+id=gfr-0323;lang=fr;type=fr-verb;word=1;split=dev	Je n'aiment absolument pas le fromage de chèvre.	Je n'aime absolument pas le fromage de chèvre.
+id=gfr-0324;lang=fr;type=fr-verb;word=1;split=test	Il sont très compréhensif.	Il est très compréhensif.
+id=gfr-0325;lang=fr;type=fr-verb;word=2;split=dev	Je ne connait pas leur adresse.	Je ne connais pas leur adresse.
+id=gfr-0326;lang=fr;type=fr-verb;word=1;split=test	Elle sont encore loin, n'est-ce pas ?	Elle est encore loin, n'est-ce pas ?
+id=gfr-0327;lang=fr;type=fr-verb;word=3;split=dev	Parfois, je me sent triste sans raison.	Parfois, je me sens triste sans raison.
+id=gfr-0328;lang=fr;type=fr-verb;word=1;split=dev	Je pensent que c'est ce qui est en train d'arriver.	Je pense que c'est ce qui est en train d'arriver.
+id=gfr-0329;lang=fr;type=fr-verb;word=1;split=test	Elle sont toujours fauchée,	Elle est toujours fauchée,
+id=gfr-0330;lang=fr;type=fr-verb;word=2;split=dev	Il y ont beaucoup	Il y a beaucoup
+id=gfr-0331;lang=fr;type=fr-verb;word=1;split=test	Il sont occupé à écrire	Il est occupé à écrire
+id=gfr-0332;lang=fr;type=fr-verb;word=2;split=test	Elle ne penses pas de manière	Elle ne pense pas de manière
+id=gfr-0333;lang=fr;type=fr-verb;word=1;split=dev	Je sait que la mise sur le marché d'un nouveau produit présente	Je sais que la mise sur le marché d'un nouveau produit présente
+id=gfr-0334;lang=fr;type=fr-verb;word=1;split=test	Je veut faire du volontariat pour expier tout ce que j'ai fait.	Je veux faire du volontariat pour expier tout ce que j'ai fait.
+id=gfr-0335;lang=fr;type=fr-verb;word=1;split=dev	On pourraient gagner un temps fou si l'on mettait en place une classification méthodique	On pourrait gagner un temps fou si l'on mettait en place une classification méthodique
+id=gfr-0336;lang=fr;type=fr-verb;word=1;split=test	Je savaient que c'était un rêve	Je savais que c'était un rêve
+id=gfr-0337;lang=fr;type=fr-verb;word=2;split=dev	Je ne peut pas, aujourd'hui, aller au restaurant avec toi.	Je ne peux pas, aujourd'hui, aller au restaurant avec toi.
+id=gfr-0338;lang=fr;type=fr-verb;word=5;split=dev	Je me demandais si tu étaient	Je me demandais si tu étais
+id=gfr-0339;lang=fr;type=fr-verb;word=2;split=test	Je ne suit pas entêté	Je ne suis pas entêté
+id=gfr-0340;lang=fr;type=fr-verb;word=1;split=test	Il aiment vivre comme un esclave.	Il aime vivre comme un esclave.
+id=gfr-0341;lang=fr;type=fr-verb;word=1;split=dev	Elles aimes les oiseaux, elles leur ont planté des arbres.	Elles aiment les oiseaux, elles leur ont planté des arbres.
+id=gfr-0342;lang=fr;type=fr-verb;word=1;split=test	Tu devraient un peu essayer de te remettre en question aussi.	Tu devrais un peu essayer de te remettre en question aussi.
+id=gfr-0343;lang=fr;type=fr-verb;word=1;split=test	Je penses que ce que vous venez de me dire est un mensonge.	Je pense que ce que vous venez de me dire est un mensonge.
+id=gfr-0344;lang=fr;type=fr-verb;word=1;split=dev	Il sont sorti par la fenêtre.	Il est sorti par la fenêtre.
+id=gfr-0345;lang=fr;type=fr-verb;word=7;split=test	Je ne l'ai pas entendu quand il l'ont dit.	Je ne l'ai pas entendu quand il l'a dit.
+id=gfr-0346;lang=fr;type=fr-verb;word=1;split=test	Il sont dans le pétrin.	Il est dans le pétrin.
+id=gfr-0347;lang=fr;type=fr-verb;word=2;split=dev	Il ne savaient pas nager.	Il ne savait pas nager.
+id=gfr-0348;lang=fr;type=fr-verb;word=1;split=test	Je n'apprécies pas l'humour noir.	Je n'apprécie pas l'humour noir.
+id=gfr-0349;lang=fr;type=fr-verb;word=1;split=test	Il sont plus entêté	Il est plus entêté
+id=gfr-0350;lang=fr;type=fr-verb;word=1;split=dev	Je suit ici pour faire démarrer le générateur.	Je suis ici pour faire démarrer le générateur.
+id=gfr-0351;lang=fr;type=fr-verb;word=2;split=dev	Ils ne parvenait pas à garder leur équilibre.	Ils ne parvenaient pas à garder leur équilibre.
+id=gfr-0352;lang=fr;type=fr-verb;word=2;split=test	Il y ont une différence considérable.	Il y a une différence considérable.
+id=gfr-0353;lang=fr;type=fr-verb;word=1;split=test	Elle fais des recherches sur les frères Grimm, parce qu'elle est étudiante	Elle fait des recherches sur les frères Grimm, parce qu'elle est étudiante
+id=gfr-0354;lang=fr;type=fr-verb;word=5;split=test	Jeune comme elle était, elle s'occupaient avec dévouement de sa grand-mère malade.	Jeune comme elle était, elle s'occupait avec dévouement de sa grand-mère malade.
+id=gfr-0355;lang=fr;type=fr-verb;word=1;split=test	Elle ont profité de sa gentillesse.	Elle a profité de sa gentillesse.
+id=gfr-0356;lang=fr;type=fr-verb;word=1;split=test	Elle ont été heurtée	Elle a été heurtée
+id=gfr-0357;lang=fr;type=fr-verb;word=1;split=test	Je devrait être content.	Je devrais être content.
+id=gfr-0358;lang=fr;type=fr-verb;word=1;split=dev	Je suit allé à Boston.	Je suis allé à Boston.
+id=gfr-0359;lang=fr;type=fr-verb;word=1;split=test	Il ont le pied	Il a le pied
+id=gfr-0360;lang=fr;type=fr-verb;word=6;split=test	Ma mère chante toujours quand elle fais la cuisine.	Ma mère chante toujours quand elle fait la cuisine.
+id=gfr-0361;lang=fr;type=fr-verb;word=1;split=test	Il s'arrêtais toujours au bar après	Il s'arrêtait toujours au bar après
+id=gfr-0362;lang=fr;type=fr-verb;word=1;split=dev	Vous détester les oignons	Vous détestez les oignons
+id=gfr-0363;lang=fr;type=fr-verb;word=5;split=dev	Contredit par la justice, il vois désormais sa version niée	Contredit par la justice, il voit désormais sa version niée
+id=gfr-0364;lang=fr;type=fr-verb;word=7;split=dev	J'ai commencé à comprendre pourquoi il me détestais.	J'ai commencé à comprendre pourquoi il me détestait.
+id=gfr-0365;lang=fr;type=fr-verb;word=1;split=test	Il ont finalement dévoilé	Il a finalement dévoilé
+id=gfr-0366;lang=fr;type=fr-verb;word=1;split=test	Ils va encore manger des choux.	Ils vont encore manger des choux.
+id=gfr-0367;lang=fr;type=fr-verb;word=1;split=dev	Je supposent que vous êtes pressée.	Je suppose que vous êtes pressée.
+id=gfr-0368;lang=fr;type=fr-verb;word=2;split=test	Je te conseillent de faire	Je te conseille de faire
+id=gfr-0369;lang=fr;type=fr-pp-etre;word=4;split=dev	Une centaine d'années est appelées	Une centaine d'années est appelée
+id=gfr-0370;lang=fr;type=fr-pp-etre;word=5;split=test	Réfléchis quand est-ce qu'il est appropriés	Réfléchis quand est-ce qu'il est approprié
+id=gfr-0371;lang=fr;type=fr-pp-etre;word=2;split=test	Il est occupés à écrire	Il est occupé à écrire
+id=gfr-0372;lang=fr;type=fr-pp-etre;word=3;split=dev	Le jardin est entourés d'une haie épaisse.	Le jardin est entouré d'une haie épaisse.
+id=gfr-0373;lang=fr;type=fr-pp-etre;word=5;split=dev	Un ami à moi est décédés	Un ami à moi est décédé
+id=gfr-0374;lang=fr;type=fr-pp-etre;word=2;split=dev	Elle est allées à Béjaïa.	Elle est allée à Béjaïa.
+id=gfr-0375;lang=fr;type=fr-pp-etre;word=2;split=test	Il s'est blessée le genou en tombant.	Il s'est blessé le genou en tombant.
+id=gfr-0376;lang=fr;type=fr-pp-etre;word=3;split=dev	Mais où est passés	Mais où est passé
+id=gfr-0377;lang=fr;type=fr-pp-etre;word=2;split=test	Il est allés devant cette commission.	Il est allé devant cette commission.
+id=gfr-0378;lang=fr;type=fr-pp-etre;word=4;split=dev	La campagne publicitaire est axées	La campagne publicitaire est axée
+id=gfr-0379;lang=fr;type=fr-pp-etre;word=5;split=dev	Les choses se sont bien déroulée,	Les choses se sont bien déroulées,
+id=gfr-0380;lang=fr;type=fr-pp-etre;word=2;split=dev	Il s'est passée beaucoup de choses pendant	Il s'est passé beaucoup de choses pendant
+id=gfr-0381;lang=fr;type=fr-pp-etre;word=3;split=test	Elles se sont dirigée	Elles se sont dirigées
+id=gfr-0382;lang=fr;type=fr-pp-etre;word=2;split=dev	Elias est entrés au motel par voiture.	Elias est entré au motel par voiture.
+id=gfr-0383;lang=fr;type=fr-pp-etre;word=6;split=test	Une fois qu'une mauvaise habitude s'est installées, il est dur de s'en débarrasser.	Une fois qu'une mauvaise habitude s'est installée, il est dur de s'en débarrasser.
+id=gfr-0384;lang=fr;type=fr-pp-etre;word=3;split=test	La réponse est arrivées	La réponse est arrivée
+id=gfr-0385;lang=fr;type=fr-pp-etre;word=2;split=test	Marie est restées célibataire	Marie est restée célibataire
+id=gfr-0386;lang=fr;type=fr-pp-etre;word=4;split=dev	Elles ne sont pas retournée	Elles ne sont pas retournées
+id=gfr-0387;lang=fr;type=fr-pp-etre;word=3;split=test	Le prisonnier s'est échappés	Le prisonnier s'est échappé
+id=gfr-0388;lang=fr;type=fr-pp-etre;word=3;split=test	Ils étaient très fatiguées, affamés et assoiffés	Ils étaient très fatigués, affamés et assoiffés
+id=gfr-0389;lang=fr;type=fr-pp-etre;word=3;split=test	La montre est fabriquées	La montre est fabriquée
+id=gfr-0390;lang=fr;type=fr-pp-etre;word=6;split=test	Je ne savais pas qu'il était mariés.	Je ne savais pas qu'il était marié.
+id=gfr-0391;lang=fr;type=fr-pp-etre;word=5;split=test	La souris de l'ordinateur était bloquées.	La souris de l'ordinateur était bloquée.
+id=gfr-0392;lang=fr;type=fr-pp-etre;word=4;split=dev	Pensez-vous que l'exposition est appropriées	Pensez-vous que l'exposition est appropriée
+id=gfr-0393;lang=fr;type=fr-pp-etre;word=4;split=test	Elles ne sont pas retournée à Msisna.	Elles ne sont pas retournées à Msisna.
+id=gfr-0394;lang=fr;type=fr-pp-etre;word=4;split=test	Je sais que c'est erronés.	Je sais que c'est erroné.
+id=gfr-0395;lang=fr;type=fr-pp-etre;word=2;split=test	Lajos est allés à un motel par voiture.	Lajos est allé à un motel par voiture.
+id=gfr-0396;lang=fr;type=fr-pp-etre;word=4;split=test	Beaucoup de mal est causés en forçant	Beaucoup de mal est causé en forçant
+id=gfr-0397;lang=fr;type=fr-pp-etre;word=3;split=test	Le match est diffusés à la télévision, mais le véritable spectacle, ce sont les spectateurs.	Le match est diffusé à la télévision, mais le véritable spectacle, ce sont les spectateurs.
+id=gfr-0398;lang=fr;type=fr-pp-etre;word=3;split=dev	Cette eau est polluées par du pétrole.	Cette eau est polluée par du pétrole.
+id=gfr-0399;lang=fr;type=fr-pp-etre;word=2;split=test	Il est motivée pour réussir.	Il est motivé pour réussir.
+id=gfr-0400;lang=fr;type=fr-pp-etre;word=2;split=dev	Il est confrontés à de nombreuses difficultés.	Il est confronté à de nombreuses difficultés.
+id=gfr-0401;lang=fr;type=fr-pp-etre;word=2;split=dev	Il est entrée dans cette école	Il est entré dans cette école
+id=gfr-0402;lang=fr;type=fr-pp-etre;word=4;split=dev	Elles ne sont pas allée à Sidi Ayad.	Elles ne sont pas allées à Sidi Ayad.
+id=gfr-0403;lang=fr;type=fr-pp-etre;word=11;split=test	Mais si le pont est franchi, l’armée est perdue, elle sera coupées	Mais si le pont est franchi, l’armée est perdue, elle sera coupée
+id=gfr-0404;lang=fr;type=fr-pp-etre;word=4;split=dev	Deux mille élèves sont arrivé à l'école primaire.	Deux mille élèves sont arrivés à l'école primaire.
+id=gfr-0405;lang=fr;type=fr-pp-etre;word=4;split=test	Mon père est trop occupés pour aller se balader.	Mon père est trop occupé pour aller se balader.

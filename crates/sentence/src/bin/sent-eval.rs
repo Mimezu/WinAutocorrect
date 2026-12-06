@@ -8,8 +8,12 @@
 //!   sent-eval [--split dev|test|all] [--lang en|fr] [--type T] [--limit N] [--no-llm]
 //!             [--set name=value]... [--log looks.tsv] [--dump-false N] [--dump-misses N]
 //!   sent-eval --explain "text before the caret" [--lang fr]
+//!   sent-eval --clean-file FILE [--lang fr]       text taken as right: counts the changes, prints no text
+//!   sent-eval --forms "walk went" [--lang fr]     the inflection family of each word
+//! Sets: --suite sentence|grammar|all (data/eval/sentence_*.tsv, grammar_*.tsv).
 //! Paths: --root DIR (the repo, default .), --dll-dir DIR, --model FILE, --threads N,
-//! --sequential (one pass per variant). Doc: docs/research/M3-sentence.md §5.
+//! --sequential (one pass per variant), --gpu-layers N (0: CPU even with a GPU backend in the DLL
+//! folder), --verbose-llama (llama.cpp's own log: backend, device). Doc: docs/research/M3-sentence.md §5.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
@@ -17,14 +21,18 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use engine::{Context, DataSet, Decision, Engine, Params, TypingStats};
-use sentence::inject::{ErrorType, Lexicon, Rng, Site, sentences, sites, with_word};
+use sentence::inject::{ErrorType, GrammarLex, Lexicon, Rng, Site, grammar_sites, sentences, sites, with_word};
 use sentence::words::split;
-use sentence::{Config, Confusions, Env, Fix, Lang, Llama, LlamaConfig, Lm, Reviewer, Token};
+use sentence::{Config, Confusions, Env, Families, Fix, Lang, Llama, LlamaConfig, Lm, Reviewer, Token};
 
 const HEADER: &str = "# WinAutocorrect sentence-level test set, built by `sent-eval --build` (crates/sentence).\n\
 # Sentences: Tatoeba (CC BY 2.0 FR), taken from clean_*.txt and typos_*.tsv; see sentence_ATTRIBUTION.md.\n\
 # Three columns (fewer than the four of the engine's word-level sets, so the engine's eval reads no row here):\n\
 # tags<TAB>typed<TAB>clean. Tags: id, lang, type (clean or the error type), word (index of the wrong word), split.\n";
+
+const GRAMMAR_HEADER: &str = "# WinAutocorrect grammar test set, built by `sent-eval --build` (crates/sentence, docs/research/M3b-grammar.md).\n\
+# The sentences of sentence_*.tsv (Tatoeba, CC BY 2.0 FR; see sentence_ATTRIBUTION.md), each with one word put in\n\
+# another form of itself by the program: agreement, number, tense, participle. Same three columns and tags.\n";
 
 const ATTRIBUTION: &str = "# Attribution for the sentence-level evaluation set\n\n\
 `sentence_en.tsv` and `sentence_fr.tsv` are test data for WinAutocorrect's sentence model, built by\n\
@@ -35,7 +43,8 @@ const ATTRIBUTION: &str = "# Attribution for the sentence-level evaluation set\n
   by Tatoeba contributors (see `ATTRIBUTION.md`).\n\
 - The `typed` column is the same sentence with one error put in by the program (a keyboard slip, an\n\
   extra key, a swapped confusable word, a dropped apostrophe, a verb agreement slip, a French\n\
-  homophone or -er / -é ending). The errors are synthetic; the rows are distributed under the same\n\
+  homophone or -er / -é ending; in `grammar_en.tsv` and `grammar_fr.tsv`, built from the same\n\
+  sentences: another form of the same word, wrong for agreement, number or tense). The errors are synthetic; the rows are distributed under the same\n\
   CC BY 2.0 FR terms as the sentences.\n\
 - Nothing from `data/eval-private/` and nothing written by the user is in these files.\n";
 
@@ -58,6 +67,13 @@ struct Args {
     dump_false: usize,
     dump_misses: usize,
     explain: Option<String>,
+    forms: Vec<String>,
+    preamble_en: Option<String>,
+    preamble_fr: Option<String>,
+    suite: String,
+    clean_file: Option<PathBuf>,
+    gpu_layers: Option<i32>,
+    verbose_llama: bool,
 }
 
 fn parse_args() -> Args {
@@ -80,6 +96,13 @@ fn parse_args() -> Args {
         dump_false: 0,
         dump_misses: 0,
         explain: None,
+        forms: Vec::new(),
+        preamble_en: None,
+        preamble_fr: None,
+        suite: "all".to_string(),
+        clean_file: None,
+        gpu_layers: None,
+        verbose_llama: false,
     };
     let mut it = std::env::args().skip(1);
     let need = |it: &mut dyn Iterator<Item = String>, flag: &str| -> String {
@@ -95,6 +118,8 @@ fn parse_args() -> Args {
             "--model" => a.model = Some(PathBuf::from(need(&mut it, &flag))),
             "--threads" => a.threads = need(&mut it, &flag).parse().unwrap_or(8),
             "--sequential" => a.sequential = true,
+            "--gpu-layers" => a.gpu_layers = need(&mut it, &flag).parse().ok(),
+            "--verbose-llama" => a.verbose_llama = true,
             "--build" => a.build = true,
             "--per-type" => a.per_type = need(&mut it, &flag).parse().unwrap_or(150),
             "--seed" => a.seed = need(&mut it, &flag).parse().unwrap_or(1),
@@ -117,6 +142,11 @@ fn parse_args() -> Args {
             "--dump-false" => a.dump_false = need(&mut it, &flag).parse().unwrap_or(20),
             "--dump-misses" => a.dump_misses = need(&mut it, &flag).parse().unwrap_or(20),
             "--explain" => a.explain = Some(need(&mut it, &flag)),
+            "--suite" => a.suite = need(&mut it, &flag),
+            "--clean-file" => a.clean_file = Some(PathBuf::from(need(&mut it, &flag))),
+            "--preamble-en" => a.preamble_en = Some(need(&mut it, &flag).replace("\\n", "\n")),
+            "--preamble-fr" => a.preamble_fr = Some(need(&mut it, &flag).replace("\\n", "\n")),
+            "--forms" => a.forms = need(&mut it, &flag).split_whitespace().map(|w| w.to_string()).collect(),
             "-h" | "--help" => {
                 println!("sent-eval --build [--per-type N] [--seed N]\nsent-eval [--split dev|test|all] [--lang en|fr] [--type T] [--limit N] [--no-llm] [--set name=value]... [--log FILE] [--dump-false N] [--dump-misses N]\nsent-eval --explain TEXT [--lang fr]\ncommon: [--root DIR] [--dll-dir DIR] [--model FILE] [--threads N] [--sequential]");
                 std::process::exit(0);
@@ -181,9 +211,11 @@ struct Row {
     split: String,
     typed: String,
     clean: String,
+    /// "sentence" (the M3 set) or "grammar"
+    suite: &'static str,
 }
 
-fn parse_rows(text: &str) -> Vec<Row> {
+fn parse_rows(text: &str, suite: &'static str) -> Vec<Row> {
     let mut rows = Vec::new();
     for line in text.lines() {
         if line.starts_with('#') || line.trim().is_empty() {
@@ -193,7 +225,7 @@ fn parse_rows(text: &str) -> Vec<Row> {
         if f.len() != 3 {
             continue;
         }
-        let mut row = Row { id: String::new(), lang: Lang::En, kind: None, word: 0, split: String::new(), typed: f[1].to_string(), clean: f[2].to_string() };
+        let mut row = Row { id: String::new(), lang: Lang::En, kind: None, word: 0, split: String::new(), typed: f[1].to_string(), clean: f[2].to_string(), suite };
         for tag in f[0].split(';') {
             let Some((k, v)) = tag.split_once('=') else { continue };
             match k {
@@ -289,6 +321,39 @@ fn build(args: &Args, data: &DataSet) -> std::io::Result<()> {
         let path = eval.join(format!("sentence_{lang_name}.tsv"));
         std::fs::write(&path, out)?;
         println!("{}: {} rows from {} sentences: {:?}", path.display(), rows.len(), base.len(), counts);
+
+        // the grammar set: its own file and its own random draws, so the rows above never move
+        let families = Families::shipped();
+        let en_fpm = |w: &str| lx.lookup_str(w).filter(|&id| lx.lang(id) & engine::lexicon::LANG_EN != 0).map(|id| lx.fpm_en(id));
+        let fr_fpm = |w: &str| lx.lookup_str(w).filter(|&id| lx.lang(id) & engine::lexicon::LANG_FR != 0).map(|id| lx.fpm_fr(id));
+        let glex = GrammarLex { en: &en_fpm, fr: &fr_fpm };
+        let mut rng = Rng::new(args.seed ^ 0x6772_616d ^ lang_name.as_bytes()[0] as u64);
+        let mut by_type: BTreeMap<ErrorType, Vec<(usize, Site)>> = BTreeMap::new();
+        for (si, s) in base.iter().enumerate() {
+            let mut all = grammar_sites(s, lang, &families, &glex, &mut rng);
+            rng.shuffle(&mut all);
+            let mut taken = HashSet::new();
+            for site in all {
+                if taken.insert(site.kind) {
+                    by_type.entry(site.kind).or_default().push((si, site));
+                }
+            }
+        }
+        let mut out = String::from(GRAMMAR_HEADER);
+        let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut n = 0;
+        for (kind, list) in by_type.iter_mut() {
+            rng.shuffle(list);
+            for (si, site) in list.iter().take(args.per_type) {
+                n += 1;
+                let split = if si % 2 == 0 { "dev" } else { "test" };
+                let _ = writeln!(out, "id=g{lang_name}-{n:04};lang={lang_name};type={};word={};split={split}\t{}\t{}", kind.name(), site.word, with_word(&base[*si], site.word, &site.typed), base[*si]);
+                *counts.entry(kind.name()).or_default() += 1;
+            }
+        }
+        let path = eval.join(format!("grammar_{lang_name}.tsv"));
+        std::fs::write(&path, out)?;
+        println!("{}: {n} rows: {:?}", path.display(), counts);
     }
     std::fs::write(eval.join("sentence_ATTRIBUTION.md"), ATTRIBUTION)?;
     Ok(())
@@ -313,8 +378,10 @@ struct Totals {
     clean_words: usize,
     engine_false: usize,
     look_false: usize,
-    /// (clean words, second-look false changes) per language
-    by_lang: BTreeMap<Lang, (usize, usize)>,
+    /// (clean words, second-look false changes) per suite and language
+    by_lang: BTreeMap<(&'static str, Lang), (usize, usize)>,
+    /// second-look changes by kind: (fixes of the injected error, false or wrong changes)
+    by_kind: BTreeMap<&'static str, (usize, usize)>,
     capitals_touched: usize,
     capital_words: usize,
     looks: usize,
@@ -372,7 +439,7 @@ fn type_sentence(engine: &Engine, reviewer: &mut Reviewer<AnyLm>, sentence: &str
                 let clean: Vec<&str> = row.clean.split_whitespace().collect();
                 for l in &reviewer.looks {
                     let gold = clean.get(l.word_index).map_or("", |g| split(g).first().map_or("", |w| w.core(g)));
-                    let cands: Vec<String> = l.candidates.iter().zip(&l.scores).map(|(c, s)| format!("{}:{}:{:.2}:{:.3}", c.to, c.kind.name(), c.cost, s)).collect();
+                    let cands: Vec<String> = l.candidates.iter().zip(&l.scores).zip(&l.own).map(|((c, s), o)| format!("{}:{}:{:.2}:{:.3}:{:.3}", c.to, c.kind.name(), c.cost, s, o)).collect();
                     let _ = writeln!(out, "{}\t{}\t{}\t{}\t{}\t{}\t{:.3}\t{:.3}\t{}\t{}", row.id, row.kind.map_or("clean", |k| k.name()), row.word, l.word_index, l.typed, gold, l.protect, l.typed_score, cands.join("|"), l.chosen.map_or(-1, |c| c as i32));
                 }
             }
@@ -399,15 +466,33 @@ fn has_capital(s: &str) -> bool {
 fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
     let eval = args.root.join("data").join("eval");
     let mut rows = Vec::new();
+    // a file of text taken as right (the user's own writing): every change is a false change.
+    // Counts only: nothing of the text is printed or logged.
+    let private = args.clean_file.is_some();
+    if let Some(path) = &args.clean_file {
+        let text = std::fs::read_to_string(path).unwrap_or_else(|e| {
+            eprintln!("sent-eval: {}: {e}", path.display());
+            std::process::exit(1)
+        });
+        let lang = if args.lang.as_deref() == Some("fr") { Lang::Fr } else { Lang::En };
+        for (n, s) in sentences(&text).into_iter().enumerate() {
+            rows.push(Row { id: format!("file-{n}"), lang, kind: None, word: 0, split: args.split.clone(), typed: s.clone(), clean: s, suite: "file" });
+        }
+    }
     for lang in ["en", "fr"] {
-        if args.lang.as_deref().is_some_and(|l| l != lang) {
+        if private || args.lang.as_deref().is_some_and(|l| l != lang) {
             continue;
         }
-        match std::fs::read_to_string(eval.join(format!("sentence_{lang}.tsv"))) {
-            Ok(text) => rows.extend(parse_rows(&text)),
-            Err(e) => {
-                eprintln!("sent-eval: sentence_{lang}.tsv: {e} (run sent-eval --build first)");
-                std::process::exit(1);
+        for suite in ["sentence", "grammar"] {
+            if args.suite != "all" && args.suite != suite {
+                continue;
+            }
+            match std::fs::read_to_string(eval.join(format!("{suite}_{lang}.tsv"))) {
+                Ok(text) => rows.extend(parse_rows(&text, suite)),
+                Err(e) => {
+                    eprintln!("sent-eval: {suite}_{lang}.tsv: {e} (run sent-eval --build first)");
+                    std::process::exit(1);
+                }
             }
         }
     }
@@ -416,7 +501,7 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
     let use_llm = !args.no_llm;
     let mut per_type: BTreeMap<(Lang, String), TypeStats> = BTreeMap::new();
     let mut totals = Totals::default();
-    let mut log_text = String::from("row\ttype\terror_word\tword\ttyped\tgold\tprotect\ttyped_score\tcandidates(to:kind:cost:score)\tchosen\n");
+    let mut log_text = String::from("row\ttype\terror_word\tword\ttyped\tgold\tprotect\ttyped_score\tcandidates(to:kind:cost:score:own)\tchosen\n");
     let mut false_dump: Vec<String> = Vec::new();
     let mut miss_dump: Vec<String> = Vec::new();
     let t0 = Instant::now();
@@ -425,7 +510,7 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
             // each row is its own document
             l.reset();
         }
-        let mut log = args.log.as_ref().map(|_| (String::new(), row));
+        let mut log = args.log.as_ref().filter(|_| !private).map(|_| (String::new(), row));
         let typed = type_sentence(engine, reviewer, &row.typed, row.lang, use_llm, &mut totals, &mut log);
         if let Some((text, _)) = log {
             log_text.push_str(&text);
@@ -440,7 +525,7 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
             *w = straight(w);
         }
         if typed.finals.len() != clean.len() {
-            eprintln!("sent-eval: {} lost its word count, skipped", row.id);
+            eprintln!("sent-eval: a row lost its word count, skipped");
             continue;
         }
         let stats = per_type.entry((row.lang, row.kind.map_or("clean", |k| k.name()).to_string())).or_default();
@@ -448,6 +533,10 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
         for i in 0..clean.len() {
             let is_error = row.kind.is_some() && i == row.word;
             let by_look = typed.fixes.iter().any(|f| f.word_index == i);
+            if let Some(f) = typed.fixes.iter().rfind(|f| f.word_index == i) {
+                let tally = totals.by_kind.entry(f.kind.name()).or_default();
+                if typed.finals[i] == clean[i] { tally.0 += 1 } else { tally.1 += 1 }
+            }
             if is_error {
                 if typed.finals[i] == clean[i] {
                     if typed.engine_only[i] == clean[i] { stats.engine_fixed += 1 } else { stats.look_fixed += 1 }
@@ -461,13 +550,13 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
                 }
             } else {
                 totals.clean_words += 1;
-                totals.by_lang.entry(row.lang).or_default().0 += 1;
+                totals.by_lang.entry((row.suite, row.lang)).or_default().0 += 1;
                 if typed.engine_only[i] != clean[i] {
                     totals.engine_false += 1;
                 }
                 if by_look && typed.finals[i] != clean[i] {
                     totals.look_false += 1;
-                    totals.by_lang.entry(row.lang).or_default().1 += 1;
+                    totals.by_lang.entry((row.suite, row.lang)).or_default().1 += 1;
                     false_dump.push(format!("  {} false change [{}] {} -> {} | {}", row.id, stats_name(row), raw[i], typed.finals[i], row.typed));
                 }
             }
@@ -517,9 +606,11 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
     println!();
     let per_k = |n: usize| if totals.clean_words == 0 { 0.0 } else { n as f64 * 1000.0 / totals.clean_words as f64 };
     println!("clean words {} (every word but the injected error): engine false changes {} ({:.2}/1k), second look false changes {} ({:.2}/1k)", totals.clean_words, totals.engine_false, per_k(totals.engine_false), totals.look_false, per_k(totals.look_false));
-    for (lang, (words, falses)) in &totals.by_lang {
-        println!("  {}: {} clean words, second look false changes {} ({:.2}/1k)", if *lang == Lang::Fr { "fr" } else { "en" }, words, falses, if *words == 0 { 0.0 } else { *falses as f64 * 1000.0 / *words as f64 });
+    for ((suite, lang), (words, falses)) in &totals.by_lang {
+        println!("  {suite} set, {}: {} clean words, second look false changes {} ({:.2}/1k)", if *lang == Lang::Fr { "fr" } else { "en" }, words, falses, if *words == 0 { 0.0 } else { *falses as f64 * 1000.0 / *words as f64 });
     }
+    let kinds: Vec<String> = totals.by_kind.iter().map(|(k, (good, bad))| format!("{k} {good} right / {bad} wrong")).collect();
+    println!("second look changes by kind: {}", kinds.join(", "));
     println!("words with a capital inside a sentence: {}, touched by the second look: {}", totals.capital_words, totals.capitals_touched);
     let mut ms = totals.decision_ms.clone();
     ms.sort_by(|a, b| a.total_cmp(b));
@@ -538,6 +629,9 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
     );
     if let AnyLm::Llama(l) = reviewer.lm() {
         println!("model time: {:.1} s in llama_decode ({} tokens), {:.1} s turning logits into log-probabilities", l.decode_s, l.decoded_tokens, l.logprob_s);
+    }
+    if private {
+        return;
     }
     if args.dump_false > 0 {
         println!("\nfalse and wrong changes ({} of {}):", args.dump_false.min(false_dump.len()), false_dump.len());
@@ -564,7 +658,7 @@ fn explain(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>, text: &
     let fixes = reviewer.review_all(engine, text, &env);
     let ms = t.elapsed().as_secs_f64() * 1e3;
     for l in &reviewer.looks {
-        let cands: Vec<String> = l.candidates.iter().zip(&l.scores).enumerate().map(|(i, (c, s))| format!("{}{} [{} cost {:.1}] {:+.2}", if l.chosen == Some(i) { "*" } else { "" }, c.to, c.kind.name(), c.cost, s - l.typed_score)).collect();
+        let cands: Vec<String> = l.candidates.iter().zip(&l.scores).enumerate().map(|(i, (c, s))| format!("{}{} [{} cost {:.1}] {:+.2} (own {:+.2})", if l.chosen == Some(i) { "*" } else { "" }, c.to, c.kind.name(), c.cost, s - l.typed_score, l.own.get(i).copied().unwrap_or(0.0))).collect();
         println!("word {} {:?} (typed {:.2}, protect {:.2}): {}", l.word_index, l.typed, l.typed_score, l.protect, cands.join(", "));
     }
     let skipped: Vec<String> = reviewer.skips.iter().map(|(i, why)| format!("{i}: {why:?}")).collect();
@@ -574,6 +668,21 @@ fn explain(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>, text: &
     println!("{} fixes in {ms:.1} ms: {fixed}", fixes.len());
     for f in &fixes {
         println!("  word {} {} -> {} ({}, +{:.1})", f.word_index, f.from, f.to, f.kind.name(), f.margin);
+    }
+}
+
+/// `--forms "word word"`: the inflection family of each word, with frequencies per million.
+fn forms(args: &Args, data: &DataSet) {
+    let lx = &data.lexicon;
+    let cfg = Config::default().candidates;
+    let families = Families::shipped();
+    let french = args.lang.as_deref() == Some("fr");
+    for w in &args.forms {
+        let fpm = |f: &str| lx.lookup_str(f).filter(|&id| lx.lang(id) & if french { engine::lexicon::LANG_FR } else { engine::lexicon::LANG_EN } != 0).map(|id| if french { lx.fpm_fr(id) } else { lx.fpm_en(id) });
+        let members = if french { families.french(w, &fpm, cfg.family_min_fpm_fr) } else { families.english(w, &fpm, cfg.family_min_fpm) };
+        let tail = |f: &str| f.rsplit('\'').next().unwrap_or("").to_string();
+        let list: Vec<String> = members.iter().map(|m| format!("{} [{} {:.1}]", m.to, m.kind.name(), fpm(&tail(&m.to)).unwrap_or(0.0))).collect();
+        println!("{w} ({:.1}): {}", fpm(&tail(w)).unwrap_or(-1.0), list.join(", "));
     }
 }
 
@@ -593,6 +702,10 @@ fn main() {
         }
         return;
     }
+    if !args.forms.is_empty() {
+        forms(&args, &data);
+        return;
+    }
     let mut engine = Engine::new(data, Params::default());
     engine.on_session_start();
     let mut cfg = Config::default();
@@ -602,6 +715,20 @@ fn main() {
             std::process::exit(2);
         }
     }
+    // (`@file`: the text of a file, for text a command line carries badly)
+    let preamble = |p: &String| match p.strip_prefix('@') {
+        Some(path) => std::fs::read_to_string(path).unwrap_or_else(|e| {
+            eprintln!("sent-eval: {path}: {e}");
+            std::process::exit(2)
+        }),
+        None => p.clone(),
+    };
+    if let Some(p) = &args.preamble_en {
+        cfg.preamble_en = preamble(p);
+    }
+    if let Some(p) = &args.preamble_fr {
+        cfg.preamble_fr = preamble(p);
+    }
     let lm = if args.no_llm {
         AnyLm::None(NoLm)
     } else {
@@ -609,6 +736,8 @@ fn main() {
         let mut lc = LlamaConfig::new(args.dll_dir.clone().unwrap_or_else(|| bench.join("llama-cpu").join("bin")), args.model.clone().unwrap_or_else(|| bench.join("model").join("Qwen3-0.6B-Q8_0.gguf")));
         lc.threads = args.threads;
         lc.batched = !args.sequential;
+        lc.gpu_layers = args.gpu_layers;
+        lc.verbose = args.verbose_llama;
         let t = Instant::now();
         match Llama::load(&lc) {
             Ok(l) => {

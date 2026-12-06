@@ -25,6 +25,8 @@ pub mod lid;
 pub mod lm;
 pub mod params;
 pub mod personal;
+pub mod phrases;
+pub mod predict;
 pub mod symspell;
 pub mod token;
 
@@ -35,6 +37,8 @@ pub use dataset::DataSet;
 pub use keyboard::Layout;
 pub use params::{Params, Strength};
 pub use personal::{Personal, RevertOutcome, Source, TypedOutcome};
+pub use phrases::Phrases;
+pub use predict::Suggestion;
 pub use token::token_hash;
 
 use correct::{Cands, Scorer, Src, Verdict};
@@ -56,6 +60,10 @@ pub struct Engine {
     abbreviations: HashSet<String>,
     /// Unix seconds, set by the app before learning calls (0 = unknown).
     now: u64,
+    /// The user's word sequences, for suggestions only (predict.rs).
+    phrases: phrases::Phrases,
+    /// The most frequent words, for next-word suggestions (built on first use).
+    pool: std::sync::OnceLock<Vec<u32>>,
 }
 
 /// What `on_letter` precomputed, so the boundary is a lookup.
@@ -90,7 +98,7 @@ impl Engine {
     pub fn new(data: DataSet, params: Params) -> Engine {
         let kb_us = KeyboardModel::new(Layout::UsIntl, &params);
         let kb_azerty = KeyboardModel::new(Layout::Azerty, &params);
-        Engine { data, params, kb_us, kb_azerty, personal: Personal::new(), abbreviations: lang::default_abbreviations(), now: 0 }
+        Engine { data, params, kb_us, kb_azerty, personal: Personal::new(), abbreviations: lang::default_abbreviations(), now: 0, phrases: phrases::Phrases::new(), pool: std::sync::OnceLock::new() }
     }
 
     pub fn params(&self) -> &Params {
@@ -152,7 +160,18 @@ impl Engine {
         self.personal.on_correction(typed, corrected, self.now, &self.params);
     }
 
-    /// The user undid a correction.
+    /// The user undid a correction and then edited the word: the change stops for the session,
+    /// nothing else is learned (see `on_revert` for an undo whose word is kept).
+    pub fn on_reject(&mut self, typed: &str, corrected: &str) {
+        self.personal.suppress_for_session(typed, corrected);
+    }
+
+    /// The user fixed `typed` into `intended` by hand: a prior for that fix (decays like accepts).
+    pub fn on_self_correction(&mut self, typed: &str, intended: &str) {
+        self.personal.on_self_correction(typed, intended, self.now, &self.params);
+    }
+
+    /// The user undid a correction and kept what they typed.
     pub fn on_revert(&mut self, typed: &str, corrected: &str) -> RevertOutcome {
         self.personal.on_revert(typed, corrected, self.now, &self.params)
     }
