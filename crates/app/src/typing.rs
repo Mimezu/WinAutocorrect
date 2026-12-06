@@ -8,6 +8,9 @@
 //! the differing tail of a word is retyped; Backspace as the very next key within 5 s undoes;
 //! no undo after Enter (the line may be gone); any shortcut, navigation key, click or focus
 //! change resets the word and makes the context unknown (no sentence capital after it).
+//! The sentence model's fixes (`sentence_fix`) land here too: an earlier word changes only when
+//! the text from it to the caret is still what the model read, and Backspace right after puts
+//! the typed words back.
 //! Pure parts (tested): everything here. Doc: docs/APP.md.
 
 use engine::{Context, Decision, FieldKind, Kind, Layout, Reason, TypingStats};
@@ -16,6 +19,8 @@ use engine::{Context, Decision, FieldKind, Kind, Layout, Reason, TypingStats};
 pub const BEFORE_CAP: usize = 300;
 /// Backspace undoes a correction only this soon after it.
 pub const UNDO_WINDOW_MS: u64 = 5_000;
+/// A sentence fix retypes from the changed word to the caret: never more than this many keys.
+pub const SENTENCE_MAX_BACKSPACES: usize = 60;
 /// Stands for "the text before this is unknown": a comma means mid-sentence, previous word
 /// unknown, so the engine neither capitalises nor reads a previous word.
 const UNKNOWN_MARK: &str = ", ";
@@ -86,6 +91,8 @@ pub enum Learn {
     Revert { typed: String, corrected: String },
     /// A word was typed and left alone.
     WordTyped { word: String, stats: TypingStats },
+    /// The user undid a sentence fix: these (typed, fixed) word pairs stay as typed.
+    SentenceRevert(Vec<(String, String)>),
 }
 
 /// What the engine thread must do.
@@ -194,6 +201,10 @@ struct LastCorrection {
     typed: String,
     corrected: String,
     boundary: char,
+    /// A sentence fix: the text after `corrected` up to the caret (retyped by an undo), and the
+    /// word pairs it changed. None / empty for a correction at the boundary.
+    after: Option<String>,
+    pairs: Vec<(String, String)>,
     t_ms: u64,
     /// Absolute position (chars) of the word's first character in the field text.
     start: usize,
@@ -220,6 +231,31 @@ pub struct Machine {
     last: Option<LastCorrection>,
     ctx_buf: String,
     typed_buf: String,
+    /// Changes whenever the text model starts over (focus, reset, a chat line sent): positions
+    /// from an older generation mean nothing.
+    epoch: u64,
+    /// Words ended so far (the sentence model is asked after each).
+    words_ended: u64,
+}
+
+/// The text the sentence model reads: everything before the word being typed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Snap {
+    pub epoch: u64,
+    /// Absolute position (chars) of `text`'s first character.
+    pub abs0: usize,
+    pub text: String,
+    /// The text before `text` is unknown.
+    pub unknown: bool,
+}
+
+/// What a sentence fix sends: Backspace × `backspaces`, then `insert`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SentenceEdit {
+    pub backspaces: usize,
+    pub insert: String,
+    /// The very next Backspace undoes it (the caret sits right after the retyped text).
+    pub undo: bool,
 }
 
 impl Default for Machine {
@@ -256,7 +292,57 @@ impl Machine {
             last: None,
             ctx_buf: String::new(),
             typed_buf: String::new(),
+            epoch: 0,
+            words_ended: 0,
         }
+    }
+
+    /// Words ended so far.
+    pub fn words_ended(&self) -> u64 {
+        self.words_ended
+    }
+
+    /// The text before the word being typed, for the sentence model.
+    pub fn snap(&self) -> Snap {
+        let end = self.before.len() - self.word.len().min(self.before.len());
+        Snap { epoch: self.epoch, abs0: self.base, text: self.before[..end].iter().collect(), unknown: self.unknown }
+    }
+
+    /// Apply a sentence fix: `old` is the text the model read from absolute position `at` to its
+    /// end, `new` what it becomes. Refused (None) when the field model started over, or the text
+    /// there is no longer `old`, or too much would be retyped. Whatever was typed since (the tail)
+    /// is retyped after it. A pending correction is accepted first (its learning goes to `out`).
+    pub fn sentence_fix(&mut self, epoch: u64, at: usize, old: &str, new: &str, pairs: Vec<(String, String)>, t_ms: u64, out: &mut Vec<Action>) -> Option<SentenceEdit> {
+        if epoch != self.epoch || at < self.base {
+            return None;
+        }
+        let rel = at - self.base;
+        let old_c: Vec<char> = old.chars().collect();
+        if rel + old_c.len() > self.before.len() || self.before[rel..rel + old_c.len()] != old_c[..] {
+            return None;
+        }
+        let tail: Vec<char> = self.before[rel + old_c.len()..].to_vec();
+        let old_full = &self.before[rel..];
+        let new_full: Vec<char> = new.chars().chain(tail.iter().copied()).collect();
+        let p = old_full.iter().zip(new_full.iter()).take_while(|(a, b)| a == b).count();
+        let backspaces = old_full.len() - p;
+        if backspaces == 0 || backspaces > SENTENCE_MAX_BACKSPACES {
+            return None;
+        }
+        let insert: String = new_full[p..].iter().collect();
+        self.accept_pending(out);
+        self.before.truncate(rel);
+        for &c in &new_full {
+            self.push_before(c);
+        }
+        if !self.word.is_empty() {
+            self.word_start = self.abs_len() - self.word.len();
+        }
+        let undo = self.word.is_empty() && !tail.contains(&'\n');
+        // (`typed` / `corrected` span from the first changed word to the end of what was read;
+        // `after` is the rest, typed since)
+        self.last = Some(LastCorrection { typed: old.to_string(), corrected: new.to_string(), boundary: ' ', after: Some(tail.iter().collect()), pairs, t_ms, start: at, undo_armed: undo, accepted: false });
+        Some(SentenceEdit { backspaces, insert, undo })
     }
 
     pub fn set_filter(&mut self, f: Filter) {
@@ -300,6 +386,7 @@ impl Machine {
         self.accept_pending(out);
         self.before.clear();
         self.base = 0;
+        self.epoch += 1;
         self.unknown = empty != Some(true);
         self.clear_word();
         self.last = None;
@@ -341,6 +428,7 @@ impl Machine {
     pub fn correction_skipped(&mut self, typed: &str, corrected: &str) {
         let before: String = self.before.iter().collect();
         if let Some(last) = &self.last
+            && last.after.is_none()
             && last.typed == typed
             && last.corrected == corrected
         {
@@ -373,7 +461,7 @@ impl Machine {
         {
             l.accepted = true;
             l.undo_armed = false;
-            if !self.incognito {
+            if !self.incognito && l.pairs.is_empty() {
                 out.push(Action::Learn(Learn::Correction { typed: l.typed.clone(), corrected: l.corrected.clone() }));
             }
         }
@@ -383,6 +471,7 @@ impl Machine {
         self.accept_pending(out);
         self.before.clear();
         self.base = 0;
+        self.epoch += 1;
         self.unknown = true;
         self.clear_word();
         self.last = None;
@@ -456,9 +545,10 @@ impl Machine {
             self.push_boundary(c);
             return;
         }
+        self.words_ended += 1;
         let typed: String = self.word.iter().collect();
         // a retype revert: the corrected word was deleted and the original typed at the same spot
-        let retype = self.last.as_ref().is_some_and(|l| l.start == self.word_start && l.typed == typed);
+        let retype = self.last.as_ref().is_some_and(|l| l.after.is_none() && l.start == self.word_start && l.typed == typed);
         if retype {
             let l = self.last.take().unwrap();
             if !self.incognito {
@@ -489,7 +579,7 @@ impl Machine {
             for ch in corrected.chars() {
                 self.push_before(ch);
             }
-            self.last = Some(LastCorrection { typed: typed.clone(), corrected: corrected.clone(), boundary: c, t_ms: k.t_ms, start: self.word_start, undo_armed: c != '\n', accepted: false });
+            self.last = Some(LastCorrection { typed: typed.clone(), corrected: corrected.clone(), boundary: c, after: None, pairs: vec![], t_ms: k.t_ms, start: self.word_start, undo_armed: c != '\n', accepted: false });
             out.push(Action::Correct { backspaces, insert, boundary, typed, corrected, kind, reason });
         } else {
             self.accept_pending(out);
@@ -510,6 +600,7 @@ impl Machine {
             // Enter sent the message: the box is empty now
             self.before.clear();
             self.base = 0;
+            self.epoch += 1;
             self.unknown = false;
             if let Some(l) = &mut self.last {
                 l.undo_armed = false;
@@ -524,19 +615,24 @@ impl Machine {
             let undo = self.last.as_ref().is_some_and(|l| l.undo_armed && !l.accepted && k.t_ms.saturating_sub(l.t_ms) <= UNDO_WINDOW_MS);
             if undo {
                 let l = self.last.take().unwrap();
+                let after = l.after.clone().unwrap_or_else(|| l.boundary.to_string());
+                let n_after = after.chars().count();
                 let prefix = common_prefix(&l.typed, &l.corrected);
-                let backspaces = l.corrected.chars().count() - prefix + 1;
+                let backspaces = l.corrected.chars().count() - prefix + n_after;
                 let mut insert: String = l.typed.chars().skip(prefix).collect();
-                insert.push(l.boundary);
-                let cut = self.before.len().saturating_sub(l.corrected.chars().count() + 1);
+                insert.push_str(&after);
+                let cut = self.before.len().saturating_sub(l.corrected.chars().count() + n_after);
                 self.before.truncate(cut);
-                for ch in l.typed.chars().chain(std::iter::once(l.boundary)) {
+                for ch in l.typed.chars().chain(after.chars()) {
                     self.push_before(ch);
                 }
                 self.clear_word();
                 out.push(Action::Undo { backspaces, insert, typed: l.typed.clone(), corrected: l.corrected.clone() });
-                if !self.incognito {
+                if !self.incognito && l.pairs.is_empty() {
                     out.push(Action::Learn(Learn::Revert { typed: l.typed, corrected: l.corrected }));
+                } else if !l.pairs.is_empty() {
+                    // (a session suppression, not learning: kept even in incognito)
+                    out.push(Action::Learn(Learn::SentenceRevert(l.pairs)));
                 }
                 return;
             }
@@ -757,6 +853,26 @@ mod tests {
 
         fn corrections(&self) -> usize {
             self.actions.iter().filter(|a| matches!(a, Action::Correct { .. })).count()
+        }
+
+        /// What the engine thread does with a sentence fix of `from` -> `to` (the first `from`
+        /// in the snapshot taken now), applied after `between` was typed.
+        fn sentence(&mut self, from: &str, to: &str, between: &str) -> Option<SentenceEdit> {
+            let snap = self.m.snap();
+            let byte = snap.text.find(from).unwrap();
+            let at = snap.abs0 + snap.text[..byte].chars().count();
+            let old = snap.text[byte..].to_string();
+            let new = format!("{to}{}", &old[from.len()..]);
+            self.type_str(between);
+            let mut out = vec![];
+            let edit = self.m.sentence_fix(snap.epoch, at, &old, &new, vec![(from.into(), to.into())], self.t, &mut out)?;
+            for _ in 0..edit.backspaces {
+                self.field.pop();
+            }
+            self.field.push_str(&edit.insert);
+            self.hook.undo_armed = edit.undo;
+            self.actions.extend(out);
+            Some(edit)
         }
     }
 
@@ -1049,5 +1165,60 @@ mod tests {
         assert_eq!(common_prefix("teh", "the"), 1);
         assert_eq!(common_prefix("école", "ecole"), 0);
         assert_eq!(common_prefix("ecole", "école"), 0);
+    }
+    #[test]
+    fn a_sentence_fix_changes_an_earlier_word_and_keeps_what_follows() {
+        let mut d = Drive::new();
+        d.type_str("it start to work ");
+        let e = d.sentence("start", "starts", "").unwrap();
+        // only the differing tail goes out: "start" stays, "s to work " is retyped
+        assert_eq!(e.backspaces, " to work ".len());
+        assert_eq!(e.insert, "s to work ");
+        assert_eq!(d.field, "it starts to work ");
+        assert!(e.undo);
+        d.type_str("now ");
+        assert_eq!(d.field, "it starts to work now ");
+        assert_eq!(d.m.text(), d.field);
+        // nothing is learned from it
+        assert!(!d.learns().iter().any(|l| matches!(l, Learn::Correction { typed, .. } if typed.contains("start"))));
+    }
+
+    #[test]
+    fn a_sentence_fix_retypes_the_word_in_progress() {
+        let mut d = Drive::new();
+        d.type_str("it start to work ");
+        let e = d.sentence("start", "starts", "no").unwrap();
+        assert!(!e.undo);
+        assert_eq!(d.field, "it starts to work no");
+        d.type_str("w ");
+        assert_eq!(d.field, "it starts to work now ");
+        assert_eq!(d.m.text(), d.field);
+    }
+
+    #[test]
+    fn backspace_right_after_a_sentence_fix_puts_the_words_back() {
+        let mut d = Drive::new();
+        d.type_str("it start to work ");
+        d.sentence("start", "starts", "").unwrap();
+        d.type_str("\u{8}");
+        assert_eq!(d.field, "it start to work ");
+        assert_eq!(d.m.text(), d.field);
+        assert!(d.learns().contains(&Learn::SentenceRevert(vec![("start".into(), "starts".into())])));
+    }
+
+    #[test]
+    fn a_sentence_fix_is_dropped_when_the_text_moved_on() {
+        let mut d = Drive::new();
+        d.type_str("it start to work ");
+        // the user deleted back into what was read
+        assert!(d.sentence("start", "starts", "\u{8}\u{8}").is_none());
+        assert_eq!(d.field, "it start to wor");
+        // the caret moved: the field model started over
+        let mut d = Drive::new();
+        d.type_str("it start to work ");
+        let snap = d.m.snap();
+        d.feed(KeyKind::Nav);
+        let mut out = vec![];
+        assert!(d.m.sentence_fix(snap.epoch, snap.abs0 + 3, "start to work ", "starts to work ", vec![], 0, &mut out).is_none());
     }
 }

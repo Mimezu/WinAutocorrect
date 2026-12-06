@@ -33,7 +33,7 @@ use std::collections::HashSet;
 pub use context::{Context, Decision, FieldKind, Kind, Reason, TypingStats};
 pub use dataset::DataSet;
 pub use keyboard::Layout;
-pub use params::Params;
+pub use params::{Params, Strength};
 pub use personal::{Personal, RevertOutcome, Source, TypedOutcome};
 pub use token::token_hash;
 
@@ -403,6 +403,19 @@ impl Engine {
             if let Some(fixed) = caps::two_capitals(typed_s, &self.data.lexicon) {
                 return replace(fixed, Kind::Caps, 0.9, Reason::TwoCapitals);
             }
+            // a contraction without its apostrophe (im -> I'm, dont -> don't), in English text,
+            // unless the user keeps the bare form (a word of theirs, or reverted this session)
+            if before.p_fr < p.english_i_max_p_fr
+                && !before.in_code
+                && shape != Casing::Upper
+                && let Some(fixed) = caps::contraction(lower_str)
+                && !self.personal.is_user_or_learned_word(lower_str)
+                && !self.personal.in_session_lexicon(lower_str)
+            {
+                let wants_capital = before.sentence_start && !before.after_colon && !before.in_quote;
+                let text = if shape == Casing::Capitalised || wants_capital { caps::capitalise(&fixed.chars().collect::<Vec<_>>()) } else { fixed.to_string() };
+                return replace(text, Kind::Typo, 0.95, Reason::Contraction);
+            }
         } else if let Some(fixed) = caps::caps_lock_slip(typed_s, &self.data.lexicon) {
             return replace(fixed, Kind::Caps, 0.9, Reason::CapsLock);
         }
@@ -455,6 +468,13 @@ impl Engine {
 
         // known word: casing only
         let known = self.data.lexicon.lookup(lower_bytes);
+        // a capital the user typed where no sentence starts marks a name: never respelled
+        if known.is_none() && shape == Casing::Capitalised && !before.sentence_start {
+            if let Some(t) = trace.as_deref_mut() {
+                t.gate = Some(Gate::CapitalMidSentence);
+            }
+            return Decision::Leave;
+        }
         if let Some(t) = trace.as_deref_mut() {
             t.known = known.is_some();
         }

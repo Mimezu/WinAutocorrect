@@ -71,6 +71,10 @@ pub enum Cmd {
     ReloadWords,
     /// Write the learned words as plain text to the path; the count or the error on the channel.
     ExportLearned(std::path::PathBuf, Sender<Result<usize, String>>),
+    /// The sentence model wants to change earlier words (`second_look.rs`).
+    SentenceFix(crate::second_look::Fix),
+    /// The same, again after keys that were already in the field (count of tries).
+    SentenceFixRetry(crate::second_look::Fix, u32),
 }
 
 /// What `Cmd::Forget` forgets.
@@ -338,6 +342,15 @@ pub struct Core {
     learned: Debounce,
     words: FileWatch,
     cipher: crate::sys::secret::Dpapi,
+    /// The second look's thread (None: off, or no model files).
+    second: Option<crate::second_look::Handle>,
+    /// `machine.words_ended()` when the second look was last asked.
+    second_words: u64,
+    /// Word pairs (typed, fixed) the user undid this session: the second look leaves them.
+    second_reverted: HashSet<(String, String)>,
+    /// The second look is wanted (settings: on, typos on); its French setting.
+    second_on: bool,
+    second_french: bool,
 }
 
 /// Start the engine thread. `engine` is `None` when the data is missing (`problem` says why).
@@ -372,6 +385,11 @@ pub fn start(shared: Arc<Shared>, rx: Receiver<Msg>, hook: HookThread, engine: O
         learned: Debounce::new(5_000, 60_000),
         words: FileWatch::new(store::words_path(), 5_000),
         cipher: crate::sys::secret::Dpapi,
+        second: None,
+        second_words: 0,
+        second_reverted: HashSet::new(),
+        second_on: false,
+        second_french: false,
     };
     std::thread::Builder::new()
         .name("engine".into())
@@ -426,11 +444,29 @@ impl Core {
         STATS.slow_threshold_us.store(s.auto_off_us.max(100), Ordering::Relaxed);
         crate::log::set_verbose(s.verbose_log || crate::log::verbose());
         if let Some(e) = &mut self.engine {
-            let mut p = e.params().clone();
+            let mut p = e.params().clone().with_strength(s.strength);
             p.reverts_to_learn = s.reverts();
             p.accent_cross = s.cross_language_accents;
             if p != *e.params() {
-                e.set_params(p);
+                e.set_params(p.clone());
+                if let Some(h) = &self.second {
+                    h.send(crate::second_look::Job::Params(p));
+                }
+            }
+        }
+        self.second_on = s.sentence_check && s.typos;
+        if !self.second_on && self.second.take().is_some() {
+            log!("sentence check: off (model unloaded)");
+        }
+        if self.second_on && self.second.is_none() && let Some(e) = &self.engine {
+            self.second = crate::second_look::start(self.shared.clone(), e.params().clone(), s.sentence_french);
+            self.second_french = s.sentence_french;
+            self.sync_second();
+        }
+        if self.second_french != s.sentence_french {
+            self.second_french = s.sentence_french;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::French(s.sentence_french));
             }
         }
         {
@@ -479,6 +515,8 @@ impl Core {
 
     fn cmd(&mut self, c: Cmd) -> bool {
         match c {
+            Cmd::SentenceFix(f) => self.second_fix(f, 0),
+            Cmd::SentenceFixRetry(f, tries) => self.second_fix(f, tries),
             Cmd::Toggle => {
                 let on = {
                     let mut st = self.shared.status.lock().unwrap_or_else(|e| e.into_inner());
@@ -677,14 +715,22 @@ impl Core {
     }
 
     fn set_enabled(&mut self, on: bool) {
-        {
+        let hotkey = {
             let mut s = self.shared.settings.lock().unwrap_or_else(|e| e.into_inner());
             if s.enabled != on {
                 s.enabled = on;
                 s.save();
             }
-        }
+            s.hotkey_toggle.clone()
+        };
         log!("{}", if on { "on" } else { "off" });
+        // the small card in the corner, every time it switches (shortcut, tray click, menu)
+        let sub = match (hotkey.trim().is_empty(), on) {
+            (true, _) => String::new(),
+            (false, true) => format!("{hotkey} turns it off"),
+            (false, false) => format!("{hotkey} turns it back on"),
+        };
+        crate::sys::notice::show(if on { "Autocorrect on" } else { "Autocorrect off" }, &sub, on);
         self.apply();
         self.shared.refresh_tray();
     }
@@ -823,6 +869,110 @@ impl Core {
         let mut out = Vec::with_capacity(2);
         self.machine.key(k, engine, &mut out);
         self.act(out);
+        if self.machine.words_ended() != self.second_words {
+            self.second_words = self.machine.words_ended();
+            self.ask_second();
+        }
+    }
+
+    // --- the second look (second_look.rs) ------------------------------------------------------
+
+    /// Post the text before the caret to the sentence model.
+    fn ask_second(&mut self) {
+        let Some(h) = &self.second else { return };
+        if !self.active || self.snapshot.via_link() || !matches!(self.machine.field().kind, FieldKind::Text | FieldKind::Chat) {
+            return;
+        }
+        let snap = self.machine.snap();
+        let f = self.machine.field();
+        h.send(crate::second_look::Job::Review(crate::second_look::Request { epoch: snap.epoch, abs0: snap.abs0, text: snap.text, unknown: snap.unknown, field: f.kind, layout: f.layout, p_fr_prior: f.p_fr_prior, app: f.app.clone() }));
+    }
+
+    /// Mirror the user's words to the sentence model's engine.
+    fn sync_second(&self) {
+        let (Some(h), Some(e)) = (&self.second, &self.engine) else { return };
+        h.send(crate::second_look::Job::Personal { learned: e.personal().learned_text(), words: store::load_words(&store::words_path()) });
+    }
+
+    /// Type a sentence fix, if the text it read is still there. Keys typed meanwhile are held
+    /// and replayed after it; keys that reached the app before the hold are fed to the machine
+    /// first (the fix is retried after them).
+    fn second_fix(&mut self, f: crate::second_look::Fix, tries: u32) {
+        let Some(engine) = &self.engine else { return };
+        if !self.active || self.snapshot.via_link() || !self.second_on {
+            return;
+        }
+        let blocked = f.pairs.iter().any(|(from, to)| {
+            let lower = from.to_lowercase();
+            self.second_reverted.contains(&(lower.clone(), to.to_lowercase())) || engine.personal().is_user_or_learned_word(&lower)
+        });
+        if blocked {
+            vlog!("sentence fix left: the user keeps this word");
+            return;
+        }
+        hook::begin_hold();
+        let mut got: Vec<Msg> = vec![];
+        while let Ok(m) = self.rx.try_recv() {
+            got.push(m);
+        }
+        let real = |m: &Msg| matches!(m, Msg::Key(e) if !matches!(e.kind, hook::Kind::Held | hook::Kind::Probe));
+        let late = self.pending.iter().any(real) || got.iter().any(real);
+        let (held, rest): (Vec<Msg>, Vec<Msg>) = got.into_iter().partition(|m| matches!(m, Msg::Key(e) if e.kind == hook::Kind::Held));
+        let replay_held = |held: Vec<Msg>| {
+            let inputs: Vec<_> = held
+                .iter()
+                .filter_map(|m| match m {
+                    Msg::Key(e) => {
+                        STATS.queue_pop();
+                        Some(inject::replay_event(e.vk, e.scan, e.flags & 1 != 0, e.up, MARK_REPLAY))
+                    }
+                    _ => None,
+                })
+                .collect();
+            if !inputs.is_empty() {
+                inject::send(&inputs);
+            }
+        };
+        if late {
+            // (keys the machine has not seen yet are already in the field: after them, again)
+            replay_held(held);
+            self.pending.extend(rest);
+            self.release_hold();
+            if tries < 20 && f.t.elapsed() < Duration::from_secs(3) {
+                self.pending.push_back(Msg::Cmd(Cmd::SentenceFixRetry(f, tries + 1)));
+            }
+            return;
+        }
+        let mut out = vec![];
+        let t_ms = self.shared.now_ms();
+        let edit = self.machine.sentence_fix(f.epoch, f.at, &f.old, &f.new, f.pairs.clone(), t_ms, &mut out);
+        let Some(edit) = edit else {
+            replay_held(held);
+            self.pending.extend(rest);
+            self.release_hold();
+            vlog!("sentence fix dropped: the text moved on");
+            return;
+        };
+        let mut inputs = Vec::with_capacity(edit.backspaces * 2 + edit.insert.len() * 2);
+        inject::backspaces(edit.backspaces, self.hkl, &mut inputs);
+        inject::unicode_text(&edit.insert, MARK_OURS, &mut inputs);
+        let t0 = qpc::now();
+        inject::send(&inputs);
+        let dt = qpc::ticks_to_us(qpc::now() - t0) as u32;
+        let had_held = !held.is_empty();
+        replay_held(held);
+        self.pending.extend(rest);
+        let held_more = self.release_hold();
+        hook::arm_undo(edit.undo && !had_held && held_more == 0);
+        STATS.corrections.fetch_add(1, Ordering::Relaxed);
+        if let Ok(mut r) = self.shared.recent.lock() {
+            for (typed, corrected) in &f.pairs {
+                r.push_front(Recent { typed: typed.clone(), corrected: corrected.clone(), app: self.snapshot.app_key.clone() });
+            }
+            r.truncate(10);
+        }
+        vlog!("sentence fix: {}, {} ms after the look, {} keys in {dt} µs", f.kinds, f.t.elapsed().as_millis(), inputs.len());
+        self.learn_all(out);
     }
 
     fn act(&mut self, out: Vec<Action>) {
@@ -1004,6 +1154,14 @@ impl Core {
         engine.set_now(unix_now());
         let app = self.snapshot.app_key.clone();
         match l {
+            Learn::SentenceRevert(pairs) => {
+                STATS.reverts_retyped.fetch_add(1, Ordering::Relaxed);
+                vlog!("sentence fix undone: {} words left as typed this session", pairs.len());
+                for (typed, fixed) in pairs {
+                    self.second_reverted.insert((typed.to_lowercase(), fixed.to_lowercase()));
+                }
+                return;
+            }
             Learn::Correction { typed, corrected } => engine.on_correction(&typed, &corrected),
             Learn::Revert { typed, corrected } => {
                 STATS.reverts_retyped.fetch_add(1, Ordering::Relaxed);
@@ -1045,6 +1203,7 @@ impl Core {
         } else if !store::save_learned(&path, &text, &self.cipher) {
             log!("learned data not saved: encryption failed");
         }
+        self.sync_second();
     }
 
     fn reload_words(&mut self) {
@@ -1056,6 +1215,7 @@ impl Core {
         engine.personal_mut().load_user_list(&text);
         engine.on_session_start();
         log!("words.txt reloaded");
+        self.sync_second();
     }
 
     // --- housekeeping (no timers: runs after each message) -----------------------------------

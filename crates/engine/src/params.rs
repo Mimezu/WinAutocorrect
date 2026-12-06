@@ -161,16 +161,51 @@ pub struct Params {
     pub session_seen_gate: u32,
 }
 
+/// How bold the corrections are: the user's one dial over the decision thresholds. Careful is
+/// the tuned set (`Params::default()`); the others lower the bar and accept more doubt. Measured
+/// on the M1 sets in docs/research/M2-strength.md: the cost shows on names typed for the first
+/// time, not on clean text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum Strength {
+    Careful,
+    #[default]
+    Balanced,
+    Bold,
+}
+
+impl Strength {
+    pub const ALL: [Strength; 3] = [Strength::Careful, Strength::Balanced, Strength::Bold];
+}
+
+impl Params {
+    /// These parameters with the decision thresholds of `level` (absolute values: applying a
+    /// level twice, or after another, gives the same result).
+    pub fn with_strength(mut self, level: Strength) -> Params {
+        let base = Params::default();
+        let (margin, tau, k, margin_d2, no_d2) = match level {
+            Strength::Careful => (base.margin_runner_up, base.tau_base, base.k_protect, base.margin_runner_up_d2, base.protect_no_d2),
+            Strength::Balanced => (1.5, -0.5, base.k_protect, base.margin_runner_up_d2, base.protect_no_d2),
+            Strength::Bold => (1.0, -1.0, 3.0, 1.2, 0.75),
+        };
+        self.margin_runner_up = margin;
+        self.tau_base = tau;
+        self.k_protect = k;
+        self.margin_runner_up_d2 = margin_d2;
+        self.protect_no_d2 = no_d2;
+        self
+    }
+}
+
 impl Default for Params {
     fn default() -> Self {
         Params {
             tau_base: 0.0,
             k_protect: 4.0,
-            protect_no_d2: 0.5,
+            protect_no_d2: 0.65,
             protect_no_fix: 0.85,
             margin_runner_up: 2.0,
-            margin_runner_up_d2: 2.3,
-            min_len_d2: 5,
+            margin_runner_up_d2: 1.6,
+            min_len_d2: 4,
             min_len_d1_free: 4,
             min_fpm_d1: 0.3,
             min_fpm_d2: 2.0,
@@ -210,7 +245,7 @@ impl Default for Params {
             cost_first_letter: 1.0,
             cost_last_letter: 0.3,
             cost_split: 1.5,
-            cost_d2_penalty: 1.5,
+            cost_d2_penalty: 1.0,
             bonus_personal_pair: 0.7,
             bonus_personal_pair_cap: 2.0,
 

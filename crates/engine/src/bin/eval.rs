@@ -1,7 +1,7 @@
 //! eval: runs every data/eval*/*.tsv and clean_*.txt through the engine and prints, per file and
 //! overall: false corrections per 1,000 clean words, name mangling (first sighting / seen before),
 //! precision and recall (overall and distance-1 words of 4+ letters), accent precision and recall,
-//! latency p50 / p99 / max. Options: --json, --dump-errors N, --param name=value, --params file.json,
+//! latency p50 / p99 / max. Options: --json, --dump-errors N, --strength LEVEL, --param name=value, --params file.json,
 //! --no-window, --tune [passes], --write-params file.json, --bin DIR, --eval DIR (repeatable).
 //! Doc: docs/ENGINE.md §8.
 
@@ -52,6 +52,18 @@ fn main() {
                     }
                 }
             }
+            "--strength" => {
+                let level = match args.next().unwrap_or_default().to_ascii_lowercase().as_str() {
+                    "careful" => engine::Strength::Careful,
+                    "balanced" => engine::Strength::Balanced,
+                    "bold" => engine::Strength::Bold,
+                    other => {
+                        eprintln!("eval: --strength careful|balanced|bold, not {other:?}");
+                        std::process::exit(2);
+                    }
+                };
+                params = params.clone().with_strength(level);
+            }
             "--param" => {
                 let kv = args.next().unwrap_or_default();
                 let Some((k, v)) = kv.split_once('=') else {
@@ -64,7 +76,7 @@ fn main() {
                 }
             }
             "-h" | "--help" => {
-                println!("eval [--bin DIR] [--eval DIR]... [--json] [--dump-errors N] [--dump-misses N] [--param k=v]... [--params f.json] [--only NAME] [--no-window] [--no-lang-prior] [--tune [passes]] [--write-params f.json]");
+                println!("eval [--bin DIR] [--eval DIR]... [--json] [--dump-errors N] [--dump-misses N] [--strength careful|balanced|bold] [--param k=v]... [--params f.json] [--only NAME] [--no-window] [--no-lang-prior] [--tune [passes]] [--write-params f.json]");
                 return;
             }
             _ => {
@@ -215,7 +227,7 @@ fn main() {
         println!();
         println!("misses ({} of {}):", dump_misses.min(missed.len()), missed.len());
         for e in missed.iter().take(dump_misses) {
-            let cands: Vec<String> = e.trace.candidates.iter().take(4).map(|(w, d, g, s)| format!("{w}(d{d} {g:+.1} {s:?})")).collect();
+            let cands: Vec<String> = e.trace.candidates.iter().take(30).map(|(w, d, g, s)| format!("{w}(d{d} {g:+.1} {s:?})")).collect();
             println!(
                 "  {} {} | …{} [{}] stays (want {}) kind={} gate={:?} known={} p_fr={:.2} protect={:.2} tau={:.1} verdict={:?} cands={}",
                 e.file,
@@ -238,7 +250,7 @@ fn main() {
         println!();
         println!("wrong changes ({} of {}):", dump.min(wrong.len()), wrong.len());
         for e in wrong.iter().take(dump) {
-            let cands: Vec<String> = e.trace.candidates.iter().take(4).map(|(w, d, g, s)| format!("{w}(d{d} {g:+.1} {s:?})")).collect();
+            let cands: Vec<String> = e.trace.candidates.iter().take(30).map(|(w, d, g, s)| format!("{w}(d{d} {g:+.1} {s:?})")).collect();
             println!(
                 "  {} {} | …{} [{}] -> {} (want {}) kind={} gate={:?} known={} start={} p_fr={:.2} protect={:.2} tau={:.1} verdict={:?} cands={}",
                 e.file,

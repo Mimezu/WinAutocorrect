@@ -5,6 +5,7 @@
 pub mod autostart;
 pub mod context;
 pub mod download;
+pub mod notice;
 pub mod hook;
 pub mod hotkey;
 pub mod http;

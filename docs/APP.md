@@ -21,6 +21,7 @@ desktop while building: every test is headless.
 | hotkey (`hotkey`) | `sys/hotkey.rs` | `RegisterHotKey` for the toggle shortcut (Mosaic's thread); a failure is reported to the tray tooltip | WM_HOTKEY arrives on the registering thread |
 | writer (`writer`) | `settings.rs` | Writes `settings.json`, `words.txt`, `learned.dat` atomically, newest bytes per path win | A flush never holds up the engine thread |
 | layout (`layout`, transient) | `sys/layout.rs` | Learns a new layout's dead keys with `ToUnicodeEx` flag 0 (6–10 ms) | Flag 0 writes the kernel's dead-key state, shared with the app in front; never in the hook |
+| sentence (`sentence`, below normal priority) | `second_look.rs` | The second look (§12): loads the sentence model once, re-reads the last words after each word, posts `Cmd::SentenceFix` | 50–150 ms per look; never on the key path |
 | download (`download`, transient) | `sys/download.rs` | Fetches the engine data (§5) | Network is slow and blocking |
 | ui (`ui`, started at the first open, parked between opens) | `ui/mod.rs` | The settings window: the one winit event loop, egui, the D3D11 painter (§10) | A window needs a message loop of its own; the tray thread must never wait on a frame |
 | wow-scan (transient) | `ui/pages.rs` | Reads the WoW SavedVariables for the name import | Tens of MB of Lua text |
@@ -91,8 +92,13 @@ Until a layout's table is learned, an accented letter after a dead key counts as
 
 ## 3. Control
 
-- **Tray** (`tray.rs`, `icon.rs`): icon states on (purple check), off (grey), paused (dim),
-  incognito (hollow), problem (red dot). Left click: toggle (the `tray_click` setting: toggle,
+- **Tray** (`tray.rs`, `icon.rs`): icon states, told apart at 16 px: on (a solid purple square,
+  white check), off (near-black, grey check), paused (near-black, purple check), incognito (purple
+  square, hollow check), problem (near-black, red dot).
+- **On/off notice** (`sys/notice.rs`): every switch (shortcut, tray click, menu) shows a small
+  card in the bottom-right corner of the screen in use, "Autocorrect on" (purple) or
+  "Autocorrect off" (grey) over the shortcut; it slides in, holds 1.5 s, fades. WowHelper's notice
+  card in this palette: layered, click-through, topmost, never takes focus, its own thread. Left click: toggle (the `tray_click` setting: toggle,
   pause 1 h, settings). Middle click: pause 1 h. Menu: status line · Turn on/off · Pause 15 min /
   1 h / Until tomorrow (or Resume) · Off in *app* · Incognito · Recent corrections (last 10,
   click = revert, in memory only) · Download data… (only while data is missing) · Settings (the
@@ -227,7 +233,10 @@ renders `icon.rs` into an `.ico` and embeds it as the exe icon (embed-resource).
 The window lives on its own `ui` thread, started at the first open. winit allows one event
 loop per process, so the thread builds it once (`with_any_thread`) and runs it with
 `run_app_on_demand` per open; when the window closes the loop exits and the thread parks on
-its channel. Closed: no window, no timer, no frame, a parked thread. Open: 0 frames when
+its channel. Closing hides the window first, then lets the loop turn once more before it exits:
+winit destroys a dropped window through a message it posts to itself, and a loop that exits at
+once leaves the window on screen unanswered (Windows then reports the app as not responding and
+kills it; seen 2026-12-06). Closed: no window, no timer, no frame, a parked thread. Open: 0 frames when
 nothing changes. Frames come from input, from egui's `repaint_delay` (the switch animation,
 a toast's fade, the Advanced page at 2 Hz, a download's progress at 4 Hz, the words editor's
 1 s save delay), or from a worker's `ui::wake()`. Moves draw nothing (Windows drags the
@@ -251,7 +260,7 @@ shortcut being recorded takes every key.
 | Page | Rows |
 |---|---|
 | General | Correct as I type (on/off; shows the problem line and the app in front) · Pause (15 min / 1 h / until tomorrow, Resume) · Start with Windows · Left click (tray) |
-| Correction | Typos · Accents · Capitals · Sentence capitals · Accents across languages · Reverts before a word is left alone (1-5) · Check the field before correcting (UIA) |
+| Correction | Strength (Careful · Balanced · Bold, docs/research/M2-strength.md) · Typos · Accents · Capitals · Sentence capitals · Accents across languages · Reverts before a word is left alone (1-5) · Check the field before correcting (UIA) |
 | Languages | English variant · French · Layout (each noted "Takes effect in a later version") |
 | Names & words | `words.txt` editor (plain text, saved 1 s after the last edit, re-read on focus when hand-edited, "Open in editor") · Learned words (search by word / source / group, source, count, last seen, forget one, remove a group with confirm) · WoW character names (root path, Scan on a worker, the list with counts and checkboxes, All / None, "Add N names"; nothing saved before the click) |
 | Apps | World of Warcraft (Off / Correct via link, the note about the addon, "Install the WoW addon" with its result line, the Autocorrect Forever note when the link reported it; §11) · Per-app rules: yours (Off / Correct chips, remove), the running apps (top-level windows' processes, "Correct here" / "Off here", the default that applies), the defaults by kind (collapsible; Terminals and Code editors have "Enable all" / "Turn off again", one user rule per exe, and a per-app "Enable") |
@@ -342,3 +351,37 @@ says a chat (or plain text) box has the keyboard and shows the very token it is 
   right away → `teh ` is back; `c'est ca ` → `c'est ça `; with chat closed walk and use
   abilities (nothing changes); in the macro editor nothing is corrected. Advanced › Live counts
   the link outcomes; `--verbose` logs each decision (never the text).
+
+## 12. The second look (sentence model)
+
+`second_look.rs` runs the sentence crate (`crates/sentence`, docs/research/M3-sentence.md) beside
+the engine: after each word the engine thread posts the text before the caret (`Machine::snap`:
+the field model's epoch, the absolute position of its first character, the text, whether what
+came before is unknown); the `sentence` thread reads the words that now have two words after
+them (each word once, by an absolute "read up to here" mark, so a request it skipped for a
+newer one leaves no word unread) and, after a 600 ms pause, the last words too (without moving
+the mark: they are read again once their right context exists).
+
+A fix goes back as `Cmd::SentenceFix { epoch, at, old, new, pairs }`. The engine thread:
+1. leaves it when a pair was undone this session, or the typed word is one of the user's words;
+2. starts a hold (`hook::begin_hold`), so keys typed now wait;
+3. if keys that reached the app before the hold are still unread by the machine, replays the
+   held keys, lets those keys through the machine first and retries the fix (up to 20 times,
+   3 s);
+4. `Machine::sentence_fix` refuses it when the field model started over (focus, click,
+   navigation key, a chat line sent: a new epoch), when the text from the word is no longer
+   what was read, or when more than 60 keys would be retyped;
+5. otherwise sends Backspace back to the first difference and retypes from there, the word in
+   progress included, replays the held keys and releases the hold.
+
+Backspace as the very next key (when nothing was being typed after it) puts the typed words
+back and suppresses those pairs for the session. A fix teaches the engine nothing and is
+listed under Recent corrections. Off in WoW, in code, address and password fields, and with
+Typos off. English only unless Settings › Correction › Sentence check in French is on.
+
+The model: `llama.dll` and one `.gguf` in `sentence\` beside the exe or in the data folder;
+an exe still in the repo's `target` uses the M0 bench download (`spikes\bench\dl`, git-ignored).
+It is not part of the data package yet (about 640 MB with the DLLs): a published exe without it
+says "The sentence model is not installed" on the row. Memory: about 0.8 GB while on; turning
+the row off unloads it. The thread has its own `Engine` over the same mapped data, with the
+user's words mirrored from the engine thread at each learned-data save and words.txt reload.

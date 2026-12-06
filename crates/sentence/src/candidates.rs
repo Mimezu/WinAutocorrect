@@ -1,0 +1,301 @@
+//! What a word could have been meant to be: the alternatives the language model will weigh.
+//! Spelling candidates come from the engine (`Engine::explain`, never reinvented here); the
+//! real-word alternatives come from the table in `confusion.rs`; and a rare word one keystroke
+//! from a very frequent one (`tha`: that, than, the) gets those neighbours, looked up in the
+//! engine's lexicon. This file is the only one that reads the engine.
+//!
+//! Rules that end the story before any candidate: a gate of the engine (password and code
+//! fields, URLs, digits, symbols, ALL-CAPS, inner capitals, the user's own words, window words),
+//! a capital where no sentence starts (a name), and a word the engine itself would change (the
+//! engine owns it).
+//! Pure parts (tested): `neighbours`; with the data files: `tests/with_data.rs`.
+
+use std::collections::HashSet;
+
+use engine::gates::Gate;
+use engine::keyboard::KeyboardModel;
+use engine::lexicon::{LANG_EN, LANG_FR};
+use engine::correct::Src;
+use engine::token::strip_accent;
+use engine::{Context, Decision, Engine, FieldKind, Layout};
+
+use crate::confusion::{self, Confusions, Kind, Lang};
+use crate::words::{Shape, Word, fold, recase, shape};
+
+/// What the app knows about the field (the same things it tells the engine).
+#[derive(Clone, Copy, Debug)]
+pub struct Env<'a> {
+    pub field: FieldKind,
+    pub layout: Layout,
+    pub p_fr_prior: Option<f32>,
+    pub window_words: Option<&'a HashSet<u64>>,
+    pub app: Option<&'a str>,
+}
+
+impl Default for Env<'_> {
+    fn default() -> Self {
+        Env { field: FieldKind::Text, layout: Layout::UsIntl, p_fr_prior: None, window_words: None, app: None }
+    }
+}
+
+/// The knobs of candidate generation.
+#[derive(Clone, Debug)]
+pub struct CandidateParams {
+    /// P(French) at or above which the French lines of the table apply; at or below
+    /// `1 - fr_min_p` the English ones. Between the two, no table line applies.
+    pub fr_min_p: f32,
+    /// Engine spelling candidates kept (best gains first).
+    pub max_spelling: usize,
+    /// No spelling candidate at or above this protection score (the engine's "looks like a name").
+    pub max_protect: f32,
+    /// A known word is "rare" below this frequency per million...
+    pub rare_max_fpm: f32,
+    /// ...and its neighbours must reach this one, and this many times the word's own.
+    pub rare_min_neighbour_fpm: f32,
+    pub rare_min_ratio: f32,
+    /// Letters of a rare word that gets neighbours (longer rare words are real words).
+    pub rare_max_len: usize,
+    /// A verb form proposed by the agreement rule must reach this English frequency.
+    pub agree_min_fpm: f32,
+    /// When the engine has no candidate for an unknown word (or only accent readings), the
+    /// words one edit away that reach this frequency are offered.
+    pub fallback_min_fpm: f32,
+    pub fallback_max_len: usize,
+    /// Look at words in French (or mixed) text at all. The app ships English first: off there
+    /// until French is safe (docs/research/M3-sentence.md §5).
+    pub french: bool,
+}
+
+impl Default for CandidateParams {
+    fn default() -> Self {
+        CandidateParams { fr_min_p: 0.6, max_spelling: 4, max_protect: 0.5, rare_max_fpm: 1.5, rare_min_neighbour_fpm: 150.0, rare_min_ratio: 300.0, rare_max_len: 4, agree_min_fpm: 1.0, fallback_min_fpm: 20.0, fallback_max_len: 7, french: true }
+    }
+}
+
+/// One alternative: the text that would replace the word's core, already in the typed casing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Candidate {
+    pub to: String,
+    pub kind: Kind,
+    /// The keyboard cost of typing the word for this candidate (0 for table alternatives: the
+    /// slip is in the head, not in the fingers). Natural-log units, the engine's.
+    pub cost: f32,
+}
+
+/// The alternatives of one word, and what the engine said about it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Proposal {
+    pub candidates: Vec<Candidate>,
+    /// The engine's protection score (0 when the word is known).
+    pub protect: f32,
+    pub known: bool,
+    pub p_fr: f32,
+}
+
+/// Why a word gets no second look (for dumps and tests).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Skip {
+    Empty,
+    Gate(Gate),
+    /// ALL-CAPS or inner capitals
+    Shape,
+    /// a capital where no sentence starts
+    Name,
+    /// the engine changes this word by itself
+    EngineOwns,
+    NoCandidate,
+    /// French or mixed text while `CandidateParams::french` is off
+    Language,
+}
+
+/// The engine gates that still allow *table* alternatives: two-letter words (to, a, on, et),
+/// contractions (it's, you're) and corpus-frequent non-dictionary forms (dont, im). Every other
+/// gate, present or future, ends the story.
+fn gate_allows_table(g: Gate) -> bool {
+    matches!(g, Gate::Short | Gate::InnerApostrophe | Gate::CorpusWord)
+}
+
+/// The alternatives of word `i` of `text`.
+pub fn propose(engine: &Engine, table: &Confusions, kb: &KeyboardModel, p: &CandidateParams, text: &str, words: &[Word], i: usize, env: &Env) -> Result<Proposal, Skip> {
+    let w = words[i];
+    let core = w.core(text);
+    if core.is_empty() {
+        return Err(Skip::Empty);
+    }
+    let sh = shape(core);
+    if sh == Shape::Other {
+        return Err(Skip::Shape);
+    }
+    let mut ctx = Context::new(&text[..w.core_start], core);
+    ctx.boundary = text[w.core_end..].chars().next().unwrap_or(' ');
+    ctx.layout = env.layout;
+    ctx.field = env.field;
+    ctx.window_words = env.window_words;
+    ctx.app = env.app;
+    ctx.p_fr_prior = env.p_fr_prior;
+    let (decision, trace) = engine.explain(&ctx);
+    if let Some(g) = trace.gate
+        && !gate_allows_table(g)
+    {
+        return Err(Skip::Gate(g));
+    }
+    if sh == Shape::Capitalised && !trace.sentence_start {
+        return Err(Skip::Name);
+    }
+    if let Decision::Replace { text: fixed, .. } = &decision
+        && fold(fixed) != fold(core)
+    {
+        return Err(Skip::EngineOwns);
+    }
+
+    if !p.french && trace.p_fr > 1.0 - p.fr_min_p {
+        return Err(Skip::Language);
+    }
+    let lex = &engine.data().lexicon;
+    let folded = fold(core);
+    let lang = if trace.p_fr >= p.fr_min_p {
+        Some(Lang::Fr)
+    } else if trace.p_fr <= 1.0 - p.fr_min_p {
+        Some(Lang::En)
+    } else {
+        None
+    };
+    let mut out: Vec<Candidate> = Vec::new();
+    let prev = if i > 0 && !words[i - 1].has_trailing_punct() { fold(words[i - 1].core(text)) } else { String::new() };
+    let mut add = |to: &str, kind: Kind, cost: f32| {
+        let to = recase(core, to);
+        // (capitals often go without their accent, "A vrai dire": the model likes both, and
+        // taking an accent off a capital is never a repair)
+        let strips_capital_accent = sh == Shape::Capitalised && to != core && core.chars().map(strip_accent).eq(to.chars());
+        if to != core && !strips_capital_accent && !to.contains(char::is_whitespace) && !out.iter().any(|c: &Candidate| c.to == to) {
+            out.push(Candidate { to, kind, cost });
+        }
+    };
+
+    // 1. the table
+    if let Some(lang) = lang
+        && !table.is_kept(&folded, &prev, lang)
+    {
+        for alt in table.alternatives(&folded, lang) {
+            add(&alt.to, alt.kind, 0.0);
+        }
+    }
+    // 2. agreement: the verb right after a subject pronoun
+    if lang == Some(Lang::En) && !prev.is_empty() {
+        let is_word = |form: &str| lex.lookup_str(form).is_some_and(|id| lex.lang(id) & LANG_EN != 0 && lex.fpm_en(id) >= p.agree_min_fpm);
+        let mut forms = Vec::new();
+        table.agreement(&prev, &folded, &is_word, &mut forms);
+        for f in forms {
+            add(&f, Kind::Agreement, 0.0);
+        }
+    }
+    // 3. French -er / -é
+    if lang == Some(Lang::Fr)
+        && sh == Shape::Lower
+        && trace.known
+        && let Some(alt) = confusion::participle(&folded)
+        && lex.lookup_str(&alt).is_some_and(|id| lex.lang(id) & LANG_FR != 0)
+    {
+        add(&alt, Kind::Participle, 0.0);
+    }
+    let typed: Vec<char> = folded.chars().collect();
+    let cost_of = |cand: &str| kb.align(&cand.chars().collect::<Vec<char>>(), &typed).cost;
+    // 4. the engine's spelling candidates for a word it does not know and left alone
+    let fpm = |id: u32| lex.fpm_en(id).max(lex.fpm_fr(id));
+    let near = |floor: f32| -> Vec<String> {
+        let mut near: Vec<(String, f32)> = neighbours(&folded).into_iter().filter_map(|n| lex.lookup_str(&n).map(|id| (n, fpm(id)))).filter(|(_, f)| *f >= floor).collect();
+        near.sort_by(|a, b| b.1.total_cmp(&a.1));
+        near.into_iter().take(p.max_spelling).map(|(n, _)| n).collect()
+    };
+    let ascii = typed.iter().all(|c| c.is_ascii_lowercase());
+    if !trace.known && trace.gate.is_none() && sh == Shape::Lower && trace.protect < p.max_protect && typed.iter().all(|c| c.is_alphabetic()) {
+        let mut cands: Vec<&(String, u8, f32, Src)> = trace.candidates.iter().filter(|c| c.1 <= 2).collect();
+        cands.sort_by(|a, b| b.2.total_cmp(&a.2));
+        // (in French text the engine offers only the accent readings of a skeleton: "neve" gets
+        // "névé" and never "never"; the frequent one-edit words fill that gap)
+        if ascii && typed.len() >= 3 && typed.len() <= p.fallback_max_len && cands.iter().all(|c| c.3 == Src::Accent) {
+            for n in near(p.fallback_min_fpm) {
+                add(&n, Kind::Spelling, cost_of(&n));
+            }
+        }
+        for c in cands.into_iter().take(p.max_spelling) {
+            add(&c.0, Kind::Spelling, cost_of(&c.0));
+        }
+    }
+    // 5. a rare short word next to very frequent ones
+    if trace.known && trace.gate.is_none() && sh == Shape::Lower && typed.len() >= 3 && typed.len() <= p.rare_max_len && ascii {
+        let own = lex.lookup_str(&folded).map_or(0.0, fpm);
+        if own < p.rare_max_fpm {
+            for n in near(p.rare_min_neighbour_fpm.max(own * p.rare_min_ratio)) {
+                add(&n, Kind::RareWord, cost_of(&n));
+            }
+        }
+    }
+    if out.is_empty() {
+        return Err(Skip::NoCandidate);
+    }
+    Ok(Proposal { candidates: out, protect: if trace.known { 0.0 } else { trace.protect }, known: trace.known, p_fr: trace.p_fr })
+}
+
+/// Every string one edit away from an ASCII lowercase `word` (delete, swap, replace, insert),
+/// without the word itself and without duplicates.
+pub fn neighbours(word: &str) -> Vec<String> {
+    let w: Vec<char> = word.chars().collect();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut out = Vec::new();
+    let mut push = |v: Vec<char>| {
+        let s: String = v.into_iter().collect();
+        if s != word && !s.is_empty() && seen.insert(s.clone()) {
+            out.push(s);
+        }
+    };
+    for i in 0..w.len() {
+        let mut d = w.clone();
+        d.remove(i);
+        push(d);
+        if i + 1 < w.len() {
+            let mut t = w.clone();
+            t.swap(i, i + 1);
+            push(t);
+        }
+        for c in 'a'..='z' {
+            let mut r = w.clone();
+            r[i] = c;
+            push(r);
+        }
+    }
+    for i in 0..=w.len() {
+        for c in 'a'..='z' {
+            let mut ins = w.clone();
+            ins.insert(i, c);
+            push(ins);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn neighbours_hold_the_one_edit_words() {
+        let n = neighbours("tha");
+        for want in ["that", "than", "the", "ha", "th", "hta", "tah", "thai"] {
+            assert!(n.iter().any(|x| x == want), "{want}");
+        }
+        assert!(!n.iter().any(|x| x == "tha"));
+        let unique: HashSet<&String> = n.iter().collect();
+        assert_eq!(unique.len(), n.len());
+    }
+
+    #[test]
+    fn only_three_gates_let_the_table_through() {
+        assert!(gate_allows_table(Gate::Short));
+        assert!(gate_allows_table(Gate::InnerApostrophe));
+        assert!(gate_allows_table(Gate::CorpusWord));
+        for g in [Gate::Field, Gate::Digit, Gate::Symbol, Gate::InnerDot, Gate::InternalCapitals, Gate::AllCaps, Gate::Code, Gate::Quote, Gate::AfterTitle, Gate::PersonalWord, Gate::SessionWord, Gate::AppWord, Gate::WindowWord, Gate::TooLong] {
+            assert!(!gate_allows_table(g), "{g:?}");
+        }
+    }
+}

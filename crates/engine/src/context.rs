@@ -118,6 +118,8 @@ pub enum Reason {
     Distance2,
     DoubledLetter,
     MissingSpace,
+    /// a contraction typed without its apostrophe (dont -> don't)
+    Contraction,
 }
 
 /// The engine's answer at a word boundary.

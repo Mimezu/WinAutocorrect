@@ -238,6 +238,37 @@ impl Scorer<'_> {
             i = j;
         }
 
+        // 2b. one letter too many (tyo -> to) or two neighbours swapped (teh -> the), looked up
+        // directly: a short target sits in a SymSpell bucket so crowded ("to" is a delete of
+        // thousands of words) that its own entry can be cut off by the verify cap
+        if n >= 2 {
+            let mut v: SmallVec<[char; MAX_WORD]> = SmallVec::new();
+            let mut look = |v: &[char], out: &mut Cands| {
+                let c = Chars::from_slice(v);
+                if let Some(id) = data.lexicon.lookup(c.utf8(&mut utf8))
+                    && data.lexicon.flags(id) & FLAG_NOSUGGEST == 0
+                    && data.lexicon.fpm(id) >= p.min_fpm_d1
+                {
+                    self.push(out, id, None, 1, Src::SymSpell, typed, typed_str, before);
+                }
+            };
+            for i in 0..n {
+                v.clear();
+                v.extend_from_slice(&typed[..i]);
+                v.extend_from_slice(&typed[i + 1..]);
+                look(&v, out);
+            }
+            for i in 0..n - 1 {
+                if typed[i] == typed[i + 1] {
+                    continue;
+                }
+                v.clear();
+                v.extend_from_slice(typed);
+                v.swap(i, i + 1);
+                look(&v, out);
+            }
+        }
+
         // 3. SymSpell
         let max_d = if n >= p.min_len_d2 { 2 } else { 1 };
         let mut hits: SmallVec<[(u32, u8); 64]> = SmallVec::new();

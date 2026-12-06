@@ -92,6 +92,13 @@ pub struct Settings {
     /// Reverts of the same correction before it is learned permanently (1-5).
     pub reverts_to_learn: u32,
     pub cross_language_accents: bool,
+    /// How bold the corrections are (engine `Strength`).
+    pub strength: engine::Strength,
+    /// The second look: a local language model re-reads the last words with the words after
+    /// them (their / there, it start -> starts). Needs the model files (`second_look.rs`).
+    pub sentence_check: bool,
+    /// The second look in French text too (less sure than in English).
+    pub sentence_french: bool,
     /// Check the word against the field through UI Automation before correcting (Tier 1).
     pub uia_verify: bool,
     // Languages
@@ -147,6 +154,9 @@ impl Default for Settings {
             sentence_capitals: true,
             reverts_to_learn: 2,
             cross_language_accents: true,
+            strength: engine::Strength::Balanced,
+            sentence_check: true,
+            sentence_french: false,
             uia_verify: true,
             english: EnglishVariant::Canadian,
             french: true,

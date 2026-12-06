@@ -80,6 +80,9 @@ struct Entry {
     flags: u8,
     /// a lowercase row exists (so the word is a common word in some reading)
     has_lower: bool,
+    /// NOSUGGEST from a capitalised row only ("To", a French proper noun): it must not block the
+    /// common lowercase word ("to") when one exists
+    cased_nosuggest: bool,
     /// the first capitalised dictionary spelling seen
     cased: Option<String>,
 }
@@ -101,9 +104,15 @@ impl LexiconBuilder {
         if row.lang & LANG_FR != 0 {
             e.fpm_fr = e.fpm_fr.max(row.fpm);
         }
-        e.flags |= row.flags & !FLAG_CASED;
         let shape: Vec<char> = row.form.chars().collect();
-        if casing(&shape) == crate::token::Casing::Lower {
+        let lower_row = casing(&shape) == crate::token::Casing::Lower;
+        if lower_row || row.flags & FLAG_NOSUGGEST == 0 {
+            e.flags |= row.flags & !FLAG_CASED;
+        } else {
+            e.flags |= row.flags & !(FLAG_CASED | FLAG_NOSUGGEST);
+            e.cased_nosuggest = true;
+        }
+        if lower_row {
             e.has_lower = true;
         } else if e.cased.is_none() {
             e.cased = Some(row.form.to_string());
@@ -135,6 +144,10 @@ impl LexiconBuilder {
             fen.push(encode_fpm(e.fpm_en));
             ffr.push(encode_fpm(e.fpm_fr));
             let mut f = e.flags;
+            if e.cased_nosuggest && !e.has_lower {
+                // (only capitalised spellings, all of them NOSUGGEST in some dictionary)
+                f |= FLAG_NOSUGGEST;
+            }
             if let Some(c) = e.cased
                 && !e.has_lower
             {
@@ -329,6 +342,18 @@ mod tests {
         }
         let (f, s) = b.finish().unwrap();
         Lexicon::open(Bytes::Owned(f), Bytes::Owned(s)).unwrap()
+    }
+
+    #[test]
+    fn a_capitalised_nosuggest_spelling_does_not_block_the_common_word() {
+        // the French dictionary's "To" (a proper noun, NOSUGGEST) once made "to" unsuggestable
+        let lx = build(&[("to", "en", 26915.0, ""), ("To", "fr", 81.0, "proper,nosuggest"), ("Xyzzy", "fr", 1.0, "proper,nosuggest"), ("damn", "en", 30.0, "nosuggest")]);
+        let to = lx.lookup_str("to").unwrap();
+        assert_eq!(lx.flags(to) & FLAG_NOSUGGEST, 0, "to stays suggestable");
+        let x = lx.lookup_str("xyzzy").unwrap();
+        assert_eq!(lx.flags(x) & FLAG_NOSUGGEST, FLAG_NOSUGGEST, "only capitalised spellings: still NOSUGGEST");
+        let d = lx.lookup_str("damn").unwrap();
+        assert_eq!(lx.flags(d) & FLAG_NOSUGGEST, FLAG_NOSUGGEST, "a lowercase NOSUGGEST row keeps its flag");
     }
 
     #[test]

@@ -20,6 +20,7 @@ path = "src/bin/pack-data.rs"
 
 [dependencies]
 engine = { path = "../engine" }
+sentence = { path = "../sentence" }               # the second look: a local LLM re-reads the last words (second_look.rs)
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 zstd = "0.14"                                    # the data package's assets (Mosaic uses the same)

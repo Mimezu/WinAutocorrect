@@ -47,10 +47,15 @@ pub fn engine_dir() -> Option<PathBuf> {
 /// The repo's `data\build\bin`, only for an exe built in this repo and still in its `target`
 /// folder: a published copy (or one copied elsewhere) never reads the build machine's paths.
 fn dev_data_dir() -> Option<PathBuf> {
+    Some(dev_repo()?.join("data").join("build").join("bin"))
+}
+
+/// This repo's root, only for an exe still in its `target` folder.
+pub fn dev_repo() -> Option<PathBuf> {
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
     let repo = repo.canonicalize().ok()?;
     let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
-    exe.starts_with(repo.join("target")).then(|| repo.join("data").join("build").join("bin"))
+    exe.starts_with(repo.join("target")).then_some(repo)
 }
 
 /// Load the engine with the user's lists. `Err` says what is missing.
@@ -58,7 +63,7 @@ pub fn load_engine(settings: &Settings) -> Result<Engine, String> {
     let dir = engine_dir().ok_or("no engine data: put the data folder beside WinAutocorrect.exe")?;
     let t0 = std::time::Instant::now();
     let data = DataSet::load(&dir).map_err(|e| format!("engine data in {}: {e}", dir.display()))?;
-    let params = Params { reverts_to_learn: settings.reverts(), accent_cross: settings.cross_language_accents, ..Params::default() };
+    let params = Params { reverts_to_learn: settings.reverts(), accent_cross: settings.cross_language_accents, ..Params::default() }.with_strength(settings.strength);
     let mut engine = Engine::new(data, params);
     let learned_path = store::learned_path();
     match store::load_learned(&learned_path, &secret::Dpapi) {

@@ -31,6 +31,9 @@ pub enum Gate {
     WindowWord,
     /// Frequent in the n-gram corpus though missing from the dictionaries.
     CorpusWord,
+    /// An unknown word written with a capital where no sentence starts: the user wrote a name
+    /// (Thorne, Dragun), at every strength level.
+    CapitalMidSentence,
     TooLong,
 }
 

@@ -344,6 +344,14 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
     if swallow { LRESULT(1) } else { unsafe { CallNextHookEx(None, code, wp, lp) } }
 }
 
+/// The engine thread starts a hold itself (a sentence fix typed back between keys): real keys
+/// typed meanwhile are queued as `Held` until `release_hold`.
+pub fn begin_hold() {
+    hold_lock();
+    start_hold(qpc::now());
+    hold_unlock();
+}
+
 fn start_hold(t0: i64) {
     HOLD_ABORTED.store(false, Ordering::Relaxed);
     HOLD_START.store(t0, Ordering::Relaxed);

@@ -1,0 +1,20 @@
+[package]
+name = "sentence"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "WinAutocorrect sentence model: a local LLM takes a second look at the last few words with context on both sides"
+
+[lib]
+name = "sentence"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sent-eval"
+path = "src/bin/sent-eval.rs"
+
+[dependencies]
+engine = { path = "../engine" }   # candidates, gates, lexicon, keyboard costs (never edited from here)
+
+[lints]
+workspace = true

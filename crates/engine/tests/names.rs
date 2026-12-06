@@ -399,3 +399,30 @@ fn english_words_become_their_french_accent_twins_only_in_a_french_context() {
     assert_eq!(decide(&e, "je vais à ", "la"), Decision::Leave);
     assert_eq!(decide(&e, "il a ", "a"), Decision::Leave);
 }
+
+// --- 2026-12-06: names by their capital, contractions --------------------------------------------
+
+#[test]
+fn a_capital_where_no_sentence_starts_is_a_name_at_every_strength() {
+    for level in engine::Strength::ALL {
+        let data = DataSet::load(bin_dir()).expect("fixtures load");
+        let mut e = Engine::new(data, Params::default().with_strength(level));
+        e.on_session_start();
+        assert_eq!(decide(&e, "I think ", "Thorne"), Decision::Leave, "{level:?}");
+        assert_eq!(decide(&e, "we met ", "Mosiac"), Decision::Leave, "{level:?}: a capital mid-sentence is never respelled");
+    }
+}
+
+#[test]
+fn contractions_get_their_apostrophe_in_english_only() {
+    let e = engine();
+    assert_eq!(fixed(&e, "When I type ", "Im"), "I'm");
+    assert_eq!(fixed(&e, "yes ", "im"), "I'm");
+    assert_eq!(fixed(&e, "I ", "dont"), "don't");
+    assert_eq!(fixed(&e, "", "dont"), "Don't", "a sentence start takes its capital");
+    assert_eq!(fixed(&e, "well ", "Thats"), "That's");
+    assert_eq!(decide(&e, "I ", "DONT"), Decision::Leave, "all caps stays");
+    assert_eq!(decide(&e, "je pense que c'est ", "im"), Decision::Leave, "not in French text");
+    let d = decide(&e, "I ", "dont");
+    assert!(matches!(d, Decision::Replace { reason: Reason::Contraction, .. }), "{d:?}");
+}

@@ -1,6 +1,7 @@
 //! The tray icon, drawn in code at any size (WowHelper's `icon.rs` shape, Mosaic's palette):
-//! a near-black rounded square and a bold check mark. One look per state: on (purple accent),
-//! off (grey), paused (dim), incognito (hollow), problem (grey with a red dot).
+//! a rounded square and a bold check mark. One look per state, told apart at 16 px: on (a solid
+//! purple square, white check), off (near-black, grey check), paused (near-black, purple check),
+//! incognito (purple square, hollow white check), problem (near-black, grey check, red dot).
 //! Pure parts (tested): the rendering.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,6 +17,7 @@ const BG: [f32; 3] = [0x16 as f32, 0x16 as f32, 0x16 as f32];
 const ACCENT: [f32; 3] = [0x8b as f32, 0x6f as f32, 0xd4 as f32];
 const GREY: [f32; 3] = [0x70 as f32, 0x70 as f32, 0x70 as f32];
 const RED: [f32; 3] = [0xe0 as f32, 0x55 as f32, 0x55 as f32];
+const WHITE: [f32; 3] = [0xff as f32, 0xff as f32, 0xff as f32];
 
 /// (x0, y0, x1, y1, radius) on a 256 grid.
 type RRect = (f32, f32, f32, f32, f32);
@@ -51,12 +53,13 @@ fn sd_check(p: (f32, f32)) -> f32 {
 
 /// Straight (not premultiplied) RGBA, top-down, `size` x `size`.
 pub fn render_rgba(size: usize, look: Look) -> Vec<u8> {
-    let (colour, alpha, hollow, dot) = match look {
-        Look::On => (ACCENT, 1.0, false, false),
-        Look::Off => (GREY, 1.0, false, false),
-        Look::Paused => (ACCENT, 0.4, false, false),
-        Look::Incognito => (ACCENT, 1.0, true, false),
-        Look::Problem => (GREY, 1.0, false, true),
+    // (square, check, hollow check, red dot)
+    let (bg, colour, hollow, dot) = match look {
+        Look::On => (ACCENT, WHITE, false, false),
+        Look::Off => (BG, GREY, false, false),
+        Look::Paused => (BG, ACCENT, false, false),
+        Look::Incognito => (ACCENT, WHITE, true, false),
+        Look::Problem => (BG, GREY, false, true),
     };
     let scale = 256.0 / size as f32;
     const SS: usize = 4;
@@ -70,13 +73,11 @@ pub fn render_rgba(size: usize, look: Look) -> Vec<u8> {
                     if sd_rrect(p, SQUIRCLE) > 0.0 {
                         continue;
                     }
-                    let mut c = BG;
+                    let mut c = bg;
                     let d = sd_check(p);
                     let in_check = if hollow { d < 0.0 && d > -STROKE * 0.55 } else { d < 0.0 };
                     if in_check {
-                        for j in 0..3 {
-                            c[j] = c[j] * (1.0 - alpha) + colour[j] * alpha;
-                        }
+                        c = colour;
                     }
                     if dot {
                         let (dx, dy) = (p.0 - DOT.0, p.1 - DOT.1);
@@ -112,22 +113,23 @@ mod tests {
     }
 
     #[test]
-    fn corners_clear_background_dark_check_in_the_accent() {
+    fn on_is_a_purple_square_off_is_dark() {
         let s = 64;
         let on = render_rgba(s, Look::On);
         assert_eq!(px(&on, s, 0, 0)[3], 0, "corner transparent");
-        assert_eq!(px(&on, s, 8, 8), [0x16, 0x16, 0x16, 255], "background");
-        // the elbow of the check (112,184 on the 256 grid) is accent-coloured
-        let elbow = px(&on, s, 28, 46);
-        assert_eq!(elbow, [0x8b, 0x6f, 0xd4, 255]);
+        assert_eq!(px(&on, s, 8, 8), [0x8b, 0x6f, 0xd4, 255], "on: the square is the accent");
+        // the elbow of the check (112,184 on the 256 grid)
+        assert_eq!(px(&on, s, 28, 46), [0xff, 0xff, 0xff, 255], "on: a white check");
         let off = render_rgba(s, Look::Off);
-        assert_eq!(px(&off, s, 28, 46), [0x70, 0x70, 0x70, 255]);
+        assert_eq!(px(&off, s, 8, 8), [0x16, 0x16, 0x16, 255], "off: a near-black square");
+        assert_eq!(px(&off, s, 28, 46), [0x70, 0x70, 0x70, 255], "off: a grey check");
         let paused = render_rgba(s, Look::Paused);
-        assert!(px(&paused, s, 28, 46)[2] < 0xd4 && px(&paused, s, 28, 46)[2] > 0x16, "dim");
+        assert_eq!(px(&paused, s, 8, 8), [0x16, 0x16, 0x16, 255]);
+        assert_eq!(px(&paused, s, 28, 46), [0x8b, 0x6f, 0xd4, 255], "paused: a purple check on dark");
         let problem = render_rgba(s, Look::Problem);
         assert_eq!(px(&problem, s, 49, 49), [0xe0, 0x55, 0x55, 255], "the red dot");
         let hollow = render_rgba(s, Look::Incognito);
-        assert_eq!(px(&hollow, s, 28, 46), [0x16, 0x16, 0x16, 255], "the stroke's middle is empty");
+        assert_eq!(px(&hollow, s, 28, 46), [0x8b, 0x6f, 0xd4, 255], "incognito: the stroke's middle shows the square");
         assert_ne!(render_rgba(16, Look::On).len(), 0);
     }
 }

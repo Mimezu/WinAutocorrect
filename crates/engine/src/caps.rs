@@ -22,6 +22,54 @@ pub fn english_i(typed: &str) -> Option<&'static str> {
     })
 }
 
+/// English contractions typed without their apostrophe (im -> I'm, dont -> don't), lowercase in,
+/// lowercase out (except I'm, I've). Only forms that are not words of their own: ill, well, were,
+/// wed, hell, shell, id, its, lets, hows stay out (they need the sentence to decide).
+pub fn contraction(lower: &str) -> Option<&'static str> {
+    Some(match lower {
+        "im" => "I'm",
+        "ive" => "I've",
+        "dont" => "don't",
+        "doesnt" => "doesn't",
+        "didnt" => "didn't",
+        "cant" => "can't",
+        "couldnt" => "couldn't",
+        "shouldnt" => "shouldn't",
+        "wouldnt" => "wouldn't",
+        "wont" => "won't",
+        "mustnt" => "mustn't",
+        "neednt" => "needn't",
+        "isnt" => "isn't",
+        "arent" => "aren't",
+        "wasnt" => "wasn't",
+        "werent" => "weren't",
+        "hasnt" => "hasn't",
+        "havent" => "haven't",
+        "hadnt" => "hadn't",
+        "aint" => "ain't",
+        "youre" => "you're",
+        "youve" => "you've",
+        "youll" => "you'll",
+        "theyre" => "they're",
+        "theyve" => "they've",
+        "theyll" => "they'll",
+        "weve" => "we've",
+        "itll" => "it'll",
+        "thats" => "that's",
+        "whats" => "what's",
+        "wheres" => "where's",
+        "theres" => "there's",
+        "heres" => "here's",
+        "whos" => "who's",
+        "hes" => "he's",
+        "shes" => "she's",
+        "couldve" => "could've",
+        "shouldve" => "should've",
+        "wouldve" => "would've",
+        _ => return None,
+    })
+}
+
 /// The word with its first letter in uppercase (the rest untouched).
 pub fn capitalise(w: &[char]) -> String {
     let mut s = String::with_capacity(w.len() * 2);

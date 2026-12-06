@@ -28,6 +28,8 @@ pub mod app;
 #[cfg(windows)]
 pub mod core;
 #[cfg(windows)]
+pub mod second_look;
+#[cfg(windows)]
 pub mod tray;
 #[cfg(windows)]
 pub mod ui;

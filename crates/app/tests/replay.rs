@@ -347,6 +347,8 @@ impl Sim {
                         let r = self.engine.on_word_typed(&word, Some(stats), Some("Replay"));
                         self.typed_outcomes.push(r);
                     }
+                    // (the sentence model is not in the replay)
+                    Learn::SentenceRevert(_) => {}
                 },
             }
         }

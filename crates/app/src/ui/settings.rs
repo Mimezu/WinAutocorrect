@@ -175,6 +175,9 @@ pub const ROWS: &[Row] = &[
     Row::new(P::General, "Startup", "Start with Windows", "Hidden, in the tray", autostart_ctl).also("login boot run key").resets(|s, d| s.start_with_windows = d.start_with_windows),
     Row::new(P::General, "Tray icon", "Left click", "", tray_click_ctl).also("tray icon click toggle pause settings").resets(|s, d| s.tray_click = d.tray_click),
 
+    Row::new(P::Correction, "What is corrected", "Strength", "Careful leaves more typos; Bold fixes more and may touch a new name", strength_ctl).also("bold aggressive careful cautious balanced level confidence").resets(|s, d| s.strength = d.strength),
+    Row::new(P::Correction, "What is corrected", "Sentence check", "Rereads the last words once the next ones are typed: their / there, it start / starts", sentence_check_ctl).also("grammar context model llm second look agreement that than your you're").resets(|s, d| s.sentence_check = d.sentence_check),
+    Row::new(P::Correction, "What is corrected", "Sentence check in French", "a / à, -er / -é: less sure than in English", sentence_french_ctl).also("français grammaire accord homophone").resets(|s, d| s.sentence_french = d.sentence_french),
     Row::new(P::Correction, "What is corrected", "Typos", "", typos_ctl).also("spelling mistakes").resets(|s, d| s.typos = d.typos),
     Row::new(P::Correction, "What is corrected", "Accents", "é, ç, à: added when missing", accents_ctl).also("diacritics french").resets(|s, d| s.accents = d.accents),
     Row::new(P::Correction, "What is corrected", "Capitals", "Names and casings you use", capitals_ctl).also("uppercase proper names casing").resets(|s, d| s.capitals = d.capitals),
@@ -391,6 +394,28 @@ fn verify_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
 }
 
 const LATER: &str = "Takes effect in a later version";
+
+fn strength_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
+    let on = ed.s.typos;
+    ui.add_enabled_ui(on, |ui| {
+        if let Some(v) = chips(ui, ed.s.strength, &[(engine::Strength::Careful, "Careful"), (engine::Strength::Balanced, "Balanced"), (engine::Strength::Bold, "Bold")]) {
+            ed.s.strength = v;
+        }
+    });
+}
+
+fn sentence_check_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
+    let on = ed.s.typos;
+    ui.add_enabled_ui(on, |ui| switch_row(ui, &mut ed.s.sentence_check));
+    if !crate::second_look::model_installed() {
+        note(ui, "The sentence model is not installed", DIM);
+    }
+}
+
+fn sentence_french_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
+    let on = ed.s.typos && ed.s.sentence_check;
+    ui.add_enabled_ui(on, |ui| switch_row(ui, &mut ed.s.sentence_french));
+}
 
 fn english_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
     if let Some(v) = chips(ui, ed.s.english, &[(EnglishVariant::Canadian, "Canadian"), (EnglishVariant::Us, "US"), (EnglishVariant::Uk, "UK")]) {
@@ -942,7 +967,7 @@ mod tests {
 
     #[test]
     fn every_option_that_resets_goes_back_to_its_default() {
-        let mut s = Settings { enabled: false, start_with_windows: true, tray_click: TrayClick::Pause, incognito: true, typos: false, accents: false, capitals: false, sentence_capitals: false, reverts_to_learn: 4, cross_language_accents: false, uia_verify: false, english: EnglishVariant::Uk, french: false, layout_hint: "azerty".into(), hotkey_toggle: "Ctrl+F9".into(), data_url: "https://x".into(), auto_download_data: false, auto_off_us: 5000, hold_abort_ms: 80, verbose_log: true, ..Default::default() };
+        let mut s = Settings { enabled: false, start_with_windows: true, tray_click: TrayClick::Pause, incognito: true, typos: false, accents: false, capitals: false, sentence_capitals: false, reverts_to_learn: 4, cross_language_accents: false, strength: engine::Strength::Bold, uia_verify: false, english: EnglishVariant::Uk, french: false, layout_hint: "azerty".into(), hotkey_toggle: "Ctrl+F9".into(), data_url: "https://x".into(), auto_download_data: false, auto_off_us: 5000, hold_abort_ms: 80, verbose_log: true, ..Default::default() };
         // what the resets leave alone
         s.rules.push(crate::apps::Rule::exe("notepad.exe", crate::apps::Mode::Off, crate::apps::RuleKind::User));
         s.wow_import_offered = true;

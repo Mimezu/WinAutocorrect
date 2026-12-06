@@ -237,8 +237,13 @@ impl App {
         log!("settings window opened");
     }
 
+    /// winit destroys a dropped window through a message it posts to this thread: the loop must
+    /// turn once more to handle it (`about_to_wait` exits), or the window stays on screen with
+    /// no one answering it (Windows: "not responding", then an AppHang kill). It is hidden first,
+    /// so it is gone from the screen at once whatever happens next.
     fn close(&mut self, el: &ActiveEventLoop) {
         if let Some(w) = self.win.take() {
+            w.window.set_visible(false);
             let size = w.window.inner_size().to_logical::<f32>(w.window.scale_factor());
             settings::remember_size(&self.shared, egui::vec2(size.width, size.height));
             if w.view.pages.words.dirty() {
@@ -249,7 +254,12 @@ impl App {
             log!("settings window closed");
         }
         self.next_repaint = None;
-        el.exit();
+        if self.standalone {
+            el.exit();
+        } else {
+            // (about_to_wait sees no window and exits, after the destroy message)
+            el.set_control_flow(ControlFlow::Poll);
+        }
     }
 
     /// Drain the requests that arrived while the loop runs.
