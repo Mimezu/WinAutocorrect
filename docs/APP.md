@@ -139,7 +139,10 @@ Until a layout's table is learned, an accented letter after a dead key counts as
 
 Looked for, in order: `data\` beside the exe, `%LOCALAPPDATA%\WinAutocorrect\data`, the repo's
 `data\build\bin` (development). Nothing found: the tray says "problem: data missing", the hook
-stays out, and the menu offers **Download data…**.
+stays out, and the menu offers **Download data…**. With `auto_download_data` (on by default) the
+download starts by itself at start-up, with a balloon ("Getting WinAutocorrect ready"); the engine
+loads when it is done. The repo's `data\build\bin` is used only by an exe still inside this repo's
+`target` folder, so a published copy never reads the build machine's paths.
 
 The download (`data.rs`, `sys/http.rs`, `sys/download.rs`): `data_url` (a setting; empty means the
 project's public release, `https://github.com/Mimezu/WinAutocorrect/releases/download/data`) + `/data-manifest.json` = `{ version, files:
@@ -253,7 +256,7 @@ shortcut being recorded takes every key.
 | Names & words | `words.txt` editor (plain text, saved 1 s after the last edit, re-read on focus when hand-edited, "Open in editor") · Learned words (search by word / source / group, source, count, last seen, forget one, remove a group with confirm) · WoW character names (root path, Scan on a worker, the list with counts and checkboxes, All / None, "Add N names"; nothing saved before the click) |
 | Apps | World of Warcraft (Off / Correct via link, the note about the addon, "Install the WoW addon" with its result line, the Autocorrect Forever note when the link reported it; §11) · Per-app rules: yours (Off / Correct chips, remove), the running apps (top-level windows' processes, "Correct here" / "Off here", the default that applies), the defaults by kind (collapsible; Terminals and Code editors have "Enable all" / "Turn off again", one user rule per exe, and a per-app "Enable") |
 | Shortcuts | Turn on or off (Mosaic's recorder: "Press shortcut…", Esc cancels, Delete clears; the registration error under it) · Translate the sentence ("Arrives in M4") · In this window (keycaps) |
-| Privacy & data | Incognito · Forget everything learned (confirm) · Export learned words (`learned-words.txt`, shown in Explorer) · Data folder (Open folder) · Data on disk (the manifest's version, else "development build", and the folder) + Download / check (progress bar, the download's state) · Download address (`data_url`) |
+| Privacy & data | Incognito · Forget everything learned (confirm) · Export learned words (`learned-words.txt`, shown in Explorer) · Data folder (Open folder) · Data on disk (the manifest's version, else "development build", and the folder) + Download / check (progress bar, the download's state) · Download automatically (`auto_download_data`, on: a fresh install fetches the data at start) · Download address (`data_url`) |
 | Advanced | Live (hook installed / callbacks / reinstalls, hook time avg/max/slow, queue now/max, corrections / undone / retyped / words typed since start, send times and holds, field check, WoW link ok / no link / mismatches, probes, memory working set / private, the app in front, uptime; 2 Hz while visible) · Turn off when the hook is slow (0.5-5 ms) · Hold keys at most (20-150 ms) · Verbose log · Log file (Open log) |
 
 ### 10.3 Live apply

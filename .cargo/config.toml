@@ -1,0 +1,4 @@
+# The published exe must run on a PC without the Visual C++ runtime installed:
+# link the C runtime statically (no VCRUNTIME140.dll / api-ms-win-crt-* imports).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

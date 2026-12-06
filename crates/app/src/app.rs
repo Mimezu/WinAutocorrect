@@ -1,8 +1,9 @@
 //! Wiring: the data folder, the settings, the engine's data, the user's files, then the
 //! threads (writer, hook, engine, context, hotkey) and the tray on the main thread. Engine
 //! data is looked for in `data\` beside the exe, then `%LOCALAPPDATA%\WinAutocorrect\data`,
-//! then the repo's `data\build\bin` (development). Missing data makes the tray say "problem"
-//! and the app stays harmless (no hook).
+//! then the repo's `data\build\bin` (an exe still in this repo's `target`). Missing data makes the
+//! tray say "problem", the app stays harmless (no hook) and, unless `auto_download_data` is off,
+//! downloads it.
 //! Doc: docs/APP.md.
 
 use std::path::PathBuf;
@@ -37,8 +38,19 @@ pub fn engine_dir() -> Option<PathBuf> {
         candidates.push(dir.join("data"));
     }
     candidates.push(data_dir().join("data"));
-    candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("data").join("build").join("bin"));
+    if let Some(dev) = dev_data_dir() {
+        candidates.push(dev);
+    }
     candidates.into_iter().find(|d| d.join("lexicon.fst").is_file())
+}
+
+/// The repo's `data\build\bin`, only for an exe built in this repo and still in its `target`
+/// folder: a published copy (or one copied elsewhere) never reads the build machine's paths.
+fn dev_data_dir() -> Option<PathBuf> {
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let repo = repo.canonicalize().ok()?;
+    let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
+    exe.starts_with(repo.join("target")).then(|| repo.join("data").join("build").join("bin"))
 }
 
 /// Load the engine with the user's lists. `Err` says what is missing.
@@ -124,6 +136,14 @@ pub fn run(opts: Options) -> i32 {
     let hook = hook::start(tx.clone());
     core::start(shared.clone(), rx, hook, engine, hkl, table);
     context::start(shared.clone());
+
+    // a fresh install: fetch the engine data by itself (Settings › Privacy & data can turn it off)
+    let missing = shared.status.lock().map(|s| s.data_missing).unwrap_or(false);
+    if missing && settings.auto_download_data {
+        log!("engine data missing: downloading it (auto_download_data)");
+        shared.toast("Getting WinAutocorrect ready", "Downloading its dictionaries (about 31 MB, once). It starts correcting when they are in place.");
+        shared.send(Cmd::DownloadData);
+    }
 
     // first run: the WoW name import is offered once (a balloon), when the game is installed;
     // the settings window offers it too while the flag is unset, and the page always has it

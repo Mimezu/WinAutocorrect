@@ -344,6 +344,8 @@ pub fn run(shared: Arc<Shared>) -> i32 {
         };
         shared.tray_hwnd.store(hwnd.0 as isize, Ordering::Release);
         refresh(hwnd, true);
+        // a toast asked for before the icon existed (first run: data download, WoW import)
+        toast(hwnd);
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             let _ = TranslateMessage(&msg);

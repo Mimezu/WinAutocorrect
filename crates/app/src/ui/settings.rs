@@ -203,6 +203,7 @@ pub const ROWS: &[Row] = &[
     Row::new(P::Privacy, "Learning", "Export learned words", "A plain text file in the data folder", export_ctl).also("save backup text"),
     Row::new(P::Privacy, "Files", "Data folder", "Settings, your lists, the learned words (encrypted), the log", folder_ctl).wide().also("where location explorer open appdata"),
     Row::new(P::Privacy, "Engine data", "Data on disk", "", pages::data_version_ctl).wide().also("version lexicon manifest download check update"),
+    Row::new(P::Privacy, "Engine data", "Download automatically", "When the data is missing at start", auto_download_ctl).also("fresh install first run fetch").resets(|s, d| s.auto_download_data = d.auto_download_data),
     Row::new(P::Privacy, "Engine data", "Download address", "A release's download folder", data_url_ctl).wide().also("url server github").resets(|s, d| s.data_url = d.data_url.clone()),
 
     Row::new(P::Advanced, "Health", "Live", "", pages::health_ctl).whole().also("hook time average max queue depth corrections undos memory stats"),
@@ -486,6 +487,10 @@ fn folder_ctl(_ed: &mut Ed, ui: &mut egui::Ui) {
             crate::sys::window::open_path(&dir);
         }
     });
+}
+
+fn auto_download_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
+    switch_row(ui, &mut ed.s.auto_download_data);
 }
 
 fn data_url_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
@@ -937,7 +942,7 @@ mod tests {
 
     #[test]
     fn every_option_that_resets_goes_back_to_its_default() {
-        let mut s = Settings { enabled: false, start_with_windows: true, tray_click: TrayClick::Pause, incognito: true, typos: false, accents: false, capitals: false, sentence_capitals: false, reverts_to_learn: 4, cross_language_accents: false, uia_verify: false, english: EnglishVariant::Uk, french: false, layout_hint: "azerty".into(), hotkey_toggle: "Ctrl+F9".into(), data_url: "https://x".into(), auto_off_us: 5000, hold_abort_ms: 80, verbose_log: true, ..Default::default() };
+        let mut s = Settings { enabled: false, start_with_windows: true, tray_click: TrayClick::Pause, incognito: true, typos: false, accents: false, capitals: false, sentence_capitals: false, reverts_to_learn: 4, cross_language_accents: false, uia_verify: false, english: EnglishVariant::Uk, french: false, layout_hint: "azerty".into(), hotkey_toggle: "Ctrl+F9".into(), data_url: "https://x".into(), auto_download_data: false, auto_off_us: 5000, hold_abort_ms: 80, verbose_log: true, ..Default::default() };
         // what the resets leave alone
         s.rules.push(crate::apps::Rule::exe("notepad.exe", crate::apps::Mode::Off, crate::apps::RuleKind::User));
         s.wow_import_offered = true;

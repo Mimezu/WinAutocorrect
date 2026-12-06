@@ -107,6 +107,8 @@ pub struct Settings {
     // Engine data
     /// Base URL of the data package (a release's download folder); empty = DEFAULT_DATA_URL.
     pub data_url: String,
+    /// Download the engine data by itself when it is missing at start (a fresh install).
+    pub auto_download_data: bool,
     // Advanced
     /// The hook turns the app off when its p99 stays over this for a minute (microseconds).
     pub auto_off_us: u32,
@@ -153,6 +155,7 @@ impl Default for Settings {
             hotkey_toggle: "Ctrl+Shift+Alt+K".into(),
             hotkey_translate: String::new(),
             data_url: String::new(),
+            auto_download_data: true,
             auto_off_us: 1000,
             hold_abort_ms: 40,
             verbose_log: false,
