@@ -61,6 +61,14 @@ fn disarm(slot: &AtomicUsize) {
 const COALESCE_MS: u32 = 30;
 /// Chromium's tree can be empty for ~100 ms after first contact: one re-query.
 const RETRY_MS: u32 = 120;
+/// A read-only element this soon after a text field in the same window may be a flicker.
+const FLICKER_WINDOW: Duration = Duration::from_secs(3);
+
+/// Whether a read-only Chromium element right after a text field of the same window is
+/// worth a second look before it is believed (the editor re-rendering, not the user leaving).
+fn read_only_flicker(tier: u8, framework: &str, editable_at: Option<(u32, isize, Instant)>, at: (u32, isize), now: Instant) -> bool {
+    tier == 0 && framework == "Chrome" && editable_at.is_some_and(|(p, h, t)| (p, h) == at && now.saturating_duration_since(t) < FLICKER_WINDOW)
+}
 /// Characters read before the caret for the verify step.
 const BEFORE_N: i32 = 200;
 
@@ -117,6 +125,8 @@ struct Ctx {
     focused: Option<(IUIAutomationElement, Classification)>,
     /// pids we already re-queried once after a cold "not a text field".
     retried: Option<(u32, isize)>,
+    /// The last time a text field (tier 1+) was published, and in which (pid, window).
+    editable_at: Option<(u32, isize, Instant)>,
     events: Receiver<u32>,
     last_product_warn: Option<Instant>,
     /// The WoW window of the last tier-3 snapshot (0 = none): the strip is read there only.
@@ -157,7 +167,7 @@ pub fn start(shared: Arc<Shared>) -> u32 {
             if _hooks.is_none() {
                 log!("context: SetWinEventHook failed; focus changes will not be seen");
             }
-            let mut ctx = Ctx { shared, uia, names: HashMap::new(), focused: None, retried: None, events: erx, last_product_warn: None, link_hwnd: 0, grabber: None, link_seen: false, acf_seen: false, pending_verify: None };
+            let mut ctx = Ctx { shared, uia, names: HashMap::new(), focused: None, retried: None, editable_at: None, events: erx, last_product_warn: None, link_hwnd: 0, grabber: None, link_seen: false, acf_seen: false, pending_verify: None };
             ctx.snapshot(false);
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 match msg.message {
@@ -378,6 +388,14 @@ impl Ctx {
         match el {
             Ok(el) => {
                 let class = uia.classify(&el, fetch_ms);
+                if !retry && read_only_flicker(class.tier, &class.framework, self.editable_at, (pid, snap.hwnd), Instant::now()) {
+                    // (a Chromium page moves focus to its read-only document for a moment
+                    // while its editor re-renders (Antigravity, every few keys): keep the text
+                    // field and look again shortly; still there then, it is real)
+                    vlog!("context: {} read-only flicker ({}), looking again in {RETRY_MS} ms", snap.app_key, class.tier_why);
+                    arm(&TIMER_RETRY, RETRY_MS);
+                    return;
+                }
                 snap.tier = class.tier;
                 snap.tier_why = class.tier_why;
                 snap.password = class.password;
@@ -412,6 +430,11 @@ impl Ctx {
     }
 
     fn publish(&mut self, snap: Snapshot, t0: Instant) {
+        if snap.tier >= 1 {
+            self.editable_at = Some((snap.pid, snap.hwnd, Instant::now()));
+        } else if self.editable_at.is_some_and(|(p, h, _)| p != snap.pid || h != snap.hwnd) {
+            self.editable_at = None;
+        }
         if snap.product.is_empty() && !snap.exe.is_empty() && self.last_product_warn.is_none_or(|t| t.elapsed() > Duration::from_secs(600)) {
             self.last_product_warn = Some(Instant::now());
             vlog!("context: no product name for {}", snap.exe);
@@ -419,5 +442,25 @@ impl Ctx {
         vlog!("context: {} tier {} ({}) mode {:?} field {:?}{}{} in {:.1} ms", if snap.app_key.is_empty() { "-" } else { &snap.app_key }, snap.tier, snap.tier_why, snap.mode, snap.field, if snap.unhook { " unhook" } else { "" }, if snap.elevated { " elevated" } else { "" }, t0.elapsed().as_secs_f64() * 1e3);
         *self.shared.snapshot.lock().unwrap_or_else(|e| e.into_inner()) = Arc::new(snap);
         self.shared.send(Cmd::Snapshot);
+    }
+}
+
+#[cfg(test)]
+mod flicker_tests {
+    use super::*;
+
+    #[test]
+    fn a_read_only_chromium_document_right_after_its_text_field_gets_a_second_look() {
+        let t = Instant::now();
+        let seen = Some((7, 42, t));
+        assert!(read_only_flicker(0, "Chrome", seen, (7, 42), t + Duration::from_millis(300)));
+        // a text field is never doubted, nor a non-Chromium app
+        assert!(!read_only_flicker(1, "Chrome", seen, (7, 42), t));
+        assert!(!read_only_flicker(0, "Win32", seen, (7, 42), t));
+        // another window, another process, or long after: believed at once
+        assert!(!read_only_flicker(0, "Chrome", seen, (7, 43), t));
+        assert!(!read_only_flicker(0, "Chrome", seen, (8, 42), t));
+        assert!(!read_only_flicker(0, "Chrome", seen, (7, 42), t + FLICKER_WINDOW));
+        assert!(!read_only_flicker(0, "Chrome", None, (7, 42), t));
     }
 }

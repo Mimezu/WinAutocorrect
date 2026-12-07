@@ -234,16 +234,50 @@ fn below_normal() {
     }
 }
 
-fn want_gpu(dlls: &Path, gpu_mode: GpuMode, in_game: bool) -> bool {
-    has_vulkan_dll(dlls)
-        && match gpu_mode {
-            GpuMode::On => true,
-            GpuMode::Off => false,
-            GpuMode::Auto => !in_game,
-        }
+/// Which model should be in memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Backend {
+    /// None kept (a game in front, the GPU left to it): the CPU model is loaded only when a
+    /// look is asked for.
+    Idle,
+    Cpu,
+    Gpu,
 }
 
-fn load_reviewer(dlls: &Path, model: &Path, use_gpu: bool, french: bool) -> Result<Reviewer<Llama>, String> {
+/// Leaving a game: this long in other windows before the GPU model loads (an alt-tab through
+/// the desktop and back loads nothing).
+const SETTLE_OUT: Duration = Duration::from_secs(2);
+/// A game in front: this long before the GPU model is freed (a quick look at another window
+/// and back keeps it).
+const SETTLE_IN: Duration = Duration::from_secs(30);
+
+fn wanted(vulkan: bool, gpu_mode: GpuMode, in_game: bool) -> Backend {
+    match gpu_mode {
+        GpuMode::On if vulkan => Backend::Gpu,
+        GpuMode::Auto if in_game => Backend::Idle,
+        GpuMode::Auto if vulkan => Backend::Gpu,
+        _ => Backend::Cpu,
+    }
+}
+
+fn settle(to: Backend) -> Duration {
+    if to == Backend::Idle { SETTLE_IN } else { SETTLE_OUT }
+}
+
+/// What to do once `to` has been wanted for its settle time, with `loaded` in memory: None
+/// keeps it; Some(None) frees it; Some(Some(gpu)) loads that backend.
+fn change(loaded: Option<bool>, to: Backend) -> Option<Option<bool>> {
+    match (loaded, to) {
+        // (idle: only the GPU model is given back; a CPU one loaded for a look in the game stays)
+        (Some(true), Backend::Idle) => Some(None),
+        (_, Backend::Idle) => None,
+        (Some(g), b) if g == (b == Backend::Gpu) => None,
+        (_, b) => Some(Some(b == Backend::Gpu)),
+    }
+}
+
+/// The reviewer, and whether it is on the GPU (a failed Vulkan load falls back to the CPU).
+fn load_reviewer(dlls: &Path, model: &Path, use_gpu: bool, french: bool) -> Result<(Reviewer<Llama>, bool), String> {
     let t0 = Instant::now();
     let mut lc = LlamaConfig::new(dlls, model);
     lc.threads = std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(2, 8) as i32).unwrap_or(4);
@@ -261,32 +295,102 @@ fn load_reviewer(dlls: &Path, model: &Path, use_gpu: bool, french: bool) -> Resu
     log!("sentence check: model loaded in {:.0} ms ({backend}, {} threads)", t0.elapsed().as_secs_f64() * 1e3, lc.threads);
     let mut cfg = Config::default();
     cfg.candidates.french = french;
-    Ok(Reviewer::new(lm, cfg))
+    Ok((Reviewer::new(lm, cfg), lc.gpu_layers.is_none()))
+}
+
+/// The model in memory, loaded and freed as the foreground goes in and out of games.
+struct Model {
+    dlls: PathBuf,
+    path: PathBuf,
+    vulkan: bool,
+    /// (the reviewer, on the GPU)
+    loaded: Option<(Reviewer<Llama>, bool)>,
+    /// What is wanted, and since when.
+    want: Backend,
+    since: Instant,
+}
+
+impl Model {
+    fn load(&mut self, gpu: bool, french: bool, why: &str) -> bool {
+        self.loaded = None;
+        match load_reviewer(&self.dlls, &self.path, gpu, french) {
+            Ok((r, gpu)) => {
+                self.loaded = Some((r, gpu));
+                log!("sentence check: on {} ({why})", if gpu { "Vulkan GPU" } else { "CPU" });
+                true
+            }
+            Err(e) => {
+                log!("sentence check: the model did not load: {e}");
+                false
+            }
+        }
+    }
+
+    fn set_want(&mut self, to: Backend) {
+        if to != self.want {
+            self.want = to;
+            self.since = Instant::now();
+        }
+    }
+
+    /// Time left before the wanted backend is applied (None: nothing to change).
+    fn due_in(&self) -> Option<Duration> {
+        change(self.loaded.as_ref().map(|l| l.1), self.want)?;
+        Some(settle(self.want).saturating_sub(self.since.elapsed()))
+    }
+
+    /// Apply the wanted backend once it has settled. False: the model failed to load.
+    fn tick(&mut self, french: bool) -> bool {
+        if self.since.elapsed() < settle(self.want) {
+            return true;
+        }
+        match change(self.loaded.as_ref().map(|l| l.1), self.want) {
+            None => true,
+            Some(None) => {
+                self.loaded = None;
+                log!("sentence check: GPU model freed (game foreground)");
+                true
+            }
+            Some(Some(gpu)) => self.load(gpu, french, "settled"),
+        }
+    }
+
+    /// The reviewer for a look now, loading one if none is in memory (on the CPU in a game).
+    fn get(&mut self, french: bool) -> Option<&mut Reviewer<Llama>> {
+        if self.loaded.is_none() {
+            let gpu = self.want == Backend::Gpu;
+            if !self.load(gpu, french, if self.want == Backend::Idle { "asked in a game" } else { "asked" }) {
+                return None;
+            }
+        }
+        self.loaded.as_mut().map(|l| &mut l.0)
+    }
 }
 
 fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, params: Params, mut french: bool, mut gpu_mode: GpuMode, mut in_game: bool) {
     below_normal();
-    let mut active_gpu = want_gpu(&dlls, gpu_mode, in_game);
-    let mut reviewer = match load_reviewer(&dlls, &model, active_gpu, french) {
-        Ok(r) => r,
-        Err(e) => {
-            log!("sentence check: the model did not load: {e}");
-            return;
-        }
-    };
+    let vulkan = has_vulkan_dll(&dlls);
+    let want = wanted(vulkan, gpu_mode, in_game);
+    let mut m = Model { dlls, path: model, vulkan, loaded: None, want, since: Instant::now() };
+    if want != Backend::Idle && !m.load(want == Backend::Gpu, french, "start") {
+        return;
+    }
     let mut st = State { shared, params, personal: None, reverted: HashSet::new(), engine: None, engine_tried: None, epoch: u64::MAX, upto: 0 };
     let mut last: Option<Request> = None;
     let mut flushed = true;
+    let mut last_at = Instant::now();
     let mut pending_suggest: Option<(SuggestReq, Instant)> = None;
     loop {
+        let flush_left = FLUSH_AFTER.saturating_sub(last_at.elapsed());
         let timeout = match (flushed, &pending_suggest) {
             (_, Some((_, at))) => {
                 let p_left = PREDICT_AFTER.saturating_sub(at.elapsed());
-                if flushed { p_left } else { p_left.min(FLUSH_AFTER) }
+                if flushed { p_left } else { p_left.min(flush_left) }
             }
-            (false, None) => FLUSH_AFTER,
+            (false, None) => flush_left,
             (true, None) => Duration::MAX,
         };
+        let timeout = m.due_in().map_or(timeout, |d| timeout.min(d));
         let first = if timeout == Duration::MAX {
             match rx.recv() {
                 Ok(j) => j,
@@ -296,12 +400,17 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
             match rx.recv_timeout(timeout) {
                 Ok(j) => j,
                 Err(RecvTimeoutError::Timeout) => {
-                    if let Some((req, _)) = pending_suggest.take() {
-                        run_suggest(&st, &mut reviewer, req);
-                    } else if !flushed {
+                    if !m.tick(french) {
+                        return;
+                    }
+                    if let Some((req, _)) = pending_suggest.take_if(|(_, at)| at.elapsed() >= PREDICT_AFTER) {
+                        let Some(reviewer) = m.get(french) else { return };
+                        run_suggest(&st, reviewer, req);
+                    } else if pending_suggest.is_none() && !flushed && last_at.elapsed() >= FLUSH_AFTER {
                         flushed = true;
                         if let Some(r) = &last {
-                            look(&mut st, &mut reviewer, r, true);
+                            let Some(reviewer) = m.get(french) else { return };
+                            look(&mut st, reviewer, r, true);
                         }
                     }
                     continue;
@@ -309,6 +418,7 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         };
+        last_at = Instant::now();
         let mut newest = None;
         for job in std::iter::once(first).chain(rx.try_iter()) {
             match job {
@@ -326,7 +436,9 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
                 }
                 Job::French(on) => {
                     french = on;
-                    reviewer.config_mut().candidates.french = on;
+                    if let Some((r, _)) = &mut m.loaded {
+                        r.config_mut().candidates.french = on;
+                    }
                 }
                 Job::GpuMode(m) => gpu_mode = m,
                 Job::InGame(g) => in_game = g,
@@ -335,26 +447,13 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
                 }
             }
         }
-        let next_gpu = want_gpu(&dlls, gpu_mode, in_game);
-        if next_gpu != active_gpu {
-            drop(reviewer);
-            match load_reviewer(&dlls, &model, next_gpu, french) {
-                Ok(r) => {
-                    reviewer = r;
-                    active_gpu = next_gpu;
-                    log!(
-                        "sentence check: switched to {}",
-                        if next_gpu { "Vulkan GPU" } else if in_game { "CPU (game foreground)" } else { "CPU" }
-                    );
-                }
-                Err(e) => {
-                    log!("sentence check: backend switch failed: {e}");
-                    return;
-                }
-            }
+        m.set_want(wanted(m.vulkan, gpu_mode, in_game));
+        if !m.tick(french) {
+            return;
         }
         if let Some(r) = newest {
-            look(&mut st, &mut reviewer, &r, false);
+            let Some(reviewer) = m.get(french) else { return };
+            look(&mut st, reviewer, &r, false);
             last = Some(r);
             flushed = false;
         }
@@ -495,5 +594,27 @@ mod tests {
         assert_eq!(first, 3);
         assert_eq!(old, " the dog ran");
         assert_eq!(new, " dog ran");
+    }
+
+    #[test]
+    fn a_game_frees_only_the_gpu_and_an_alt_tab_loads_nothing() {
+        use Backend::*;
+        assert_eq!(wanted(true, GpuMode::Auto, false), Gpu);
+        assert_eq!(wanted(true, GpuMode::Auto, true), Idle);
+        assert_eq!(wanted(false, GpuMode::Auto, false), Cpu);
+        assert_eq!(wanted(true, GpuMode::On, true), Gpu);
+        assert_eq!(wanted(true, GpuMode::Off, true), Cpu);
+        // in a game: the GPU model is freed, a CPU one loaded for a look stays, nothing loads
+        assert_eq!(change(Some(true), Idle), Some(None));
+        assert_eq!(change(Some(false), Idle), None);
+        assert_eq!(change(None, Idle), None);
+        // out of it: the right backend loads, the right one is kept
+        assert_eq!(change(None, Gpu), Some(Some(true)));
+        assert_eq!(change(Some(false), Gpu), Some(Some(true)));
+        assert_eq!(change(Some(true), Gpu), None);
+        assert_eq!(change(Some(true), Cpu), Some(Some(false)));
+        // a quick look elsewhere does not free the GPU; a pass through the desktop barely waits
+        assert!(settle(Idle) >= Duration::from_secs(10));
+        assert!(settle(Gpu) <= Duration::from_secs(3));
     }
 }

@@ -428,7 +428,10 @@ Added 2026-12-06 (the Neon pass, reviewed):
   2026-12-06: p50 44 ms, p99 145 ms per asked boundary (was 69 / 179 ms), the same fixes and
   false changes.
 - `second_look_gpu` (settings.json only: Auto, Off, On): Auto runs the model on the Vulkan GPU
-  unless a game is in front, where it reloads on the CPU.
+  unless a game is in front. A game that stays in front 30 s gets the GPU back (the model is
+  freed); nothing loads in the game unless a look is asked for there, then on the CPU. Out of the
+  game, the GPU model loads after 2 s (an alt-tab through the desktop loads nothing). Before
+  2026-12-07 every alt-tab reloaded the model twice (48 times one evening, 0.3–0.8 s each).
 
 The model: `llama.dll` and one `.gguf` in `sentence\` beside the exe or in the data folder;
 an exe still in the repo's `target` uses the M0 bench download (`spikes\bench\dl`, git-ignored).

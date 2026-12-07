@@ -515,6 +515,13 @@ impl Core {
 
     /// Install or uninstall the hook and decide whether keys feed the machine.
     fn apply(&mut self) {
+        let in_game = self.snapshot.kind == RuleKind::Game;
+        if in_game != self.second_in_game {
+            self.second_in_game = in_game;
+            if let Some(h) = &self.second {
+                h.send(crate::second_look::Job::InGame(in_game));
+            }
+        }
         let (on, paused, problem) = {
             let st = self.shared.status.lock().unwrap_or_else(|e| e.into_inner());
             (st.on, st.paused(), st.problem.is_some())
@@ -589,14 +596,7 @@ impl Core {
                     st.paused_until = Some(Instant::now() + Duration::from_millis(ms));
                 }
                 log!("paused for {} s", ms / 1000);
-                let in_game = self.snapshot.kind == RuleKind::Game;
-        if in_game != self.second_in_game {
-            self.second_in_game = in_game;
-            if let Some(h) = &self.second {
-                h.send(crate::second_look::Job::InGame(in_game));
-            }
-        }
-        self.apply();
+                self.apply();
                 self.shared.refresh_tray();
             }
             Cmd::Resume => {
@@ -604,14 +604,7 @@ impl Core {
                     let mut st = self.shared.status.lock().unwrap_or_else(|e| e.into_inner());
                     st.paused_until = None;
                 }
-                let in_game = self.snapshot.kind == RuleKind::Game;
-        if in_game != self.second_in_game {
-            self.second_in_game = in_game;
-            if let Some(h) = &self.second {
-                h.send(crate::second_look::Job::InGame(in_game));
-            }
-        }
-        self.apply();
+                self.apply();
                 self.shared.refresh_tray();
             }
             Cmd::Incognito(on) => {
@@ -647,14 +640,7 @@ impl Core {
             }
             Cmd::SettingsChanged => {
                 self.apply_settings();
-                let in_game = self.snapshot.kind == RuleKind::Game;
-        if in_game != self.second_in_game {
-            self.second_in_game = in_game;
-            if let Some(h) = &self.second {
-                h.send(crate::second_look::Job::InGame(in_game));
-            }
-        }
-        self.apply();
+                self.apply();
                 self.shared.ctx_send(CtxCmd::Refresh);
                 self.shared.refresh_tray();
             }
@@ -690,14 +676,7 @@ impl Core {
                                 st.problem = None;
                             }
                             self.apply_settings();
-                            let in_game = self.snapshot.kind == RuleKind::Game;
-        if in_game != self.second_in_game {
-            self.second_in_game = in_game;
-            if let Some(h) = &self.second {
-                h.send(crate::second_look::Job::InGame(in_game));
-            }
-        }
-        self.apply();
+                            self.apply();
                             self.shared.toast("WinAutocorrect is ready", "The engine data is in place.");
                         }
                         Err(why) => {
@@ -805,13 +784,6 @@ impl Core {
             (false, false) => format!("{hotkey} turns it back on"),
         };
         crate::sys::notice::show(if on { "Autocorrect on" } else { "Autocorrect off" }, &sub, on);
-        let in_game = self.snapshot.kind == RuleKind::Game;
-        if in_game != self.second_in_game {
-            self.second_in_game = in_game;
-            if let Some(h) = &self.second {
-                h.send(crate::second_look::Job::InGame(in_game));
-            }
-        }
         self.apply();
         self.shared.refresh_tray();
     }
@@ -823,13 +795,6 @@ impl Core {
         self.snapshot = snap;
         if self.snapshot.hkl != 0 && self.snapshot.hkl != self.hkl {
             self.switch_layout(self.snapshot.hkl);
-        }
-        let in_game = self.snapshot.kind == RuleKind::Game;
-        if in_game != self.second_in_game {
-            self.second_in_game = in_game;
-            if let Some(h) = &self.second {
-                h.send(crate::second_look::Job::InGame(in_game));
-            }
         }
         self.apply();
         if changed {
@@ -1566,14 +1531,7 @@ impl Core {
         if paused_over {
             self.shared.status.lock().unwrap_or_else(|e| e.into_inner()).paused_until = None;
             log!("pause over");
-            let in_game = self.snapshot.kind == RuleKind::Game;
-        if in_game != self.second_in_game {
-            self.second_in_game = in_game;
-            if let Some(h) = &self.second {
-                h.send(crate::second_look::Job::InGame(in_game));
-            }
-        }
-        self.apply();
+            self.apply();
             self.shared.refresh_tray();
         }
         let second = now / 1000;
@@ -1586,14 +1544,7 @@ impl Core {
                     let mut st = self.shared.status.lock().unwrap_or_else(|e| e.into_inner());
                     st.problem = Some(why.clone());
                 }
-                let in_game = self.snapshot.kind == RuleKind::Game;
-        if in_game != self.second_in_game {
-            self.second_in_game = in_game;
-            if let Some(h) = &self.second {
-                h.send(crate::second_look::Job::InGame(in_game));
-            }
-        }
-        self.apply();
+                self.apply();
                 self.shared.toast("WinAutocorrect is off", &why);
                 self.shared.refresh_tray();
                 self.health = Health::new();
@@ -1637,14 +1588,7 @@ impl Core {
             let mut st = self.shared.status.lock().unwrap_or_else(|e| e.into_inner());
             st.problem = Some("the keyboard hook could not be reinstalled".into());
             drop(st);
-            let in_game = self.snapshot.kind == RuleKind::Game;
-        if in_game != self.second_in_game {
-            self.second_in_game = in_game;
-            if let Some(h) = &self.second {
-                h.send(crate::second_look::Job::InGame(in_game));
-            }
-        }
-        self.apply();
+            self.apply();
             self.shared.refresh_tray();
         }
     }
