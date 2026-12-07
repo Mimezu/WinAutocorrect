@@ -3,7 +3,10 @@
 //! `%LOCALAPPDATA%\WinAutocorrect\data` (resumed with a `Range` request when a part is
 //! already there), decompress `.zst` assets, verify the SHA-256, rename atomically. Progress
 //! goes to `Shared::download` and the tray tooltip; `Cmd::DataReady` tells the engine thread
-//! to load the engine when everything is in place, no restart needed.
+//! to load the engine when everything is in place, no restart needed. Then, when wanted, the
+//! sentence model the same way (`sentence-manifest.json` of the same release, into
+//! `%LOCALAPPDATA%\WinAutocorrect\sentence`, about 620 MB); `Cmd::ModelReady` starts the
+//! second look. Correcting starts as soon as the dictionaries are in, before the model.
 //! Doc: docs/APP.md "Engine data".
 
 use std::path::{Path, PathBuf};
@@ -47,7 +50,7 @@ impl Progress {
                 let mb = |b: u64| b as f64 / 1_048_576.0;
                 Some(if self.total > 0 { format!("Downloading {} ({:.1} / {:.1} MB, file {}/{})", self.file, mb(self.done), mb(self.total), self.files_done + 1, self.files_total) } else { format!("Downloading {} (file {}/{})", self.file, self.files_done + 1, self.files_total) })
             }
-            State::Done => Some("Data downloaded".into()),
+            State::Done => Some("Download complete".into()),
             State::Failed(e) => Some(format!("Download failed: {e}")),
         }
     }
@@ -60,26 +63,51 @@ pub fn target_dir() -> PathBuf {
     data_dir().join("data")
 }
 
-/// Start the download (one at a time), from `data_url` or the project's release.
-pub fn start(shared: Arc<Shared>) {
+/// The folder the sentence model download fills (`second_look::model_files_for` looks there).
+pub fn model_dir() -> PathBuf {
+    data_dir().join("sentence")
+}
+
+/// The sentence check is on and its model is nowhere to be found.
+pub fn model_wanted(s: &crate::settings::Settings) -> bool {
+    s.sentence_check && s.typos && crate::second_look::model_files_for(s.second_look_gpu).is_none()
+}
+
+/// Start the download (one at a time), from `data_url` or the project's release: the
+/// dictionaries when `data`, then the sentence model when `model`.
+pub fn start(shared: Arc<Shared>, data: bool, model: bool) {
     let url = shared.settings.lock().map(|s| s.effective_data_url()).unwrap_or_else(|_| crate::settings::DEFAULT_DATA_URL.to_string());
-    if RUNNING.swap(true, Ordering::AcqRel) {
+    if !(data || model) || RUNNING.swap(true, Ordering::AcqRel) {
         return;
     }
     std::thread::Builder::new()
         .name("download".into())
         .spawn(move || {
-            let r = run(&shared, &url);
-            RUNNING.store(false, Ordering::Release);
-            match r {
-                Ok(()) => {
-                    log!("download: complete");
-                    set(&shared, |p| p.state = State::Done);
-                    shared.send(Cmd::DataReady);
+            let mut failed = None;
+            if data {
+                match run(&shared, &url, data::MANIFEST_NAME, &target_dir()) {
+                    Ok(()) => {
+                        log!("download: dictionaries complete");
+                        shared.send(Cmd::DataReady);
+                    }
+                    Err(e) => failed = Some(("Download failed", e)),
                 }
-                Err(e) => {
+            }
+            if model && failed.is_none() {
+                match run(&shared, &url, data::SENTENCE_MANIFEST_NAME, &model_dir()) {
+                    Ok(()) => {
+                        log!("download: sentence model complete");
+                        shared.send(Cmd::ModelReady);
+                    }
+                    Err(e) => failed = Some(("Sentence model download failed", e)),
+                }
+            }
+            RUNNING.store(false, Ordering::Release);
+            match failed {
+                None => set(&shared, |p| p.state = State::Done),
+                Some((title, e)) => {
                     log!("download failed: {e}");
-                    shared.toast("Download failed", &e);
+                    shared.toast(title, &format!("{e}. It resumes at the next start, or from the tray's Download data…"));
                     set(&shared, |p| p.state = State::Failed(e));
                 }
             }
@@ -89,12 +117,18 @@ pub fn start(shared: Arc<Shared>) {
 }
 
 /// `--download-data`: the same download on this thread, without the tray (scripted installs,
-/// tests). Returns the folder it filled.
+/// tests): the dictionaries, then the sentence model when wanted. Returns the folder it filled.
 pub fn run_blocking() -> Result<PathBuf, String> {
     let shared = Arc::new(Shared::new(crate::settings::Settings::load()));
-    let url = shared.settings.lock().map(|s| s.effective_data_url()).unwrap_or_else(|_| crate::settings::DEFAULT_DATA_URL.to_string());
+    let (url, model) = {
+        let s = shared.settings.lock().unwrap_or_else(|e| e.into_inner());
+        (s.effective_data_url(), model_wanted(&s))
+    };
     log!("download: from {url}");
-    run(&shared, &url)?;
+    run(&shared, &url, data::MANIFEST_NAME, &target_dir())?;
+    if model {
+        run(&shared, &url, data::SENTENCE_MANIFEST_NAME, &model_dir())?;
+    }
     Ok(target_dir())
 }
 
@@ -103,18 +137,17 @@ fn set(shared: &Shared, f: impl FnOnce(&mut Progress)) {
     f(&mut p);
 }
 
-fn run(shared: &Arc<Shared>, base: &str) -> Result<(), String> {
-    set(shared, |p| *p = Progress { state: State::Running, file: data::MANIFEST_NAME.into(), ..Default::default() });
+fn run(shared: &Arc<Shared>, base: &str, manifest_name: &str, dir: &Path) -> Result<(), String> {
+    set(shared, |p| *p = Progress { state: State::Running, file: manifest_name.into(), ..Default::default() });
     shared.refresh_tray();
-    let r = http::get(&format!("{base}/{}", data::MANIFEST_NAME), &[], 30_000)?;
+    let r = http::get(&format!("{base}/{manifest_name}"), &[], 30_000)?;
     if !r.ok() {
-        return Err(format!("manifest: {}", r.error()));
+        return Err(format!("{manifest_name}: {}", r.error()));
     }
     let manifest = Manifest::from_json(&r.text())?;
-    let dir = target_dir();
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let needed: Vec<_> = manifest.needed(&dir).into_iter().cloned().collect();
-    log!("download: data {} , {} of {} files needed ({:.1} MB)", manifest.version, needed.len(), manifest.files.len(), needed.iter().map(|f| f.transfer_bytes()).sum::<u64>() as f64 / 1_048_576.0);
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let needed: Vec<_> = manifest.needed(dir).into_iter().cloned().collect();
+    log!("download: {manifest_name} {}, {} of {} files needed ({:.1} MB)", manifest.version, needed.len(), manifest.files.len(), needed.iter().map(|f| f.transfer_bytes()).sum::<u64>() as f64 / 1_048_576.0);
     let n = needed.len();
     for (i, f) in needed.iter().enumerate() {
         set(shared, |p| {
@@ -125,10 +158,10 @@ fn run(shared: &Arc<Shared>, base: &str) -> Result<(), String> {
             p.files_total = n;
         });
         shared.refresh_tray();
-        fetch_one(shared, base, &dir, f)?;
+        fetch_one(shared, base, dir, f)?;
     }
     // the manifest itself, for the record
-    let _ = crate::settings::atomic_write(&dir.join(data::MANIFEST_NAME), manifest.to_json().as_bytes());
+    let _ = crate::settings::atomic_write(&dir.join(manifest_name), manifest.to_json().as_bytes());
     set(shared, |p| {
         p.files_done = n;
         p.done = p.total;

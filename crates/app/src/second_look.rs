@@ -140,10 +140,46 @@ pub fn model_files() -> Option<(PathBuf, PathBuf)> {
     model_files_for(GpuMode::Auto)
 }
 
-/// `model_files()` found something (looked once: the settings window asks every frame).
+/// `model_files()` found something (the settings window asks every frame: found stays found,
+/// missing is looked at again every 5 s, so a finished download shows).
 pub fn model_installed() -> bool {
-    static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *FOUND.get_or_init(|| model_files().is_some())
+    static SEEN: std::sync::Mutex<(bool, Option<Instant>)> = std::sync::Mutex::new((false, None));
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if !seen.0 && seen.1.is_none_or(|t| t.elapsed() >= Duration::from_secs(5)) {
+        *seen = (model_files().is_some(), Some(Instant::now()));
+    }
+    seen.0
+}
+
+/// `--check-sentence`: find the model, load it the way the app would, predict one next word.
+/// The line says where it is, on what backend, and how long it took.
+pub fn check(gpu: GpuMode) -> Result<String, String> {
+    let (dlls, model) = model_files_for(gpu).ok_or("the sentence model is not installed (sentence\\ beside the exe or in the data folder)")?;
+    let vulkan = has_vulkan_dll(&dlls);
+    let t0 = Instant::now();
+    let (mut r, on_gpu) = load_reviewer(&dlls, &model, wanted(vulkan, gpu, false) == Backend::Gpu, false)?;
+    let load_ms = t0.elapsed().as_secs_f64() * 1e3;
+    let t1 = Instant::now();
+    let words = r.predict_next("I would like to thank you for your ", 0.0, 2, 3);
+    Ok(format!(
+        "sentence model OK: {} on {} (loaded in {load_ms:.0} ms, a prediction in {:.0} ms, {} words; C++ runtime {})",
+        dlls.display(),
+        if on_gpu { "Vulkan GPU" } else { "CPU" },
+        t1.elapsed().as_secs_f64() * 1e3,
+        words.len(),
+        module_path("msvcp140.dll").unwrap_or_else(|| "not loaded".into())
+    ))
+}
+
+/// Where a loaded DLL came from (`--check-sentence`: the bundled C++ runtime, or the system's).
+fn module_path(name: &str) -> Option<String> {
+    use windows::Win32::System::LibraryLoader::{GetModuleFileNameW, GetModuleHandleW};
+    use windows::core::PCWSTR;
+    let w: Vec<u16> = name.encode_utf16().chain([0]).collect();
+    let h = unsafe { GetModuleHandleW(PCWSTR(w.as_ptr())) }.ok()?;
+    let mut buf = [0u16; 512];
+    let n = unsafe { GetModuleFileNameW(Some(h), &mut buf) } as usize;
+    (n > 0).then(|| String::from_utf16_lossy(&buf[..n]))
 }
 
 /// Start the thread (it loads the model by itself). None when the model files are missing.

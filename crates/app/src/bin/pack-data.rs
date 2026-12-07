@@ -4,7 +4,10 @@
 //! point the app's `data_url` setting at the release's download folder.
 //!
 //!   pack-data [--bin DIR] [--licenses DIR] [--out DIR] [--version V] [--no-zst]
+//!   pack-data --sentence DIR [--out DIR] [--version V]
 //!   defaults: data/build/bin, data/licenses, target/data-package, today's date (UTC)
+//! `--sentence DIR`: the sentence model's package instead (`sentence-manifest.json`, every file
+//! of DIR: llama.dll and its DLLs, the .gguf, their licenses), into the same release.
 //! Doc: docs/APP.md "Engine data".
 
 use std::path::PathBuf;
@@ -18,6 +21,7 @@ fn main() {
     let mut out = PathBuf::from("target/data-package");
     let mut version: Option<String> = None;
     let mut compress = true;
+    let mut sentence: Option<PathBuf> = None;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--bin" => bin = PathBuf::from(args.next().unwrap_or_default()),
@@ -25,8 +29,9 @@ fn main() {
             "--out" => out = PathBuf::from(args.next().unwrap_or_default()),
             "--version" => version = args.next(),
             "--no-zst" => compress = false,
+            "--sentence" => sentence = args.next().map(PathBuf::from),
             "-h" | "--help" => {
-                println!("pack-data [--bin DIR] [--licenses DIR] [--out DIR] [--version V] [--no-zst]");
+                println!("pack-data [--bin DIR] [--licenses DIR] [--out DIR] [--version V] [--no-zst] | --sentence DIR");
                 return;
             }
             _ => {
@@ -40,7 +45,11 @@ fn main() {
         let (y, m, d) = winautocorrect::log::utc_civil(secs as i64);
         format!("{y:04}-{m:02}-{d:02}")
     });
-    let files = match data::package(&bin, &licenses) {
+    let (files, manifest_name) = match &sentence {
+        Some(dir) => (data::sentence_package(dir), data::SENTENCE_MANIFEST_NAME),
+        None => (data::package(&bin, &licenses), data::MANIFEST_NAME),
+    };
+    let files = match files {
         Ok(f) => f,
         Err(e) => {
             eprintln!("pack-data: {e}");
@@ -48,7 +57,7 @@ fn main() {
         }
     };
     let t0 = std::time::Instant::now();
-    match data::pack(&files, &version, compress, &out) {
+    match data::pack(&files, &version, compress, &out, manifest_name) {
         Ok(m) => {
             let mut plain = 0u64;
             let mut packed = 0u64;

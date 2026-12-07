@@ -420,7 +420,7 @@ fn sentence_check_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
     let on = ed.s.typos;
     ui.add_enabled_ui(on, |ui| switch_row(ui, &mut ed.s.sentence_check));
     if !crate::second_look::model_installed() {
-        note(ui, "The sentence model is not installed", DIM);
+        note(ui, "The sentence model is not installed yet: it downloads by itself (about 620 MB), or from the tray's Download data…", DIM);
     }
 }
 

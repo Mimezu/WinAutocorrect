@@ -6,19 +6,23 @@
 //!   WinAutocorrect.exe --toggle        turn the running one on or off
 //!   WinAutocorrect.exe --settings      open the running one's settings window
 //!   WinAutocorrect.exe --settings-only [PAGE]  the settings window alone: no hook, tray or hotkey
+//!   WinAutocorrect.exe --download-data download the dictionaries (and the sentence model) and exit
+//!   WinAutocorrect.exe --check-sentence load the sentence model once and say how it went
 //!   WinAutocorrect.exe --verbose       log every decision's timing (never the text)
 //!   WinAutocorrect.exe --help
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-const USAGE: &str = "WinAutocorrect [--tray] [--quit] [--toggle] [--settings] [--settings-only [PAGE]] [--download-data] [--verbose] [--help]
+const USAGE: &str = "WinAutocorrect [--tray] [--quit] [--toggle] [--settings] [--settings-only [PAGE]] [--download-data] [--check-sentence] [--verbose] [--help]
   --tray           start hidden (what the Run key uses)
   --quit           quit the running instance
   --toggle         turn the running instance on or off
   --settings       open the running instance's settings window
   --settings-only  the settings window alone, no hook / tray / hotkey (PAGE: general, correction,
                    languages, words, apps, shortcuts, privacy, advanced)
-  --download-data  download the engine data (data_url, or this project's release) and exit
+  --download-data  download the engine data (data_url, or this project's release), then the
+                   sentence model when the sentence check is on and it is missing, and exit
+  --check-sentence load the sentence model once, predict a word, say where and how fast, exit
   --verbose        log timings of every decision (never the text typed)
 ";
 
@@ -61,6 +65,23 @@ fn main() {
             }
             Err(e) => {
                 eprintln!("download failed: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+    if has("--check-sentence") {
+        attach_console();
+        log::init(verbose, false);
+        let gpu = winautocorrect::settings::Settings::load().second_look_gpu;
+        match winautocorrect::second_look::check(gpu) {
+            Ok(line) => {
+                log!("{line}");
+                eprintln!("{line}");
+                std::process::exit(0);
+            }
+            Err(e) => {
+                log!("--check-sentence: {e}");
+                eprintln!("{e}");
                 std::process::exit(1);
             }
         }

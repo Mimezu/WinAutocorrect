@@ -183,6 +183,30 @@ writes the manifest and the assets (zstd level 19: 87.9 MB → 30.7 MB, 20 s) in
 (`gh release upload data target/data-package/* --clobber`); a fork can point `data_url` at its own
 release (`https://github.com/<user>/<repo>/releases/download/<tag>`).
 
+**The sentence model** (since 0.2.0, 2026-12-07) comes the same way, from the same release:
+`sentence-manifest.json` lists llama.cpp b12774's `llama.dll`, `ggml*.dll` (Vulkan and every CPU
+variant: ggml picks one at run time), `libomp.dll`, the Visual C++ runtime (`msvcp140.dll`,
+`vcruntime140.dll`, `vcruntime140_1.dll`: app-local, so a PC without the VC++ Redistributable
+works; `LOAD_WITH_ALTERED_SEARCH_PATH` makes `llama.dll` take them from its own folder), the
+`.gguf` and the licenses, 26 files, 680 MB, 623 MB to transfer (the model is not worth
+compressing: `pack` keeps an asset plain unless zstd saves a tenth). They go to
+`%LOCALAPPDATA%\WinAutocorrect\sentence`, which `second_look::model_files_for` already searches;
+`llama.dll` is the manifest's last file, so a cut download never looks complete. The download
+runs after the dictionaries (correcting starts first), at start-up when the data is missing, or
+alone when only the model is (sentence check on, `auto_download_data` on, not a dev build).
+`Cmd::ModelReady` starts the second look without a restart. `--check-sentence` loads it once and
+prints where, on which backend, how fast, and which `msvcp140.dll` was used.
+
+Tested 2026-12-07 as a fresh install (a copy of the exe outside the repo, an empty
+`WINAUTOCORRECT_DATA`, the package served on 127.0.0.1): the tray app downloaded the dictionaries
+(23.5 MB), started correcting 0.75 s after start, then the model (623.1 MB), and the second look
+loaded on Vulkan 7.7 s after start; `--check-sentence` showed the bundled `MSVCP140.dll` and the
+CPU path (`second_look_gpu: Off`) worked too.
+
+Making it: `python tools/release/stage_sentence.py` lays out `target\sentence-stage`, then
+`pack-data --sentence target\sentence-stage` adds its manifest and assets to
+`target\data-package`.
+
 ## 6. Flags
 
 ```
@@ -192,7 +216,8 @@ WinAutocorrect.exe --quit                 quit the running one
 WinAutocorrect.exe --toggle               turn the running one on or off
 WinAutocorrect.exe --settings             open the running one's settings window
 WinAutocorrect.exe --settings-only [PAGE] the settings window alone (§10.6): no hook, tray or hotkey
-WinAutocorrect.exe --download-data        download the engine data in the console and exit (§5)
+WinAutocorrect.exe --download-data        download the engine data (then the sentence model) and exit (§5)
+WinAutocorrect.exe --check-sentence       load the sentence model once, say where and how fast (§5)
 WinAutocorrect.exe --verbose              per-decision timings in the log (never the text)
 ```
 

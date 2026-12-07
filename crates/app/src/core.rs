@@ -55,6 +55,10 @@ pub enum Cmd {
     DownloadData,
     /// The download finished: load the engine if it is still missing.
     DataReady,
+    /// Download the sentence model alone (the dictionaries are in place).
+    DownloadModel,
+    /// The sentence model download finished: start the second look.
+    ModelReady,
     /// Save and stop; the ack is sent when done.
     Quit(Sender<()>),
     // --- the settings window (step 2) ---
@@ -663,7 +667,19 @@ impl Core {
                     self.machine.set_layout(layout::engine_layout(hkl, &self.table));
                 }
             }
-            Cmd::DownloadData => crate::sys::download::start(self.shared.clone()),
+            Cmd::DownloadData => {
+                let model = crate::sys::download::model_wanted(&self.shared.settings.lock().unwrap_or_else(|e| e.into_inner()));
+                crate::sys::download::start(self.shared.clone(), true, model);
+            }
+            Cmd::DownloadModel => crate::sys::download::start(self.shared.clone(), false, true),
+            Cmd::ModelReady => {
+                if self.second.is_none() {
+                    self.apply_settings();
+                    if self.second.is_some() {
+                        self.shared.toast("Sentence check ready", "The sentence model is in place: it now re-reads words with what follows them.");
+                    }
+                }
+            }
             Cmd::DataReady => {
                 if self.engine.is_none() {
                     let settings = self.shared.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();

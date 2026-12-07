@@ -1,0 +1,17 @@
+WinAutocorrect sentence model package
+=====================================
+
+This folder holds the parts of WinAutocorrect's "second look" (the sentence check).
+None of them was modified.
+
+- Qwen3-0.6B-Q8_0.gguf: Qwen3-0.6B by the Qwen team (Alibaba Cloud), from the
+  Hugging Face repository Qwen/Qwen3-0.6B-GGUF. License: Apache License 2.0
+  (https://www.apache.org/licenses/LICENSE-2.0; the text is also in the data
+  folder as licenses/Apache-2.0.txt).
+- llama.dll, ggml*.dll: llama.cpp build b12774 (ggml-org/llama.cpp release
+  assets llama-b12774-bin-win-vulkan-x64.zip). License: MIT, LICENSE-llama.cpp.txt.
+- libomp.dll: LLVM OpenMP runtime, shipped with that llama.cpp build.
+  License: LICENSE-LLVM-OpenMP.
+- msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll: Microsoft Visual C++
+  runtime (redistributable files of Visual Studio 2022, app-local copies so the
+  DLLs above load on a PC without the Visual C++ Redistributable).

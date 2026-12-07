@@ -148,10 +148,15 @@ pub fn run(opts: Options) -> i32 {
 
     // a fresh install: fetch the engine data by itself (Settings › Privacy & data can turn it off)
     let missing = shared.status.lock().map(|s| s.data_missing).unwrap_or(false);
+    // (then the sentence model, about 620 MB, in the background: corrections start before it)
+    let model = crate::sys::download::model_wanted(&settings);
     if missing && settings.auto_download_data {
         log!("engine data missing: downloading it (auto_download_data)");
-        shared.toast("Getting WinAutocorrect ready", "Downloading its dictionaries (about 31 MB, once). It starts correcting when they are in place.");
+        shared.toast("Getting WinAutocorrect ready", if model { "Downloading its dictionaries (about 24 MB, once): it starts correcting when they are in place. The sentence model (about 620 MB) follows in the background." } else { "Downloading its dictionaries (about 24 MB, once). It starts correcting when they are in place." });
         shared.send(Cmd::DownloadData);
+    } else if model && settings.auto_download_data && dev_repo().is_none() {
+        log!("sentence model missing: downloading it (auto_download_data)");
+        shared.send(Cmd::DownloadModel);
     }
 
     // first run: the WoW name import is offered once (a balloon), when the game is installed;

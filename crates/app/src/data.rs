@@ -13,6 +13,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 pub const MANIFEST_NAME: &str = "data-manifest.json";
+/// The sentence model's package (llama.dll and its DLLs, the `.gguf`, their licenses), served
+/// from the same release and downloaded into `sentence\` of the data folder.
+pub const SENTENCE_MANIFEST_NAME: &str = "sentence-manifest.json";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileEntry {
@@ -107,25 +110,38 @@ pub fn package(bin_dir: &Path, licenses_dir: &Path) -> std::io::Result<Vec<(Stri
     Ok(out)
 }
 
-/// Write the package into `out_dir`: each file as its asset (compressed when `compress`),
-/// and the manifest. Returns the manifest.
-pub fn pack(files: &[(String, PathBuf)], version: &str, compress: bool, out_dir: &Path) -> std::io::Result<Manifest> {
+/// The sentence package: every file of `dir` (flat), `llama.dll` last, so a download cut short
+/// never leaves a folder that looks complete (`second_look::model_files_in` needs `llama.dll`).
+pub fn sentence_package(dir: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
+    let mut files: Vec<(String, PathBuf)> = std::fs::read_dir(dir)?.flatten().map(|e| e.path()).filter(|p| p.is_file()).filter_map(|p| Some((p.file_name()?.to_str()?.to_string(), p))).collect();
+    if !files.iter().any(|(n, _)| n.eq_ignore_ascii_case("llama.dll")) || !files.iter().any(|(n, _)| n.to_ascii_lowercase().ends_with(".gguf")) {
+        return Err(std::io::Error::new(std::io::ErrorKind::NotFound, format!("{} needs llama.dll and a .gguf", dir.display())));
+    }
+    files.sort_by_key(|(n, _)| (n.eq_ignore_ascii_case("llama.dll"), n.to_ascii_lowercase()));
+    Ok(files)
+}
+
+/// Write the package into `out_dir`: each file as its asset (compressed when `compress` and it
+/// saves a tenth or more; large files at a quick level), and the manifest `manifest_name`.
+pub fn pack(files: &[(String, PathBuf)], version: &str, compress: bool, out_dir: &Path, manifest_name: &str) -> std::io::Result<Manifest> {
     std::fs::create_dir_all(out_dir)?;
     let mut m = Manifest { version: version.to_string(), files: vec![] };
     for (name, src) in files {
         let bytes = std::fs::read(src)?;
         let mut entry = FileEntry { name: name.clone(), bytes: bytes.len() as u64, sha256: hex(&sha256(&bytes)), zst_bytes: None };
-        let data = if compress {
-            let z = zstd::encode_all(&bytes[..], 19)?;
-            entry.zst_bytes = Some(z.len() as u64);
-            z
-        } else {
-            bytes
-        };
-        crate::settings::atomic_write(&out_dir.join(entry.asset_name()), &data)?;
+        let mut data = None;
+        if compress {
+            let level = if bytes.len() > 64 << 20 { 3 } else { 19 };
+            let z = zstd::encode_all(&bytes[..], level)?;
+            if z.len() as u64 * 10 <= bytes.len() as u64 * 9 {
+                entry.zst_bytes = Some(z.len() as u64);
+                data = Some(z);
+            }
+        }
+        crate::settings::atomic_write(&out_dir.join(entry.asset_name()), data.as_deref().unwrap_or(&bytes))?;
         m.files.push(entry);
     }
-    crate::settings::atomic_write(&out_dir.join(MANIFEST_NAME), m.to_json().as_bytes())?;
+    crate::settings::atomic_write(&out_dir.join(manifest_name), m.to_json().as_bytes())?;
     Ok(m)
 }
 
@@ -332,7 +348,7 @@ mod tests {
         assert_eq!(files.len(), bin_files().len() + 1);
         assert_eq!(files.last().unwrap().0, "licenses/SCOWL.txt");
         let out = root.join("out");
-        let m = pack(&files, "test", true, &out).unwrap();
+        let m = pack(&files, "test", true, &out, MANIFEST_NAME).unwrap();
         assert!(out.join(MANIFEST_NAME).is_file());
         for f in &m.files {
             let asset = out.join(f.asset_name());
@@ -344,11 +360,37 @@ mod tests {
             assert_eq!(std::fs::metadata(&plain).unwrap().len(), f.bytes);
             assert_eq!(sha256_file(&plain).unwrap(), f.sha256);
         }
-        let m2 = pack(&files, "plain", false, &root.join("out2")).unwrap();
+        let m2 = pack(&files, "plain", false, &root.join("out2"), MANIFEST_NAME).unwrap();
         assert!(m2.files.iter().all(|f| f.zst_bytes.is_none()));
         assert!(root.join("out2").join("licenses-SCOWL.txt").is_file());
         // a plain package verifies in place as a data folder would, once laid out
         assert!(bin_files().iter().all(|n| matches(&bin, m2.files.iter().find(|f| f.name == *n).unwrap())));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_sentence_package_puts_llama_last_and_keeps_random_bytes_plain() {
+        let root = crate::settings::data_dir().join("pack-sentence-test");
+        let _ = std::fs::remove_dir_all(&root);
+        let src = root.join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        assert!(sentence_package(&src).is_err(), "an empty folder is no package");
+        std::fs::write(src.join("llama.dll"), "dll ".repeat(100)).unwrap();
+        std::fs::write(src.join("ggml.dll"), "dll ".repeat(100)).unwrap();
+        // (a quantised model hardly compresses: random bytes stand in for it)
+        let mut x = 0x2545_f491_4f6c_dd1du64;
+        let noise: Vec<u8> = (0..4096).map(|_| { x ^= x << 13; x ^= x >> 7; x ^= x << 17; x as u8 }).collect();
+        std::fs::write(src.join("Model-Q8_0.gguf"), &noise).unwrap();
+        let files = sentence_package(&src).unwrap();
+        let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names, ["ggml.dll", "Model-Q8_0.gguf", "llama.dll"]);
+        let out = root.join("out");
+        let m = pack(&files, "s", true, &out, SENTENCE_MANIFEST_NAME).unwrap();
+        assert!(out.join(SENTENCE_MANIFEST_NAME).is_file());
+        let gguf = m.files.iter().find(|f| f.name.ends_with(".gguf")).unwrap();
+        assert_eq!(gguf.zst_bytes, None, "not worth compressing");
+        assert!(out.join("Model-Q8_0.gguf").is_file());
+        assert!(m.files.iter().find(|f| f.name == "llama.dll").unwrap().zst_bytes.is_some());
         let _ = std::fs::remove_dir_all(&root);
     }
 }
