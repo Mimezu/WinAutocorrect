@@ -28,6 +28,7 @@ pub mod confusion;
 pub mod family;
 pub mod inject;
 pub mod llm;
+pub mod numcue;
 pub mod review;
 pub mod words;
 

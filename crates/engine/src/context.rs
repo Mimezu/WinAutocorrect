@@ -66,6 +66,10 @@ pub struct Context<'a> {
     pub app: Option<&'a str>,
     /// A prior P(French) for this window, if the app has one (per-app history); else from the layout.
     pub p_fr_prior: Option<f32>,
+    /// What was typed after the word, when the word is decided again once the next word is
+    /// done (read-ahead); empty at the word's own boundary. Its first word weighs in on every
+    /// candidate: `htis morning` is "this morning".
+    pub after: &'a str,
 }
 
 impl<'a> Context<'a> {
@@ -82,6 +86,7 @@ impl<'a> Context<'a> {
             window_words: None,
             app: None,
             p_fr_prior: None,
+            after: "",
         }
     }
 }
@@ -122,6 +127,12 @@ pub enum Reason {
     MissingSpace,
     /// a contraction typed without its apostrophe (dont -> don't)
     Contraction,
+    /// a French participle after its auxiliary (il a mange -> mangé)
+    Participle,
+    /// a French infinitive after a verb that takes one (je veux passé -> passer)
+    Infinitive,
+    /// a known word one slip from the word both its neighbours want (thee food -> the)
+    RealWord,
 }
 
 /// The engine's answer at a word boundary.

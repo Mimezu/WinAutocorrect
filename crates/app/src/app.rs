@@ -108,6 +108,13 @@ pub fn run(opts: Options) -> i32 {
     let (tx, rx) = std::sync::mpsc::channel();
     shared.set_tx(tx.clone());
 
+    // an update staged by the last check moves in before anything opens its files
+    crate::sys::download::apply_staged(&crate::sys::download::target_dir(), crate::data::MANIFEST_NAME);
+    crate::sys::download::apply_staged(&crate::sys::download::model_dir(), crate::data::SENTENCE_MANIFEST_NAME);
+    let updated_from = crate::sys::update::updated_from();
+    if let Some(v) = &updated_from {
+        log!("updated from {v}");
+    }
     let engine = match load_engine(&settings) {
         Ok(e) => Some(e),
         Err(why) => {
@@ -167,6 +174,11 @@ pub fn run(opts: Options) -> i32 {
         s.wow_import_offered = true;
         s.save();
     }
+
+    if let Some(v) = updated_from {
+        shared.toast(&format!("WinAutocorrect updated to {}", env!("CARGO_PKG_VERSION")), &format!("It replaced version {v}, by itself. Release notes: github.com/Mimezu/WinAutocorrect/releases"));
+    }
+    crate::sys::update::start(shared.clone());
 
     let code = tray::run(shared.clone());
     crate::ui::quit();

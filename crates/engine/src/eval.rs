@@ -321,6 +321,7 @@ pub fn run_rows(engine: &mut Engine, file: &str, rows: &[Row], opts: &Options, e
             window_words: if window.is_empty() { None } else { Some(&window) },
             app: None,
             p_fr_prior: prior,
+            after: "",
         };
         let t0 = Instant::now();
         let d = engine.decide(&ctx);
@@ -435,6 +436,7 @@ pub fn run_clean(engine: &mut Engine, file: &str, text: &str, opts: &Options, er
             window_words: if opts.window_from_text { Some(&window) } else { None },
             app: None,
             p_fr_prior: None,
+            after: "",
         };
         let t0 = Instant::now();
         let d = engine.decide(&ctx);

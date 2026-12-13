@@ -9,9 +9,9 @@
 use smallvec::SmallVec;
 
 use crate::dataset::DataSet;
-use crate::keyboard::{Alignment, KeyboardModel};
+use crate::keyboard::{Alignment, KeyboardModel, Relation};
 use crate::lang::Before;
-use crate::lexicon::{FLAG_NOSUGGEST, LANG_EN, LANG_FR};
+use crate::lexicon::{FLAG_CASED, FLAG_NOSUGGEST, LANG_EN, LANG_FR};
 use crate::lid::LidScore;
 use crate::params::Params;
 use crate::personal::Personal;
@@ -104,6 +104,16 @@ pub fn lm_logp(data: &DataSet, p: &Params, id: u32, prev: Option<u32>, p_fr: f32
     lm_logp_mixed(data, p, id, prev, LangMix::new(p_fr, p.lang_sharpness))
 }
 
+/// How much the candidate `id` predicts the word typed after it (read-ahead):
+/// `w_right · (ln P(next | id) − ln P(next))`, 0 without a next word.
+#[inline]
+pub fn right_context(data: &DataSet, p: &Params, id: u32, before: &Before) -> f32 {
+    match before.next1_id {
+        Some(next) if p.w_right > 0.0 => p.w_right * (lm_logp(data, p, next, Some(id), before.p_fr) - lm_logp(data, p, next, None, before.p_fr)),
+        _ => 0.0,
+    }
+}
+
 /// The alignment of two words with one skeleton: one accent cost per differing letter, no
 /// position penalty (cœur/coeur align letter by letter once the ligature is expanded).
 fn accent_alignment(form: &[char], typed: &[char], cost_sub_accent: f32) -> Alignment {
@@ -161,11 +171,11 @@ impl Scorer<'_> {
                 if strength > 0.0 {
                     cost -= (strength * p.bonus_personal_pair).min(p.bonus_personal_pair_cap);
                 }
-                let lm = lm_logp(self.data, p, id, before.prev1_id, before.p_fr);
+                let lm = lm_logp(self.data, p, id, before.prev1_id, before.p_fr) + right_context(self.data, p, id, before);
                 (cost, align, lm, fpm_any(self.data, id), lx.lang(id))
             }
             Some(b) => {
-                let lm = lm_logp(self.data, p, id, before.prev1_id, before.p_fr) + lm_logp(self.data, p, b, Some(id), before.p_fr);
+                let lm = lm_logp(self.data, p, id, before.prev1_id, before.p_fr) + lm_logp(self.data, p, b, Some(id), before.p_fr) + right_context(self.data, p, b, before);
                 let align = Alignment { cost: p.cost_split, ..Default::default() };
                 (p.cost_split, align, lm, fpm_any(self.data, id).min(fpm_any(self.data, b)), lx.lang(id) & lx.lang(b))
             }
@@ -509,10 +519,86 @@ pub enum Verdict {
 }
 
 /// The decision over the scored candidates. Returns the chosen candidate index and confidence.
-pub fn decide(p: &Params, data: &DataSet, personal: &Personal, typed_str: &str, letters: usize, capitalised: bool, before: &Before, cands: &Cands, protect: f32, n_accent: usize) -> (Verdict, Option<(usize, f32)>) {
+/// English prefixes and suffixes that make new words from known ones.
+const PREFIXES: &[&str] = &["anti", "co", "counter", "inter", "mis", "multi", "non", "on", "out", "over", "post", "pre", "re", "self", "semi", "sub", "super", "un", "under"];
+const SUFFIXES: &[&str] = &["able", "er", "ers", "ful", "ism", "less", "ment", "ments", "ness", "ship", "wear", "ware", "wise"];
+
+/// A long unknown word built from known parts (a prefix and a word, a word and a suffix, or two
+/// common words): `unprofessionalism`, `knowledgement`, `dancewear`, `gamestop`. Such a word is
+/// meant as typed far more often than it is two slips from another word.
+pub fn made_of_parts(data: &DataSet, lower: &str) -> bool {
+    if lower.chars().count() < 8 || !lower.chars().all(|c| c.is_ascii_lowercase()) {
+        return false;
+    }
+    let known = |w: &str, min_fpm: f32| data.lexicon.lookup_str(w).is_some_and(|id| fpm_in(data, id, LANG_EN) >= min_fpm);
+    let prefixed = PREFIXES.iter().any(|pre| lower.strip_prefix(pre).is_some_and(|rest| rest.len() >= 6 && known(rest, 0.5)));
+    let suffixed = SUFFIXES.iter().any(|suf| lower.strip_suffix(suf).is_some_and(|stem| stem.len() >= 5 && known(stem, 0.5)));
+    let compound = (4..=lower.len() - 4).any(|i| known(&lower[..i], 10.0) && known(&lower[i..], 10.0));
+    prefixed || suffixed || compound
+}
+
+/// Two forms of one word by the regular endings: tomato / tomatoes, service / services,
+/// depart / departing, country / countries / country's, successful / successfully.
+pub fn same_word(a: &str, b: &str) -> bool {
+    // (every stem a word may have: itself, less one ending, and less a final e or y after that)
+    fn stems(w: &str) -> Vec<String> {
+        let w = w.to_lowercase().replace('\u{2019}', "'");
+        let mut out = vec![w.clone()];
+        for end in ["'s", "ies", "ied", "ing", "es", "ed", "ly", "s", "d"] {
+            if let Some(s) = w.strip_suffix(end)
+                && s.chars().count() >= 3
+            {
+                out.push(s.to_string());
+            }
+        }
+        for k in 0..out.len() {
+            if let Some(s) = out[k].strip_suffix(['e', 'y'])
+                && s.chars().count() >= 3
+            {
+                out.push(s.to_string());
+            }
+        }
+        out
+    }
+    if a.eq_ignore_ascii_case(b) {
+        return false;
+    }
+    let sa = stems(a);
+    stems(b).iter().any(|x| sa.contains(x))
+}
+
+/// `typed` is `word` with a regular ending added (`conferenced`, `counterparties`): a form the
+/// dictionary lacks, typed on purpose. A bare `s` is not one: an extra s is a common slip.
+pub fn inflected_from(typed: &str, word: &str) -> bool {
+    let t = typed.to_lowercase();
+    word.chars().count() >= 5
+        && t.strip_prefix(&word.to_lowercase()).is_some_and(|end| matches!(end, "es" | "ed" | "ing" | "er" | "ers" | "ly") || (end == "d" && word.ends_with('e')))
+}
+
+/// When `c` and its runner-up `r` are forms of one word: Some(true) if only `c` ends with the
+/// typed word's last letter, Some(false) if only `r` does, else None (still in doubt).
+fn form_by_ending(data: &DataSet, typed: &str, c: &Cand, r: &Cand) -> Option<bool> {
+    if c.id2.is_some() || r.id2.is_some() {
+        return None;
+    }
+    let (cf, rf) = (data.lexicon.form(c.id), data.lexicon.form(r.id));
+    if !same_word(cf, rf) {
+        return None;
+    }
+    let last = typed.chars().last()?.to_lowercase().next();
+    let fits = |w: &str| w.chars().last() == last;
+    match (fits(cf), fits(rf)) {
+        (true, false) => Some(true),
+        (false, true) => Some(false),
+        _ => None,
+    }
+}
+
+pub fn decide(p: &Params, data: &DataSet, kb: &KeyboardModel, personal: &Personal, typed_str: &str, letters: usize, capitalised: bool, before: &Before, cands: &Cands, protect: f32, n_accent: usize) -> (Verdict, Option<(usize, f32)>) {
     if cands.is_empty() {
         return (Verdict::NoCandidate, None);
     }
+    let parts = cands.iter().any(|c| c.dist >= 2) && made_of_parts(data, &typed_str.to_lowercase());
     if protect >= p.protect_no_fix {
         return (Verdict::Protected, None);
     }
@@ -521,7 +607,7 @@ pub fn decide(p: &Params, data: &DataSet, personal: &Personal, typed_str: &str, 
     for (i, c) in cands.iter().enumerate() {
         // distance-2 rules (02 §2.3, §4.6: never on a capitalised word)
         if c.dist >= 2 {
-            if protect >= p.protect_no_d2 || letters < p.min_len_d2 || capitalised {
+            if protect >= p.protect_no_d2 || letters < p.min_len_d2 || capitalised || (parts && c.src != Src::Split) {
                 verdict = Verdict::DistanceTwoBlocked;
                 continue;
             }
@@ -535,10 +621,31 @@ pub fn decide(p: &Params, data: &DataSet, personal: &Personal, typed_str: &str, 
             verdict = Verdict::TooRare;
             continue;
         }
+        // (a name is not two slips from a lowercase word, `lineatus` is not `Linnaeus`; and a
+        // capitalised word one far key from a name is another name, `Hiller` is not `Hitler`,
+        // while `Janurary`, `Cincinatti`, `Eurpoean` are the names misspelled)
+        if c.id2.is_none()
+            && data.lexicon.flags(c.id) & FLAG_CASED != 0
+            && ((!capitalised && c.dist >= 2) || (capitalised && c.dist == 1 && data.lexicon.form(c.id).chars().count() == letters && (c.align.far_key || one_far_letter(kb, typed_str, data.lexicon.form(c.id)))))
+        {
+            verdict = Verdict::Protected;
+            continue;
+        }
+        // (a known word with a regular ending typed on purpose: `conferenced`, `luggages`)
+        if c.id2.is_none() && inflected_from(typed_str, data.lexicon.form(c.id)) {
+            verdict = Verdict::Protected;
+            continue;
+        }
         // short words: the bigram with the previous word must be attested for the candidate
         if letters < p.min_len_d1_free && !(c.src == Src::Accent && n_accent == 1) && c.src != Src::Split {
-            let attested = before.prev1_id.is_some_and(|w1| data.lm_en.attested(w1, c.id) || data.lm_fr.attested(w1, c.id));
-            if !attested {
+            // (or the pair with the word after it, when it is known: `ths morning`)
+            let attested = before.prev1_id.is_some_and(|w1| data.lm_en.attested(w1, c.id) || data.lm_fr.attested(w1, c.id))
+                || (c.id2.is_none() && before.next1_id.is_some_and(|w2| data.lm_en.attested(c.id, w2) || data.lm_fr.attested(c.id, w2)));
+            // (a missing pair is evidence only when the previous word is common enough for the
+            // pair to be expected: after a name or a rare word a frequent target goes through)
+            let expected = before.prev1_id.map_or(0.0, |w1| data.lm_en.uni_count(w1).max(data.lm_fr.uni_count(w1)) as f32 * c.fpm / 1e6);
+            let plausible = c.dist == 1 && !c.align.far_key && c.align.cost <= p.short_free_max_cost;
+            if !attested && !(plausible && c.fpm >= p.short_free_fpm && expected < p.short_expected_min) {
                 verdict = Verdict::ShortWordNoBigram;
                 continue;
             }
@@ -554,13 +661,41 @@ pub fn decide(p: &Params, data: &DataSet, personal: &Personal, typed_str: &str, 
         // runner-up margin: doubt means leave it
         // (two edits, or several accent readings of one skeleton, need the 10:1 margin)
         let margin = if c.dist >= 2 || (c.src == Src::Accent && n_accent >= 2) { p.margin_runner_up_d2 } else { p.margin_runner_up };
+        // (with the next word read, the scores carry both sides of the context)
+        let margin = if before.next1_id.is_some() && c.dist == 1 { margin.min(p.margin_runner_up_read) } else { margin };
         // (a distance-1 candidate is judged against its peers: a frequent word two edits away
         // does not make a single transposition doubtful, 02 §1.5)
         let peer_dist = c.dist.max(1);
+        // (a typed final s left out for the possessive beside it, however much rarer that is:
+        // `varietys` is variety's, not variety)
+        if typed_str.ends_with('s')
+            && c.id2.is_none()
+            && cands.iter().any(|r| r.dist == c.dist && r.id2.is_none() && data.lexicon.form(r.id).strip_suffix("'s") == Some(data.lexicon.form(c.id)))
+        {
+            verdict = Verdict::Ambiguous;
+            continue;
+        }
         if let Some(r) = cands.iter().enumerate().find(|(j, r)| *j != i && r.dist.max(1) <= peer_dist).map(|(_, r)| r)
             && c.gain - r.gain < margin
         {
-            return (Verdict::Ambiguous, None);
+            // (two forms of one word, tomato / tomatoes: the one that ends as typed)
+            match form_by_ending(data, typed_str, c, r) {
+                Some(true) => {}
+                Some(false) => {
+                    verdict = Verdict::Ambiguous;
+                    continue;
+                }
+                None => match pair_tie(p, data, before, capitalised, c, r) {
+                    // (the pairs on both sides want this one: on to the threshold)
+                    Some(true) => {}
+                    // (they want the runner-up: it is weighed next, against this one)
+                    Some(false) => {
+                        verdict = Verdict::Ambiguous;
+                        continue;
+                    }
+                    None => return (Verdict::Ambiguous, None),
+                },
+            }
         }
         if c.gain <= tau {
             return (Verdict::BelowThreshold, None);
@@ -569,6 +704,39 @@ pub fn decide(p: &Params, data: &DataSet, personal: &Personal, typed_str: &str, 
         return (Verdict::Applied, Some((i, confidence.clamp(0.05, 1.0))));
     }
     (verdict, None)
+}
+
+/// Two close one-slip candidates, with the next word read: the raw pair counts on both sides
+/// decide when one leads by `tie_pair_margin` (`obviously tke her`: take, not the). Only for
+/// the rarer of the two: the pairs overturn the pull of frequency, never add to it (`fom` stays
+/// rather than become `for`). Not on a capitalised word or a name. Some(true): `c`;
+/// Some(false): `r`; None: still a tie.
+/// `a` and `b` differ in one letter, by keys that are not neighbours (`hiller` / `hitler`: the
+/// alignment may read it as a dropped t and a doubled l, with no far key in it).
+fn one_far_letter(kb: &KeyboardModel, a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().map(|c| c.to_lowercase().next().unwrap_or(c)).collect(), b.chars().map(|c| c.to_lowercase().next().unwrap_or(c)).collect());
+    if a.len() != b.len() {
+        return false;
+    }
+    let diff: Vec<usize> = (0..a.len()).filter(|&i| a[i] != b[i]).collect();
+    diff.len() == 1 && !matches!(kb.relation(a[diff[0]], b[diff[0]]), Relation::Adjacent | Relation::Diagonal | Relation::Same)
+}
+
+fn pair_tie(p: &Params, data: &DataSet, before: &Before, capitalised: bool, c: &Cand, r: &Cand) -> Option<bool> {
+    let next = before.next1_id?;
+    let cased = |c: &Cand| data.lexicon.flags(c.id) & FLAG_CASED != 0;
+    if p.tie_pair_margin <= 0.0 || capitalised || c.dist > 1 || r.dist > 1 || c.id2.is_some() || r.id2.is_some() || cased(c) || cased(r) {
+        return None;
+    }
+    let prev = if before.sentence_start { Some(crate::lm::SENT_START) } else { before.prev1_id };
+    let lead = crate::realword::pair_fit(data, before.p_fr, c.id, prev, next) - crate::realword::pair_fit(data, before.p_fr, r.id, prev, next);
+    if lead >= p.tie_pair_margin && c.fpm < r.fpm {
+        Some(true)
+    } else if -lead >= p.tie_pair_margin && r.fpm < c.fpm {
+        Some(false)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]

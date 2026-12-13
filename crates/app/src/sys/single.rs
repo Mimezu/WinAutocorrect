@@ -36,6 +36,10 @@ pub fn toggle_running() -> bool {
     post(crate::tray::WM_TRAY_TOGGLE)
 }
 
+pub fn check_update_running() -> bool {
+    post(crate::tray::WM_TRAY_UPDATE)
+}
+
 pub fn settings_running() -> bool {
     post(crate::tray::WM_TRAY_SETTINGS)
 }

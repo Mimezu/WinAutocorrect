@@ -31,6 +31,9 @@ pub enum Gate {
     WindowWord,
     /// Frequent in the n-gram corpus though missing from the dictionaries.
     CorpusWord,
+    /// A chat abbreviation or slang word typed lower-case (idk, thx), or letters stretched for
+    /// emphasis (sooo, yesss): typed on purpose.
+    Chat,
     /// An unknown word written with a capital where no sentence starts: the user wrote a name
     /// (Thorne, Dragun), at every strength level.
     CapitalMidSentence,

@@ -67,6 +67,23 @@ Proven in M0 (`spikes/keys`), the numbers and rules kept (SPEC §4.2, §4.3, M0-
    `on_session_start` once at app start and after a `words.txt` reload. Saves are debounced (5 s
    quiet, 60 s at most) to the writer thread, and done synchronously at Quit. Incognito: the
    machine emits no learning at all.
+5b. **Read-ahead** (2026-12-13, `typing.rs` `Machine::held`, `read_ahead`): a word the engine
+   left as typed and ended by a space is kept. When the next word ends, with one space between
+   them and the word unchanged, the engine decides it again with the next word as right context
+   (`Context::after`: `htis morning` -> `this morning`). A change becomes
+   `Action::ReadAhead`, queued as a `SentenceFix` (`read_ahead: true`, so it applies with the
+   second look off): the same checks (the text there must still be the word, keys typed since
+   are held and replayed, the rest is retyped) and the same Backspace undo. A word the engine
+   corrected is kept too (`Held::shown` is the correction): the next word may switch it to
+   another correction (`ofr` -> `of`, then `for` once `kids` is typed), never back to what was
+   typed.
+6b. **A space before punctuation** (2026-12-07, `typing.rs` `space_before_punctuation`): a space
+   the user typed between a word and `.` or `,` goes (`word ?` -> `word?`), and before `? ! : ;`
+   too unless the text is French (P(fr) > 0.5 keeps French typography's space). The mark already
+   reached the app: two Backspaces, then the mark. The very next key may show the mark opened
+   something rather than closed it, and the space comes back: a letter or digit (`.NET`, `.5`,
+   `:30`, `:D`) or, after `:` / `;`, an emoticon character (`:)`, `;-)`, `:/`). `?!`, `...` stay
+   tight. Only in Text and Chat fields.
 7. **Resets.** Focus change, mouse button down, navigation keys (arrows, Home/End, PgUp/PgDn,
    Tab, Esc, Delete, Insert), shortcuts, IME (`VK_PROCESSKEY`), a layout change, and a composer
    out of step with the kernel. A reset clears the word and marks the context unknown: the engine
@@ -207,6 +224,32 @@ Making it: `python tools/release/stage_sentence.py` lays out `target\sentence-st
 `pack-data --sentence target\sentence-stage` adds its manifest and assets to
 `target\data-package`.
 
+**Updates** (since 0.3.0, `sys/update.rs`, setting `auto_update`, on by default; Settings ›
+Privacy & data › Update automatically). A minute after start and every 6 hours, the update
+thread reads `api.github.com/repos/Mimezu/WinAutocorrect/releases/latest`:
+- the dictionaries and the sentence model first: when the release's manifest differs from the
+  one in the folder, the changed files go to `data\.next` / `sentence\.next` (the files in use
+  cannot be replaced), the manifest last; `download::apply_staged` moves them in at the next
+  start, before anything opens them. Only for packages that were downloaded (a manifest in the
+  folder); a staging cut short resumes at the next check.
+- a newer version (`tag_name` above `CARGO_PKG_VERSION`, not a draft or pre-release) with a
+  `WinAutocorrect.exe` asset and its `digest` (GitHub's SHA-256): downloaded to
+  `WinAutocorrect.exe.new`, refused unless size and SHA-256 match. Then it waits until nothing
+  was typed or clicked for 2 minutes (`GetLastInputInfo`) with no game in front, renames the
+  running exe `.old` (allowed while it runs), moves the new one in, starts it with
+  `--tray --after-update <pid>` and quits (saving as at any Quit). The new one waits for that pid
+  to end before taking the single-instance lock, moves staged data in, toasts "updated to X",
+  and removes `.old` at its first check. Any failure puts the old exe back.
+- the tray's **Check for updates** (or `--check-update` to the running one) does it now, without
+  waiting for the user to be away, and says when it is up to date.
+- never in a dev build (an exe inside this repo's `target`), unless `WINAUTOCORRECT_UPDATE_API`
+  names a test release.
+
+Tested 2026-12-07 with a fake release on 127.0.0.1 (`WINAUTOCORRECT_UPDATE_API`) and a profile
+whose dictionaries were made one version old: `--check-update` staged the changed file, fetched
+and verified the exe, swapped, and the new process ran 30 ms later and moved the file in; the
+same with a wrong digest: "size or SHA-256 differs", nothing installed.
+
 ## 6. Flags
 
 ```
@@ -218,6 +261,8 @@ WinAutocorrect.exe --settings             open the running one's settings window
 WinAutocorrect.exe --settings-only [PAGE] the settings window alone (§10.6): no hook, tray or hotkey
 WinAutocorrect.exe --download-data        download the engine data (then the sentence model) and exit (§5)
 WinAutocorrect.exe --check-sentence       load the sentence model once, say where and how fast (§5)
+WinAutocorrect.exe --check-update         the running one checks for a new version now and installs it (§5)
+WinAutocorrect.exe --after-update PID     the updater's restart: waits for PID to quit first (§5)
 WinAutocorrect.exe --verbose              per-decision timings in the log (never the text)
 ```
 
@@ -457,6 +502,52 @@ Added 2026-12-06 (the Neon pass, reviewed):
   freed); nothing loads in the game unless a look is asked for there, then on the CPU. Out of the
   game, the GPU model loads after 2 s (an alt-tab through the desktop loads nothing). Before
   2026-12-07 every alt-tab reloaded the model twice (48 times one evening, 0.3–0.8 s each).
+
+Added 2026-12-13:
+- **Real-word candidates** (`Kind::RealWord`): a known lowercase English word also gets the
+  engine's real-word neighbours (`Engine::real_word_alternatives`, the noisy channel of
+  ENGINE §3.5, up to 4, any llr ≥ 0), so the model judges the slips the engine is not sure
+  enough to change alone (`ans` / and, `form` / from). Own margin 5 (`margin_real_word`) and a
+  lead over the runner-up, like spelling.
+- **Number and verb-form cues** (`numcue.rs`): on everyday text the model changed singular and
+  plural on its own taste (web set: 5 right, 32 wrong). A number change (dog/dogs, is/are,
+  start/starts) is now weighed only when a word before it asks for it: a determiner or count
+  (`a`, `every`, `these`, `two`, `how many`, `a lot of`), a subject pronoun (`it start`,
+  `they is`, past an adverb: `she always have`, `you really is`), `this`/`one` before a be/have
+  verb, a name (`Fred were`), or a plural-looking noun before is/was/has (`the people is`).
+  `I` takes the plain form, so `I walks` is never offered. A verb-form change (walk / walked /
+  walking, see / seen) needs its auxiliary: -ing after a be form, a participle after have or be,
+  the plain form after a modal or `to`, a past form only with a past word in the sentence
+  (`yesterday`, `was`, `ago`, …). Two joined subjects (`a clean and redlined version are`)
+  give no cue. Settings for tests: `number_cue`, `verb_cue`.
+- Measured (sent-eval with the model, 0.6B): web set 95.3 % -> 95.8 % exactly right, second-look
+  false changes 42 -> 23 in 69,425 clean words; verb-form changes 14 right / 22 wrong -> 10 / 2,
+  number 3 / 6 (five of those six fix a real error of the source text: `these supplement`,
+  `a classic movies`), real-word 14 / 3. Web-private 94.3 %, 12 false. Default suites 90.7 %
+  (unchanged), second-look false changes 6 -> 3, number 77 right / 0 wrong.
+
+Added 2026-12-13, CPU (measured with a prediction after a 400 ms pause, CPU backend):
+- **No busy-waiting.** The CPU backend's OpenMP runtime (`libomp.dll`) kept its worker threads
+  spinning 200 ms after every pass: 1.6 s of CPU per prediction for 26 ms of work on 8 threads.
+  `Llama::load` sets `KMP_BLOCKTIME=2` (unless the user set it): the threads stay awake between
+  the passes of one look and sleep after it.
+- **4 threads** (half the logical processors, at most 4): 34 ms a prediction against 26 ms on 8,
+  0.13 s of CPU against 1.6 s (and 0.27 s for 8 threads without the spin).
+- **Below normal, all of them.** The OpenMP workers start at the model's first pass at normal
+  priority, whoever asked. `load_reviewer` makes one prediction right after loading and sets
+  the threads that appeared during it below normal (`lower_new_threads`, ToolHelp snapshot),
+  and checks again after the first three looks or predictions (on the Vulkan GPU the warm-up
+  starts no CPU workers: 0 at load); the log says how many.
+- **Freed when idle**: no look and no prediction for 10 minutes frees the model (0.8 GB); the
+  next word typed loads it again (about 0.7 s, off the typing path). The log line says how many
+  looks and predictions it served and the seconds of model work.
+- **A reading window that moves in steps** (`review::left_start`): past `max_left_chars` (600),
+  the model reads from an anchor that moves by 300 chars at a time in field positions
+  (`Env::origin`, `SuggestReq::abs0`), so the cached prefix holds for about 50 words; before, the
+  start moved with the sentences and every move read 600 chars again. Long text, a prediction
+  after every word: 42 -> 31 ms mean, passes over 80 ms 18 -> 2 of 350.
+- The hook holds up to 256 keys during a correction (was 64, and a key past that was dropped);
+  past 256 it stops holding, as on the 40 ms timeout.
 
 The model: `llama.dll` and one `.gguf` in `sentence\` beside the exe or in the data folder;
 an exe still in the repo's `target` uses the M0 bench download (`spikes\bench\dl`, git-ignored).

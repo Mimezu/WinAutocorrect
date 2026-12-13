@@ -31,11 +31,13 @@ pub struct Env<'a> {
     pub p_fr_prior: Option<f32>,
     pub window_words: Option<&'a HashSet<u64>>,
     pub app: Option<&'a str>,
+    /// Where the text starts in the field, in chars (`review::left_start`).
+    pub origin: usize,
 }
 
 impl Default for Env<'_> {
     fn default() -> Self {
-        Env { field: FieldKind::Text, layout: Layout::UsIntl, p_fr_prior: None, window_words: None, app: None }
+        Env { field: FieldKind::Text, layout: Layout::UsIntl, p_fr_prior: None, window_words: None, app: None, origin: 0 }
     }
 }
 
@@ -80,11 +82,14 @@ pub struct CandidateParams {
     pub family_min_fpm_fr: f32,
     /// Offer a / an when the next word starts with the other kind of letter.
     pub article: bool,
+    /// Offer the engine's real-word alternatives (`Engine::real_word_alternatives`) whose
+    /// log-likelihood ratio over the typed word reaches this (off when infinite).
+    pub real_word_min_llr: f32,
 }
 
 impl Default for CandidateParams {
     fn default() -> Self {
-        CandidateParams { fr_min_p: 0.6, max_spelling: 4, max_protect: 0.5, rare_max_fpm: 1.5, rare_min_neighbour_fpm: 150.0, rare_min_ratio: 300.0, rare_max_len: 4, two_max_fpm: 30.0, two_min_neighbour_fpm: 100.0, two_min_ratio: 20.0, agree_min_fpm: 1.0, fallback_min_fpm: 20.0, fallback_max_len: 7, french: true, family_en: true, family_fr: true, family_max: 4, family_min_fpm: 1.0, family_min_fpm_fr: 0.5, article: true }
+        CandidateParams { fr_min_p: 0.6, max_spelling: 4, max_protect: 0.5, rare_max_fpm: 1.5, rare_min_neighbour_fpm: 150.0, rare_min_ratio: 300.0, rare_max_len: 4, two_max_fpm: 30.0, two_min_neighbour_fpm: 100.0, two_min_ratio: 20.0, agree_min_fpm: 1.0, fallback_min_fpm: 20.0, fallback_max_len: 7, french: true, family_en: true, family_fr: true, family_max: 4, family_min_fpm: 1.0, family_min_fpm_fr: 0.5, article: true, real_word_min_llr: 0.0 }
     }
 }
 
@@ -315,6 +320,17 @@ pub fn propose(engine: &Engine, table: &Confusions, families: &Families, kb: &Ke
             for (n, _) in near.into_iter().take(8) {
                 add(&n, kind, cost_of(&n));
             }
+        }
+    }
+    // 6. a known word one slip from the word its neighbours want (the engine's real-word scan,
+    // with the next word read: the engine takes only the sure ones itself)
+    if lang == Some(Lang::En) && trace.known && trace.gate.is_none() && sh == Shape::Lower && p.real_word_min_llr.is_finite() {
+        let mut c2 = Context::new(&text[..w.core_start], core);
+        c2.layout = env.layout;
+        c2.p_fr_prior = env.p_fr_prior;
+        c2.after = &text[w.core_end..];
+        for (alt, _) in engine.real_word_alternatives(&c2, p.real_word_min_llr).into_iter().take(4) {
+            add(&alt, Kind::RealWord, cost_of(&alt));
         }
     }
     if out.is_empty() {

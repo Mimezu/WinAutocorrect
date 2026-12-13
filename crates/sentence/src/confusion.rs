@@ -29,6 +29,9 @@ pub enum Kind {
     Spelling,
     /// a frequent word one edit from a rare one: tha -> that
     RareWord,
+    /// a known word one slip (or a mix-up by sound) from the word its two neighbours want,
+    /// found by the engine (`realword::scan`): you car -> your, less then -> than
+    RealWord,
     /// English number or person, the -s: two dog -> dogs, the dogs barks -> bark, is -> are
     Number,
     /// another form of an English verb: yesterday I walk -> walked, has finish -> finished
@@ -56,6 +59,7 @@ impl Kind {
             Kind::Participle => "participle",
             Kind::Spelling => "spelling",
             Kind::RareWord => "rare-word",
+            Kind::RealWord => "real-word",
             Kind::Number => "number",
             Kind::VerbForm => "verb-form",
             Kind::Accord => "accord",
@@ -121,6 +125,7 @@ fix en youre you're
 fix en theyre they're
 fix en thats that's
 fix en whats what's
+fix en ill I'll
 
 # English: subject-verb agreement
 subj3 en he she it

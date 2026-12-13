@@ -343,6 +343,19 @@ impl Sim {
                     }
                     self.app_insert(&insert);
                 }
+                // (the read-ahead, through the sentence fix like in the app)
+                Action::ReadAhead { epoch, at, old, new } => {
+                    let mut more = vec![];
+                    if let Some(e) = self.machine.sentence_fix(epoch, at, &old, &new, vec![], self.t, &mut more) {
+                        for _ in 0..e.backspaces {
+                            self.app_backspace();
+                        }
+                        self.app_insert(&e.insert);
+                        self.corrections.push((old, new));
+                        self.hook.undo_armed = e.undo;
+                    }
+                    self.act(more);
+                }
                 Action::Learn(l) => match l {
                     Learn::Correction { typed, corrected } => self.engine.on_correction(&typed, &corrected),
                     Learn::Revert { typed, corrected } => {
@@ -502,13 +515,13 @@ fn shortcuts_navigation_and_clicks_reset_the_word() {
     assert_eq!(s.text(), "teh ");
     s.run(&[Tap::Key('t'), Tap::Key('e'), Tap::Key('h'), Tap::Left, Tap::Key(' ')]);
     assert_eq!(s.text(), "teh te h");
-    // (after a click the previous word is unknown; a 3-letter word then needs an attested
-    // bigram, so "teh" alone stays, by the engine's rule: a longer typo is still fixed)
+    // (after a click the previous word is unknown: a cheap slip into a very common short word
+    // is still fixed, but with no sentence capital)
     s.run(&[Tap::Click, Tap::Key('t'), Tap::Key('e'), Tap::Key('h'), Tap::Key(' ')]);
-    assert_eq!(s.text(), "teh te hteh ");
+    assert_eq!(s.text(), "teh te hthe ");
     s.type_str("becuase ");
-    assert_eq!(s.text(), "teh te hteh because ", "after a click: fixed, but no sentence capital");
-    assert_eq!(s.corrections.len(), 1);
+    assert_eq!(s.text(), "teh te hthe because ", "after a click: fixed, but no sentence capital");
+    assert_eq!(s.corrections.len(), 2);
 }
 
 #[test]

@@ -988,6 +988,7 @@ impl Core {
             h.send(crate::second_look::Job::Suggest(crate::second_look::SuggestReq {
                 seq,
                 epoch: self.machine.snap().epoch,
+                abs0: self.machine.base(),
                 before,
                 prefix,
                 p_fr,
@@ -1092,7 +1093,7 @@ impl Core {
     /// first (the fix is retried after them).
     fn second_fix(&mut self, f: crate::second_look::Fix, tries: u32) {
         let Some(engine) = &self.engine else { return };
-        if !self.active || self.snapshot.via_link() || !self.second_on {
+        if !self.active || self.snapshot.via_link() || !(self.second_on || f.read_ahead) {
             return;
         }
         if self.key_fg != 0 && self.key_fg != self.snapshot.hwnd {
@@ -1303,6 +1304,13 @@ impl Core {
                     self.release_hold();
                     hook::arm_undo(false);
                 }
+                Action::ReadAhead { epoch, at, old, new } => {
+                    // (after the key that ended the next word has been handled, like a fix of
+                    // the second look: the text there must still be the word as typed)
+                    let pairs = vec![(old.clone(), new.clone())];
+                    let f = crate::second_look::Fix { epoch, at, old, new, pairs, kinds: "read-ahead".into(), t: Instant::now(), read_ahead: true };
+                    self.pending.push_back(Msg::Cmd(Cmd::SentenceFix(f)));
+                }
                 Action::Learn(Learn::Reject { .. }) if undo_dropped => {}
                 Action::Learn(l) => self.learn(l),
             }
@@ -1406,7 +1414,7 @@ impl Core {
     /// Returns the number of held keys replayed.
     fn release_hold(&mut self) -> usize {
         let mut total = 0usize;
-        let mut buf = [Ev { t: 0, seq: 0, vk: 0, scan: 0, flags: 0, up: false, kind: hook::Kind::Held, ret: i32::MIN, chars: [0; 4], caps: false, shift: false, hkl: 0, fg: 0 }; 64];
+        let mut buf = [Ev { t: 0, seq: 0, vk: 0, scan: 0, flags: 0, up: false, kind: hook::Kind::Held, ret: i32::MIN, chars: [0; 4], caps: false, shift: false, hkl: 0, fg: 0 }; hook::HELD_CAP];
         loop {
             let (n, released) = hook::drain_held(&mut buf);
             if released {

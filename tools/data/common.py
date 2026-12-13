@@ -26,6 +26,12 @@ GRAMMALECTE_DIR = RAW / "grammalecte" / "extracted"
 LEXIQUE_TSV = RAW / "lexique383" / "extracted" / "Lexique383" / "Lexique383.tsv"
 LEIPZIG_EN = RAW / "leipzig_en" / "extracted" / "eng_news_2024_300K" / "eng_news_2024_300K-sentences.txt"
 LEIPZIG_FR = RAW / "leipzig_fr" / "extracted" / "fra_news_2023_300K" / "fra_news_2023_300K-sentences.txt"
+# The 1M-sentence sets (2026-12-13), each in data/raw/leipzig1m/<name>/extracted/<name>/.
+LEIPZIG_1M_NAMES = {
+    "en": ["eng_news_2024_1M", "eng-com_web-public_2018_1M", "eng_wikipedia_2016_1M"],
+    "fr": ["fra_news_2023_1M", "fra-ca_web_2020_1M", "fra_wikipedia_2021_1M"],
+}
+LEIPZIG_1M = {lang: [RAW / "leipzig1m" / n / "extracted" / n / f"{n}-sentences.txt" for n in names] for lang, names in LEIPZIG_1M_NAMES.items()}
 
 
 def lower_priority() -> None:

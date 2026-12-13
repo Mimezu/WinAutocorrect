@@ -156,6 +156,9 @@ pub struct Settings {
     pub data_url: String,
     /// Download the engine data by itself when it is missing at start (a fresh install).
     pub auto_download_data: bool,
+    /// Install new versions by themselves (sys/update.rs): checked at start and every 6 hours,
+    /// put in place once the user is away from the keyboard.
+    pub auto_update: bool,
     // Advanced
     /// The hook turns the app off when its p99 stays over this for a minute (microseconds).
     pub auto_off_us: u32,
@@ -211,6 +214,7 @@ impl Default for Settings {
             hotkey_translate: String::new(),
             data_url: String::new(),
             auto_download_data: true,
+            auto_update: true,
             auto_off_us: 1000,
             hold_abort_ms: 40,
             verbose_log: false,

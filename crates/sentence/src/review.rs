@@ -35,6 +35,15 @@ pub struct Fix {
     pub end: usize,
 }
 
+/// Bare verbs (and the adverbs that sit between will and its verb) that make a typed "ill"
+/// the contraction: "ill call you", "ill probably go". None of them follows the adjective.
+pub fn ill_takes_verb(next: &str) -> bool {
+    matches!(
+        next,
+        "be" | "go" | "do" | "call" | "send" | "see" | "have" | "get" | "try" | "make" | "take" | "let" | "tell" | "text" | "check" | "come" | "bring" | "give" | "look" | "keep" | "start" | "stop" | "write" | "talk" | "ask" | "wait" | "buy" | "pay" | "put" | "show" | "help" | "find" | "play" | "work" | "leave" | "meet" | "pick" | "grab" | "need" | "message" | "email" | "fix" | "read" | "join" | "head" | "think" | "probably" | "just" | "never" | "always" | "still" | "also" | "definitely" | "update" | "post" | "share" | "finish" | "handle" | "explain" | "ping" | "follow" | "drop" | "sleep" | "eat" | "use" | "add" | "remove" | "run" | "test" | "push" | "figure" | "deal" | "cook" | "drive"
+    )
+}
+
 /// What the model reads before the user's text (docs/research/M3b-grammar.md §3).
 pub const PREAMBLE_EN: &str = "Here is a text written in correct English, with perfect grammar and spelling.\n\n";
 pub const PREAMBLE_FR: &str = "Voici un texte écrit dans un français correct, sans aucune faute de grammaire ni d'orthographe.\n\n";
@@ -55,6 +64,12 @@ pub struct Config {
     pub margin_participle: f32,
     pub margin_spelling: f32,
     pub margin_rare: f32,
+    /// A real-word alternative of the engine's (`Kind::RealWord`).
+    pub margin_real_word: f32,
+    /// English number changes only with a cue in the words before (`numcue.rs`).
+    pub number_cue: bool,
+    /// English verb-form changes only with an auxiliary or a past word that wants the form.
+    pub verb_cue: bool,
     /// The inflection families (`family.rs`): English -s, English verb forms, French gender
     /// and number, French verb persons.
     pub margin_number: f32,
@@ -99,6 +114,9 @@ impl Default for Config {
             margin_participle: 4.0,
             margin_spelling: 8.0,
             margin_rare: 6.0,
+            margin_real_word: 5.0,
+            number_cue: true,
+            verb_cue: true,
             margin_number: 5.0,
             margin_verb_form: 3.0,
             margin_accord: 5.0,
@@ -126,6 +144,7 @@ impl Config {
             Kind::Participle => self.margin_participle,
             Kind::Spelling => self.margin_spelling,
             Kind::RareWord => self.margin_rare,
+            Kind::RealWord => self.margin_real_word,
             Kind::Number => self.margin_number,
             Kind::VerbForm => self.margin_verb_form,
             Kind::Accord => self.margin_accord,
@@ -141,6 +160,9 @@ impl Config {
             "max_right" => self.max_right = value as usize,
             "max_left_chars" => self.max_left_chars = value as usize,
             "margin_set" => self.margin_set = value,
+            "margin_real_word" => self.margin_real_word = value,
+            "number_cue" => self.number_cue = value != 0.0,
+            "verb_cue" => self.verb_cue = value != 0.0,
             "margin_apostrophe" => self.margin_apostrophe = value,
             "margin_agreement" => self.margin_agreement = value,
             "margin_participle" => self.margin_participle = value,
@@ -178,6 +200,7 @@ impl Config {
             "rare_max_fpm" => self.candidates.rare_max_fpm = value,
             "rare_max_len" => self.candidates.rare_max_len = value as usize,
             "fr_min_p" => self.candidates.fr_min_p = value,
+            "real_word_min_llr" => self.candidates.real_word_min_llr = value,
             _ => return false,
         }
         true
@@ -187,33 +210,54 @@ impl Config {
 /// The decision over scored alternatives: `typed` is the log-probability of the text as typed,
 /// `scores[i]` that of candidate `i`. Returns the winner and its margin above the threshold.
 pub fn decide(cfg: &Config, typed: f32, cands: &[Candidate], scores: &[f32], protect: f32) -> Option<(usize, f32)> {
-    decide_split(cfg, typed, cands, scores, protect, None)
+    decide_split(cfg, typed, cands, scores, protect, None, "")
 }
 
 /// `decide`, with `own[i]`: how much candidate `i` beats the typed word at the word itself,
 /// before the words after it are read (None: not measured). A family form (`Kind::is_family`)
 /// that wins only through the words after it changes nothing.
-pub fn decide_split(cfg: &Config, typed: f32, cands: &[Candidate], scores: &[f32], protect: f32, own: Option<&[f32]>) -> Option<(usize, f32)> {
+pub fn decide_split(cfg: &Config, typed: f32, cands: &[Candidate], scores: &[f32], protect: f32, own: Option<&[f32]>, typed_word: &str) -> Option<(usize, f32)> {
     let mut best: Option<(usize, f32)> = None;
-    let mut second = f32::NEG_INFINITY;
+    let mut second: Option<(usize, f32)> = None;
     for (i, c) in cands.iter().enumerate() {
         let Some(&s) = scores.get(i) else { break };
         let adj = s - cfg.w_cost * c.cost - if c.kind == Kind::VerbForm { cfg.tense_penalty } else { 0.0 };
         match best {
-            Some((_, b)) if adj <= b => second = second.max(adj),
-            Some((_, b)) => {
-                second = b;
+            Some((_, b)) if adj <= b => {
+                if second.is_none_or(|(_, s2)| adj > s2) {
+                    second = Some((i, adj));
+                }
+            }
+            Some(prev) => {
+                second = Some(prev);
                 best = Some((i, adj));
             }
             None => best = Some((i, adj)),
         }
     }
-    let (i, adj) = best?;
+    let (mut i, mut adj) = best?;
+    // (two spellings that are forms of one word, `servics` -> service / services: the one that
+    // ends as typed)
+    if let Some((j, s2)) = second
+        && cands[i].kind == Kind::Spelling
+        && cands[j].kind == Kind::Spelling
+        && same_word(&cands[i].to, &cands[j].to)
+    {
+        let last = typed_word.chars().last().and_then(|c| c.to_lowercase().next());
+        let fits = |w: &str| w.chars().last() == last;
+        if fits(&cands[j].to) && !fits(&cands[i].to) {
+            second = Some((i, adj));
+            (i, adj) = (j, s2);
+        }
+    }
     let kind = cands[i].kind;
     let need = cfg.margin(kind) + if kind == Kind::Spelling { cfg.k_protect * protect } else { 0.0 };
     let over = adj - typed - need;
-    let lead = if matches!(kind, Kind::Spelling | Kind::RareWord) { cfg.runner_up_spelling } else { cfg.runner_up };
-    if !over.is_finite() || over < 0.0 || adj - second < lead {
+    let lead = if matches!(kind, Kind::Spelling | Kind::RareWord | Kind::RealWord) { cfg.runner_up_spelling } else { cfg.runner_up };
+    // (two spellings that are forms of one word, `servics` -> service / services, need no lead:
+    // the meaning is the same either way, and the misspelling is surely wrong)
+    let close = second.is_some_and(|(j, s2)| adj - s2 < lead && !(kind == Kind::Spelling && cands[j].kind == Kind::Spelling && same_word(&cands[i].to, &cands[j].to)));
+    if !over.is_finite() || over < 0.0 || close {
         return None;
     }
     if kind.is_family()
@@ -224,6 +268,8 @@ pub fn decide_split(cfg: &Config, typed: f32, cands: &[Candidate], scores: &[f32
     }
     Some((i, over))
 }
+
+pub use engine::correct::same_word;
 
 /// The words due for a look once the text ends with word `n - 1`: the word that now has `lag`
 /// words after it, and, when the sentence just ended (or `flush`), the words after it too. All
@@ -258,26 +304,22 @@ pub fn right_end(words: &[Word], i: usize, max_right: usize) -> usize {
     j + 1
 }
 
-/// Where the model starts reading before word `i`: the earliest sentence start within
-/// `max_chars` (so the start moves once per sentence, and the cached prefix stays valid while
-/// the user types); a sentence longer than that is cut at a word.
-pub fn left_start(words: &[Word], i: usize, max_chars: usize) -> usize {
+/// Where the model starts reading before word `i`: the whole text while it fits in
+/// `max_chars`; past that, from an anchor that moves in steps of half of it, so the cached
+/// prefix stays valid for about 50 words at a time instead of moving with the sentences (a
+/// prefix that moves is read again whole: 200 ms on the CPU). `origin`: where `words` sit in
+/// the field (the typed text's absolute offset), so a buffer that drops its start does not move
+/// the anchor. From the anchor: a sentence start within a quarter of `max_chars`, else the
+/// first word (so at least a quarter of `max_chars` is read).
+pub fn left_start(words: &[Word], i: usize, max_chars: usize, origin: usize) -> usize {
     let at = words[i].start;
-    let mut best: Option<usize> = None;
-    let mut j = i;
-    loop {
-        if at - words[j].start > max_chars {
-            break;
-        }
-        if j == 0 || words[j - 1].ends_sentence {
-            best = Some(j);
-        }
-        if j == 0 {
-            break;
-        }
-        j -= 1;
+    if origin + at <= max_chars {
+        return 0;
     }
-    best.unwrap_or_else(|| (0..=i).find(|&k| at - words[k].start <= max_chars).unwrap_or(i))
+    let step = (max_chars / 2).max(1);
+    let anchor = ((origin + at - step) / step * step).saturating_sub(origin);
+    let first = (0..=i).find(|&k| words[k].start >= anchor).unwrap_or(i);
+    (first..=i).take_while(|&k| words[k].start <= anchor + step / 2).find(|&k| k == 0 || words[k - 1].ends_sentence).unwrap_or(first)
 }
 
 /// What a look at one word found (for the bench's log and the "why?" view).
@@ -403,6 +445,34 @@ impl<L: Lm> Reviewer<L> {
         fixes
     }
 
+    /// The keyboard model for `layout` and the engine's current costs.
+    fn update_kb(&mut self, engine: &Engine, layout: engine::Layout) {
+        let ep = engine.params();
+        let p_hash = ep.cost_sub_adjacent.to_bits() as u64
+            ^ ((ep.cost_sub_diagonal.to_bits() as u64) << 16)
+            ^ ((ep.cost_delete.to_bits() as u64) << 32)
+            ^ ((ep.cost_first_letter.to_bits() as u64) << 48);
+        if self.kb.as_ref().is_none_or(|(l, _)| *l != layout) || self.kb_hash != p_hash {
+            self.kb = Some((layout, KeyboardModel::new(layout, ep)));
+            self.kb_hash = p_hash;
+        }
+    }
+
+    /// The words the second look would weigh for word `i` of `text`, without asking the model
+    /// (the bench's "was the right word among them" count). Empty where it would not look.
+    pub fn candidates_for(&mut self, engine: &Engine, text: &str, i: usize, env: &Env) -> Vec<String> {
+        let words = split(text);
+        if i >= words.len() {
+            return Vec::new();
+        }
+        self.update_kb(engine, env.layout);
+        let Some((_, kb)) = self.kb.as_ref() else { return Vec::new() };
+        match propose(engine, &self.table, &self.families, kb, &self.cfg.candidates, text, &words, i, env) {
+            Ok(p) => p.candidates.into_iter().map(|c| c.to).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
     fn look(&mut self, engine: &Engine, text: &str, words: &[Word], i: usize, env: &Env) -> Option<(usize, usize, String, Kind, f32)> {
         let w = words[i];
         // Duplicate-word deletion ("the the dog" -> "the dog") for accidental function-word repeats.
@@ -416,7 +486,7 @@ impl<L: Lm> Reviewer<L> {
             && !w.ends_sentence
             && right_end(words, i, self.cfg.max_right) > i + 1
         {
-            let first = left_start(words, i, self.cfg.max_left_chars);
+            let first = left_start(words, i, self.cfg.max_left_chars, env.origin);
             let end = words[right_end(words, i, self.cfg.max_right) - 1].end;
             let cut = words[i - 1].end;
             // (the language the last look read in)
@@ -436,15 +506,7 @@ impl<L: Lm> Reviewer<L> {
                 }
             }
         }
-        let ep = engine.params();
-        let p_hash = ep.cost_sub_adjacent.to_bits() as u64
-            ^ ((ep.cost_sub_diagonal.to_bits() as u64) << 16)
-            ^ ((ep.cost_delete.to_bits() as u64) << 32)
-            ^ ((ep.cost_first_letter.to_bits() as u64) << 48);
-        if self.kb.as_ref().is_none_or(|(l, _)| *l != env.layout) || self.kb_hash != p_hash {
-            self.kb = Some((env.layout, KeyboardModel::new(env.layout, ep)));
-            self.kb_hash = p_hash;
-        }
+        self.update_kb(engine, env.layout);
         let kb = &self.kb.as_ref()?.1;
         let Proposal { mut candidates, protect, p_fr, .. } = match propose(engine, &self.table, &self.families, kb, &self.cfg.candidates, text, words, i, env) {
             Ok(p) => p,
@@ -454,7 +516,89 @@ impl<L: Lm> Reviewer<L> {
             }
         };
         let w = words[i];
-        let first = left_start(words, i, self.cfg.max_left_chars);
+        // a change of number only where the words before say so (`numcue.rs`): `a mistakes`,
+        // `three day`, `they was`; never `the results` -> result because it reads better
+        if self.cfg.number_cue && p_fr < 0.5 {
+            let mut before: Vec<String> = Vec::new();
+            for j in (0..i).rev() {
+                if words[j].has_trailing_punct() || before.len() == 3 {
+                    break;
+                }
+                before.push(words[j].core(text).to_lowercase());
+            }
+            before.reverse();
+            let before: Vec<&str> = before.iter().map(|s| s.as_str()).collect();
+            let typed = w.core(text);
+            // (the other words of the sentence, for the past-tense markers)
+            let mut first = i;
+            while first > 0 && !words[first - 1].core(text).is_empty() && !text[words[first - 1].core_end..words[first - 1].end].contains(['.', '!', '?']) {
+                first -= 1;
+            }
+            let mut last = i;
+            while last + 1 < words.len() && !text[words[last].core_end..words[last].end].contains(['.', '!', '?']) {
+                last += 1;
+            }
+            let sentence: Vec<String> = (first..=last).filter(|&j| j != i).map(|j| words[j].core(text).to_lowercase()).collect();
+            let sentence: Vec<&str> = sentence.iter().map(|s| s.as_str()).collect();
+            let families = &self.families;
+            // (a capital on the word before, where no sentence starts: a name, `Fred were`)
+            let name_before = i > 0
+                && !words[i - 1].has_trailing_punct()
+                && words[i - 1].core(text).chars().next().is_some_and(|c| c.is_uppercase())
+                && words[i - 1].core(text).chars().skip(1).all(|c| c.is_lowercase())
+                // (`Canadians` is a plural)
+                && !words[i - 1].core(text).ends_with('s')
+                && i >= 2
+                && !text[words[i - 2].core_end..words[i - 2].end].contains(['.', '!', '?']);
+            let form_of = |to: &str| -> crate::numcue::Form {
+                use crate::numcue::Form;
+                let t = to.to_lowercase();
+                if matches!(t.as_str(), "is" | "are" | "am") {
+                    return Form::Present;
+                }
+                if matches!(t.as_str(), "was" | "were") {
+                    return Form::Past;
+                }
+                if t.ends_with("ing") {
+                    return Form::Ing;
+                }
+                if let Some(v) = families.irregular(&t).next() {
+                    return match (v[0] == t, v[1] == t, v[2] == t) {
+                        (true, _, _) => Form::Base,
+                        (_, true, true) => Form::PastOrParticiple,
+                        (_, true, false) => Form::Past,
+                        (_, false, true) => Form::Participle,
+                        _ => Form::Other,
+                    };
+                }
+                if t.ends_with("ed") {
+                    return Form::PastOrParticiple;
+                }
+                if typed.to_lowercase().starts_with(t.trim_end_matches('e')) && typed.len() > t.len() {
+                    return Form::Base;
+                }
+                Form::Other
+            };
+            candidates.retain(|c| match c.kind {
+                Kind::Number => crate::numcue::cue(&before, typed, &c.to, name_before) == crate::numcue::Cue::For,
+                Kind::VerbForm if self.cfg.verb_cue => crate::numcue::verb_cue(&before, &sentence, form_of(&c.to)) == crate::numcue::Cue::For,
+                _ => true,
+            });
+            if candidates.is_empty() {
+                return None;
+            }
+        }
+        // ill + a bare verb is I'll whatever the scores say (ill call, ill be, ill send): the
+        // adjective is followed by a noun, a preposition or an adverb (ill health, ill for weeks)
+        if w.core(text).eq_ignore_ascii_case("ill")
+            && !w.has_trailing_punct()
+            && let Some(next) = words.get(i + 1)
+            && ill_takes_verb(&next.core(text).to_lowercase())
+            && let Some(c) = candidates.iter().find(|c| c.kind == Kind::Apostrophe)
+        {
+            return Some((w.core_start, w.core_end, c.to.clone(), Kind::Apostrophe, 0.0));
+        }
+        let first = left_start(words, i, self.cfg.max_left_chars, env.origin);
         let end = words[right_end(words, i, self.cfg.max_right) - 1].end;
         // the prefix ends where the previous word ends; the variant starts with the space
         let cut = if i > first { words[i - 1].end } else { w.start };
@@ -567,7 +711,7 @@ impl<L: Lm> Reviewer<L> {
         };
         let typed_own = own_score(0, w.core(text));
         let own: Vec<f32> = candidates.iter().enumerate().map(|(k, c)| own_score(k + 1, &c.to) - typed_own).collect();
-        let chosen = decide_split(&self.cfg, *typed_score, &candidates, scores, protect, Some(&own));
+        let chosen = decide_split(&self.cfg, *typed_score, &candidates, scores, protect, Some(&own), w.core(text));
         let result = chosen.map(|(k, over)| (w.core_start, w.core_end, candidates[k].to.clone(), candidates[k].kind, over));
         self.looks.push(Look { word_index: i, typed: w.core(text).to_string(), candidates, typed_score: *typed_score, scores: scores.to_vec(), own, protect, chosen: chosen.map(|c| c.0), tokens });
         result
@@ -590,14 +734,15 @@ fn is_repeat_candidate(word: &str) -> bool {
 
 impl Reviewer<crate::llm::Llama> {
     /// Predict the next 1-2 words after `text` (trailing whitespace trimmed) reusing the KV cache.
-    pub fn predict_next(&mut self, text: &str, p_fr: f32, max_words: usize, top_k: usize) -> Vec<(String, f32)> {
+    /// `origin`: the text's absolute offset in the field (`left_start`).
+    pub fn predict_next(&mut self, text: &str, p_fr: f32, max_words: usize, top_k: usize, origin: usize) -> Vec<(String, f32)> {
         let trimmed = text.trim_end();
         if trimmed.is_empty() {
             return Vec::new();
         }
         let words = split(trimmed);
         let window = if let Some(last) = words.last() {
-            let first = left_start(&words, words.len() - 1, self.cfg.max_left_chars);
+            let first = left_start(&words, words.len() - 1, self.cfg.max_left_chars, origin);
             &trimmed[words[first].start..last.end]
         } else {
             trimmed
@@ -624,6 +769,27 @@ impl Reviewer<crate::llm::Llama> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn forms_of_one_word_are_one_word() {
+        assert!(same_word("service", "services"));
+        assert!(same_word("depart", "departing"));
+        assert!(same_word("country", "countries"));
+        assert!(same_word("country", "country's"));
+        assert!(!same_word("service", "series"));
+        assert!(!same_word("this", "his"));
+        assert!(!same_word("services", "services"));
+    }
+
+    #[test]
+    fn ill_is_the_contraction_before_a_bare_verb_only() {
+        for w in ["be", "call", "send", "probably", "just"] {
+            assert!(super::ill_takes_verb(w), "{w}");
+        }
+        for w in ["for", "today", "health", "and", "with", "effects"] {
+            assert!(!super::ill_takes_verb(w), "{w}");
+        }
+    }
+
     use super::*;
 
     fn cand(to: &str, kind: Kind, cost: f32) -> Candidate {
@@ -677,13 +843,13 @@ mod tests {
         let cfg = Config::default();
         let c = [cand("dog", Kind::Number, 0.0)];
         // "the dogs barks": dog wins by 8 with the words after it, by nothing before them
-        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, Some(&[0.2])), None);
-        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, Some(&[cfg.own_min + 0.1])).map(|g| g.0), Some(0));
+        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, Some(&[0.2]), ""), None);
+        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, Some(&[cfg.own_min + 0.1]), "").map(|g| g.0), Some(0));
         // not measured: the whole score decides
-        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, None).map(|g| g.0), Some(0));
+        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, None, "").map(|g| g.0), Some(0));
         // the other kinds are read with both sides, as before
         let c = [cand("there", Kind::Set, 0.0)];
-        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, Some(&[-1.0])).map(|g| g.0), Some(0));
+        assert_eq!(decide_split(&cfg, -26.0, &c, &[-18.0], 0.0, Some(&[-1.0]), "").map(|g| g.0), Some(0));
     }
 
     #[test]
@@ -747,14 +913,42 @@ mod tests {
         let t = "Aaa bbb. Ccc ddd eee. Fff ggg hhh";
         let w = split(t);
         // everything fits: start of the text
-        assert_eq!(left_start(&w, 7, 600), 0);
-        // only the last sentence and a bit fit: start of the nearest sentence that fits
-        assert_eq!(left_start(&w, 7, 21), 2);
-        assert_eq!(left_start(&w, 7, 8), 5);
+        assert_eq!(left_start(&w, 7, 600, 0), 0);
+        // past it: from the anchor (20), the sentence that starts there
+        assert_eq!(left_start(&w, 7, 21, 0), 5);
+        // anchor 24 (mid-sentence, no sentence start near): the first word after it
+        assert_eq!(left_start(&w, 7, 8, 0), 6);
         // one long sentence: cut at a word
         let long = "a1 a2 a3 a4 a5 a6 a7 a8";
         let lw = split(long);
-        assert_eq!(left_start(&lw, 7, 7), 5);
+        assert_eq!(left_start(&lw, 7, 7, 0), 6);
+    }
+
+    #[test]
+    fn the_left_context_moves_in_steps_not_with_every_word() {
+        let mut t = String::new();
+        for k in 0..300 {
+            t.push_str(&format!("w{k}{} ", if k % 7 == 6 { "." } else { "" }));
+        }
+        let w = split(&t);
+        let mut moves = 0;
+        let mut last = 0;
+        for i in 0..w.len() {
+            let s = left_start(&w, i, 120, 0);
+            assert!(w[i].start - w[s].start <= 120, "at most max_chars read");
+            assert!(w[i].start <= 120 || w[i].start - w[s].start >= 30, "at least a quarter read");
+            if s != last {
+                moves += 1;
+                last = s;
+            }
+        }
+        // (about 1,700 chars: one move per 60 chars at most)
+        assert!(moves <= t.len() / 60 + 1, "{moves} moves");
+        // a buffer that drops its first 40 chars: same anchor, read from the same word
+        let cut = w.iter().position(|x| x.start >= 40).unwrap();
+        let w2 = split(&t[w[cut].start..]);
+        let i = 200;
+        assert_eq!(w[left_start(&w, i, 120, 0)].start, w[cut].start + w2[left_start(&w2, i - cut, 120, w[cut].start)].start);
     }
 
     fn test_engine(words: &[&str]) -> Engine {
@@ -811,14 +1005,14 @@ mod tests {
         let env = Env::default();
 
         // Single-token: Stage 1 uses score_next, never calls Stage-2 score()
-        let mut r1 = Reviewer::new(MockLm { next_calls: Cell::new(0), score_calls: Cell::new(0), multi_token_cand: false }, Config::default());
+        let mut r1 = Reviewer::new(MockLm { next_calls: Cell::new(0), score_calls: Cell::new(0), multi_token_cand: false }, Config { number_cue: false, ..Config::default() });
         let fixes1 = r1.review_range(&eng, "the dog ran away", &env, 1..2);
         assert!(fixes1.is_empty());
         assert_eq!(r1.lm().next_calls.get(), 1);
         assert_eq!(r1.lm().score_calls.get(), 0);
 
         // Multi-token: Stage 1 uses 1 score() call on alone_variants, never calls Stage-2 right-context score()
-        let mut r2 = Reviewer::new(MockLm { next_calls: Cell::new(0), score_calls: Cell::new(0), multi_token_cand: true }, Config::default());
+        let mut r2 = Reviewer::new(MockLm { next_calls: Cell::new(0), score_calls: Cell::new(0), multi_token_cand: true }, Config { number_cue: false, ..Config::default() });
         let fixes2 = r2.review_range(&eng, "the dog ran away", &env, 1..2);
         assert!(fixes2.is_empty());
         assert_eq!(r2.lm().next_calls.get(), 0);

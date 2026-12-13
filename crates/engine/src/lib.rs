@@ -24,9 +24,13 @@ pub mod lexicon;
 pub mod lid;
 pub mod lm;
 pub mod params;
+pub mod chat;
+pub mod participle;
 pub mod personal;
 pub mod phrases;
 pub mod predict;
+pub mod pronoun;
+pub mod realword;
 pub mod symspell;
 pub mod token;
 
@@ -49,6 +53,10 @@ use token::{Casing, Chars, MAX_WORD, casing, lower};
 
 /// French elision prefixes: `l'ecole` is `l'` + `ecole` before any gate (docs/M1-DATA-CONTRACT.md).
 use lang::ELISIONS;
+
+/// A missing-apostrophe form that is no French word (im, cant, ill) is fixed unless the text is
+/// at least this French (an app where French was typed starts each message leaning French).
+const CONTRACTION_MAX_P_FR: f32 = 0.85;
 
 /// The engine: read-only data, parameters, keyboard models and the personal model.
 pub struct Engine {
@@ -139,6 +147,90 @@ impl Engine {
         self.now = now;
     }
 
+    /// The lexicon id of the first word of `after` (the read-ahead), if it is a word: nothing
+    /// when punctuation comes first (`htis.`), the word must be followed by a space or punctuation
+    /// (a word still being typed is not read).
+    /// The words a known lower-case word may have been meant as, judged by its two neighbours
+    /// (`realword::scan`), with their log-likelihood ratio, best first: for the second look,
+    /// which weighs them with the whole sentence. `ctx.typed` is the word's core; `ctx.after`
+    /// must hold the next word.
+    pub fn real_word_alternatives(&self, ctx: &Context, min_llr: f32) -> Vec<(String, f32)> {
+        let p = &self.params;
+        let lower: Vec<char> = ctx.typed.chars().map(|c| if c == '\u{2019}' { '\'' } else { c }).collect();
+        if lower.iter().any(|c| c.is_uppercase()) {
+            return vec![];
+        }
+        let lower_str: String = lower.iter().collect();
+        let Some(id) = self.data.lexicon.lookup_str(&lower_str) else { return vec![] };
+        let prior = ctx.p_fr_prior.unwrap_or(match ctx.layout {
+            Layout::Azerty => p.lang_prior_azerty,
+            _ => p.lang_prior_us,
+        });
+        let mut before = lang::analyse(ctx.before, &self.data.lexicon, p, prior, &self.abbreviations);
+        before.next1_id = self.next_word(ctx.after);
+        if before.in_code {
+            return vec![];
+        }
+        realword::scan(&self.data, p, self.kb(ctx.layout), id, &lower, &before)
+            .into_iter()
+            .filter(|f| f.llr >= min_llr)
+            .map(|f| (self.data.lexicon.form(f.id).to_string(), f.llr))
+            .collect()
+    }
+
+    fn next_word(&self, after: &str) -> Option<u32> {
+        let rest = after.trim_start_matches([' ', '\u{a0}']);
+        let end = rest.find(|c: char| !(c.is_alphabetic() || c == '\'' || c == '\u{2019}')).unwrap_or(rest.len());
+        if end == 0 || end == rest.len() {
+            return None;
+        }
+        let w: String = rest[..end].chars().map(|c| if c == '\u{2019}' { '\'' } else { token::lower(c) }).collect();
+        self.data.lexicon.lookup_str(&w)
+    }
+
+    /// The very common English word one swap or one neighbouring key from `lower`, attested
+    /// after the previous word (or at a sentence start: at least 0.3% of what follows it), if there
+    /// is exactly one.
+    fn cased_slip(&self, lower: &[char], before: &lang::Before, layout: Layout) -> Option<String> {
+        let kb = self.kb(layout);
+        let prev = if before.sentence_start { Some(lm::SENT_START) } else { before.prev1_id };
+        let prev = prev?;
+        let mut found: Option<String> = None;
+        let consider = |w: Vec<char>, found: &mut Option<String>| -> bool {
+            let s: String = w.iter().collect();
+            if let Some(id) = self.data.lexicon.lookup_str(&s)
+                && self.data.lexicon.flags(id) & FLAG_CASED == 0
+                && correct::fpm_in(&self.data, id, lexicon::LANG_EN) >= 1000.0
+                && self.data.lm_en.bigram_count(prev, id) as f32 >= 0.003 * self.data.lm_en.uni_count(prev) as f32
+            {
+                if found.as_ref().is_some_and(|f| *f != s) {
+                    return false;
+                }
+                *found = Some(s);
+            }
+            true
+        };
+        for i in 0..lower.len().saturating_sub(1) {
+            let mut w = lower.to_vec();
+            w.swap(i, i + 1);
+            if w != lower && !consider(w, &mut found) {
+                return None;
+            }
+        }
+        for i in 0..lower.len() {
+            for c in 'a'..='z' {
+                if c != lower[i] && matches!(kb.relation(lower[i], c), keyboard::Relation::Adjacent) {
+                    let mut w = lower.to_vec();
+                    w[i] = c;
+                    if !consider(w, &mut found) {
+                        return None;
+                    }
+                }
+            }
+        }
+        found
+    }
+
     fn kb(&self, layout: Layout) -> &KeyboardModel {
         match layout {
             Layout::Azerty => &self.kb_azerty,
@@ -200,6 +292,62 @@ impl Engine {
 
     // --- the hot path ----------------------------------------------------------------------
 
+    /// P(French) of the sentence being typed alone, from an even prior (the running estimate
+    /// carries the previous sentences' language).
+    fn sentence_p_fr(&self, before: &str) -> f32 {
+        let start = before.rfind(['.', '!', '?', '…', '\n']).map_or(0, |i| i + before[i..].chars().next().map_or(1, char::len_utf8));
+        lang::analyse(&before[start..], &self.data.lexicon, &self.params, 0.5, &self.abbreviations).p_fr
+    }
+
+    /// The participle the auxiliary before `lower` calls for: its `-é` form when typed without
+    /// the accent (`il a mange` -> `mangé`) or as the infinitive (`j'ai manger` -> `mangé`,
+    /// `vous avez mangez`), when frequent enough against the typed word and its other spellings.
+    /// A word typed with its final accent elsewhere was spelled on purpose (`elle est prête`).
+    fn participle(&self, lower_str: &str, lower: &[char], f: participle::Found) -> Option<String> {
+        let lx = &self.data.lexicon;
+        let is_fr = |id: u32| lx.lang(id) & lexicon::LANG_FR != 0;
+        let fr_f = |w: &str| lx.lookup_str(w).filter(|&id| is_fr(id)).map(|id| lx.fpm_fr(id));
+        if let Some(stem) = lower_str.strip_suffix("er").or_else(|| lower_str.strip_suffix("ez"))
+            && lower.len() >= 4
+        {
+            // `c'est aller trop loin`, `j'ai été manger` (spoken: went to eat) keep the infinitive
+            if f.ete || (f.ce && f.aux == participle::Aux::Etre) {
+                return None;
+            }
+            let typed_f = fr_f(lower_str)?;
+            let cand = format!("{stem}é");
+            let cand_f = fr_f(&cand)?;
+            // a `-ez` form is rarer than its participle when it is a verb (`chez` is not)
+            let ratio = if lower_str.ends_with("ez") { 1.0 } else { participle::verb_ratio(f.aux) };
+            return (cand_f >= ratio * typed_f).then_some(cand);
+        }
+        if lower.iter().any(|c| "àâäéèêëîïôöùûüÿ".contains(*c)) {
+            return None;
+        }
+        let mut ids: smallvec::SmallVec<[u32; 8]> = smallvec::SmallVec::new();
+        self.data.accent.candidates(lx, lower, &mut ids);
+        let best = ids.iter().copied().filter(|&id| is_fr(id) && participle::participle_shape(lower_str, lx.form(id))).max_by(|&a, &b| lx.fpm_fr(a).total_cmp(&lx.fpm_fr(b)))?;
+        let typed_f = fr_f(lower_str).unwrap_or(0.0);
+        let rival_f = if f.aux == participle::Aux::Etre { ids.iter().copied().filter(|&id| id != best && is_fr(id) && !participle::participle_shape(lower_str, lx.form(id))).map(|id| lx.fpm_fr(id)).fold(0.0, f32::max) } else { 0.0 };
+        (lx.fpm_fr(best) >= participle::min_ratio(f.aux) * typed_f && lx.fpm_fr(best) >= rival_f).then(|| lx.form(best).to_string())
+    }
+
+    /// The infinitive a verb before `lower` calls for (`je veux passé` -> `passer`, `vous
+    /// devez mangez` -> `manger`), when it is a French word not far rarer than the typed one.
+    fn infinitive(&self, lower_str: &str, lower: &[char]) -> Option<String> {
+        let stem = lower_str.strip_suffix('é').or_else(|| lower_str.strip_suffix("ez"))?;
+        if lower.len() < 4 {
+            return None;
+        }
+        let lx = &self.data.lexicon;
+        let fr_f = |w: &str| lx.lookup_str(w).filter(|&id| lx.lang(id) & lexicon::LANG_FR != 0).map(|id| lx.fpm_fr(id));
+        let cand = format!("{stem}er");
+        let cand_f = fr_f(&cand)?;
+        // a `-ez` form is rarer than its infinitive when it is a verb (`aller chez`: `cher`)
+        let ratio = if lower_str.ends_with("ez") { 1.0 } else { participle::INFINITIVE_RATIO };
+        (cand_f >= ratio * fr_f(lower_str).unwrap_or(0.0)).then_some(cand)
+    }
+
     /// Decide at a word boundary.
     pub fn decide(&self, ctx: &Context) -> Decision {
         self.run(ctx, None)
@@ -238,6 +386,8 @@ impl Engine {
         mix_bytes(&mut h, &ctx.before.as_bytes()[start..]);
         mix_bytes(&mut h, b"\0");
         mix_bytes(&mut h, ctx.typed.as_bytes());
+        mix_bytes(&mut h, b"\0");
+        mix_bytes(&mut h, ctx.after.as_bytes());
         mix_bytes(&mut h, b"\0");
         if let Some(app) = ctx.app {
             mix_bytes(&mut h, app.as_bytes());
@@ -349,11 +499,24 @@ impl Engine {
         // while symbols like @ # / \ _ + remain in `core` so shape_gate rejects them.
         let raw = ctx.typed;
         let is_wrap_open = |c: char| matches!(c, '(' | '[' | '{' | '"' | '\'' | '«' | '“' | '‘' | '¡' | '¿');
-        let is_wrap_close = |c: char| matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '"' | '\'' | '»' | '”' | '’' | '…');
+        // (a dash right after a word is punctuation: "reviews- this is", "tubes– all")
+        let is_wrap_close = |c: char| matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '"' | '\'' | '»' | '”' | '’' | '…' | '-' | '–' | '—');
         let start = raw.find(|c: char| !is_wrap_open(c)).unwrap_or(raw.len());
         let end = raw[start..].rfind(|c: char| !is_wrap_close(c)).map_or(start, |i| start + i + raw[start + i..].chars().next().map_or(1, |c| c.len_utf8()));
         let (mut prefix, mut core, suffix) = (&raw[..start], &raw[start..end], &raw[end..]);
-        if core.is_empty() {
+        // (a bracket inside the word is notation, not a typo: one(s), (re)send)
+        if core.is_empty() || core.contains(['(', ')', '[', ']']) {
+            return Decision::Leave;
+        }
+        // Notation or two words, never one word to respell: a word that starts with a mark
+        // ("-you", ",they", "`honesty"), holds a comma or a long dash between two words
+        // ("ago,they", "world—it", "two--fold"), or is cut off with a hyphen ("thr-", "uphi-":
+        // the hyphen is the user's, and the word is not finished)
+        let first = core.chars().next().unwrap_or(' ');
+        if (!first.is_alphanumeric() && !matches!(first, '\'' | '’')) || core.contains([',', '—', '–', '…']) || core.contains("--") || suffix.starts_with('-') {
+            if let Some(t) = trace.as_deref_mut() {
+                t.gate = Some(Gate::Symbol);
+            }
             return Decision::Leave;
         }
         // a French elision (l'ecole, qu’il) is two tokens: the prefix stays, the rest is the word
@@ -399,6 +562,7 @@ impl Engine {
             _ => p.lang_prior_us,
         });
         let mut before = lang::analyse(ctx.before, &self.data.lexicon, p, prior, &self.abbreviations);
+        before.next1_id = self.next_word(ctx.after);
         if let Some(el) = elision {
             // (the elision is the previous word now: l' takes the sentence capital and the bigram slot)
             let mut key = [0u8; 16];
@@ -444,6 +608,18 @@ impl Engine {
             return replace(text.to_string(), Kind::Caps, 1.0, Reason::ForcedCasing);
         }
 
+        // chat abbreviations and slang typed lower-case (idk, thx, lowkey) and letters stretched
+        // for emphasis (sooo, yesss, pleaseee): what the user meant, never respelled or re-cased
+        // (in any casing: Lol, Hmmm at a sentence start, LMAO)
+        if chat::is_chat_word(lower_str)
+            || (self.data.lexicon.lookup(lower_bytes).is_none() && before.p_fr < 0.6 && chat::g_dropped(lower_str))
+            || chat::stretch(lower.as_slice(), &|w: &str| self.data.lexicon.lookup_str(w).map(|id| correct::fpm_any(&self.data, id))) == chat::Stretch::Emphasis {
+            if let Some(t) = trace.as_deref_mut() {
+                t.gate = Some(Gate::Chat);
+            }
+            return Decision::Leave;
+        }
+
         // explicit capital patterns that the shape gates would otherwise block
         if !ctx.caps_lock {
             if before.p_fr < p.english_i_max_p_fr
@@ -462,21 +638,106 @@ impl Engine {
             {
                 return replace(fixed, Kind::Caps, 0.9, Reason::TwoCapitals);
             }
+            // `Im`, `Ive`, `Ill`, `Id` with the capital of I mid-sentence, and the bare forms
+            // that are words of their own (ill, id, hell, shell, wed, well, lets): the grammar
+            // around them and the word pairs on both sides decide, once the next word is typed
+            // (pronoun.rs). A name stays a name: `Jony Ive`, `Mr Ive`, `by Ive`
+            let i_capital = shape == Casing::Capitalised && !before.sentence_start && matches!(lower_str, "im" | "ive" | "ill" | "id");
+            let bare_word = shape == Casing::Lower && matches!(lower_str, "ill" | "id" | "hell" | "shell" | "wed" | "well" | "lets");
+            if (i_capital || bare_word)
+                && !before.in_code
+                && !before.in_quote
+                && before.p_fr < if i_capital { CONTRACTION_MAX_P_FR } else { 0.5 }
+                && before.next1_id.is_some()
+                && !self.personal.is_user_or_learned_word(lower_str)
+                && !self.personal.in_session_lexicon(lower_str)
+                && let Some(full) = pronoun::full_form(lower_str)
+                && pronoun::read(&self.data, ctx.before, &before, core, suffix, ctx.after) == pronoun::Reading::Contraction
+            {
+                let text = pronoun::written(full);
+                let wants_capital = before.sentence_start && !before.after_colon && !before.in_quote;
+                let text = if wants_capital { caps::capitalise(&text.chars().collect::<Vec<_>>()) } else { text };
+                return replace(text, Kind::Typo, 0.9, Reason::Contraction);
+            }
             // a contraction without its apostrophe (im -> I'm, dont -> don't), in English text,
-            // unless the user keeps the bare form (a word of theirs, or reverted this session)
-            if before.p_fr < p.english_i_max_p_fr
+            // unless the user keeps the bare form (a word of theirs, or reverted this session).
+            // A bare form that is no French word (im, cant, wont) is English evidence of its
+            // own: only clearly French text stops it (an app where French was typed before
+            // starts each message leaning French); one that is (dont) needs English text.
+            let not_french = self.data.lexicon.lookup(lower_bytes).is_none_or(|id| self.data.lexicon.lang(id) & lexicon::LANG_FR == 0);
+            // (one switching language from one sentence to the next: the running estimate still
+            // leans to the last sentence's language, so this one is read alone)
+            let english_enough = before.p_fr < p.english_i_max_p_fr || (not_french && (before.p_fr < CONTRACTION_MAX_P_FR || self.sentence_p_fr(ctx.before) < CONTRACTION_MAX_P_FR)) || caps::after_i(ctx.before);
+            if english_enough
                 && !before.in_code
                 && !before.in_quote
                 && !before.prev_is_title
                 && shape != Casing::Upper
                 && !(shape == Casing::Capitalised && !before.sentence_start && (lower_str == "ive" || self.data.lexicon.lookup(lower_bytes).is_some()))
                 && let Some(fixed) = caps::contraction(lower_str)
+                // (`an im`, `by ive`: a noun or a name where I cannot stand)
+                && !(matches!(lower_str, "im" | "ive") && pronoun::read(&self.data, ctx.before, &before, core, suffix, ctx.after) == pronoun::Reading::Other)
                 && !self.personal.is_user_or_learned_word(lower_str)
                 && !self.personal.in_session_lexicon(lower_str)
             {
                 let wants_capital = before.sentence_start && !before.after_colon && !before.in_quote;
                 let text = if shape == Casing::Capitalised || wants_capital { caps::capitalise(&fixed.chars().collect::<Vec<_>>()) } else { fixed.to_string() };
                 return replace(text, Kind::Typo, 0.95, Reason::Contraction);
+            }
+            // a possessive without its apostrophe where no -s plural exists (everyones, wifes)
+            if shape == Casing::Lower
+                && before.p_fr < CONTRACTION_MAX_P_FR
+                && !before.in_code
+                && self.data.lexicon.lookup(lower_bytes).is_none()
+                && let Some(stem) = lower_str.strip_suffix('s')
+                && caps::possessive_only(stem)
+                && self.data.lexicon.lookup_str(stem).is_some_and(|id| self.data.lexicon.lang(id) & lexicon::LANG_EN != 0)
+                && !self.personal.is_user_or_learned_word(lower_str)
+                && !self.personal.in_session_lexicon(lower_str)
+            {
+                return replace(format!("{stem}'s"), Kind::Typo, 0.9, Reason::Contraction);
+            }
+            // ill -> I'll where only the pronoun fits: the first word of a sentence, or after a
+            // comma or a word that a subject follows (ok, yeah, guess, hope, tomorrow…). Anywhere
+            // else the sentence check decides with the words after it (I feel ill / ill be there)
+            if lower_str == "ill"
+                && (before.p_fr < CONTRACTION_MAX_P_FR || self.sentence_p_fr(ctx.before) < CONTRACTION_MAX_P_FR)
+                && !before.in_code
+                && !before.in_quote
+                && shape != Casing::Upper
+                && (before.sentence_start || caps::subject_slot(ctx.before))
+                // (once the next word is typed, and not where it reads as the adjective:
+                // `bereavement, ill health`)
+                && before.next1_id.is_some()
+                && pronoun::read(&self.data, ctx.before, &before, core, suffix, ctx.after) != pronoun::Reading::Other
+                && !self.personal.is_user_or_learned_word(lower_str)
+                && !self.personal.in_session_lexicon(lower_str)
+            {
+                return replace("I'll".to_string(), Kind::Typo, 0.9, Reason::Contraction);
+            }
+            // a French participle after its auxiliary: il a mange -> mangé, j'ai manger -> mangé
+            if !before.in_code
+                && !before.in_quote
+                && shape == Casing::Lower
+                && let Some(f) = participle::find(ctx.before)
+                && (before.p_fr >= 0.6 || (before.p_fr >= 0.3 && f.pronoun))
+                && let Some(text) = self.participle(lower_str, lower.as_slice(), f)
+                && !self.personal.is_user_or_learned_word(lower_str)
+                && !self.personal.in_session_lexicon(lower_str)
+            {
+                return replace(text, Kind::Accent, 0.9, Reason::Participle);
+            }
+            // and the infinitive after a verb that takes one: je veux passé -> passer
+            if !before.in_code
+                && !before.in_quote
+                && shape == Casing::Lower
+                && let Some(verb) = participle::infinitive_slot(ctx.before)
+                && (before.p_fr >= 0.6 || (before.p_fr >= 0.3 && verb))
+                && let Some(text) = self.infinitive(lower_str, lower.as_slice())
+                && !self.personal.is_user_or_learned_word(lower_str)
+                && !self.personal.in_session_lexicon(lower_str)
+            {
+                return replace(text, Kind::Typo, 0.9, Reason::Infinitive);
             }
             if before.p_fr >= 0.55
                 && !before.in_code
@@ -570,10 +831,37 @@ impl Engine {
             if ctx.caps_lock || shape != Casing::Lower {
                 return Decision::Leave;
             }
+            let flags = self.data.lexicon.flags(id);
+            // a short word that is only a name or an acronym (ADN, Amd) typed in lower case one
+            // slip from a very common word that fits after the previous one: adn -> and
+            if flags & FLAG_CASED != 0
+                && flags & FLAG_FR_LOWER == 0
+                && lower.len() <= 4
+                && before.p_fr < 0.6
+                && let Some(w) = self.cased_slip(lower.as_slice(), &before, ctx.layout)
+            {
+                if let Some(t) = trace.as_deref_mut() {
+                    t.verdict = Some(Verdict::Applied);
+                }
+                let text = if wants_capital { caps::capitalise(&w.chars().collect::<Vec<_>>()) } else { w };
+                return replace(text, Kind::Typo, 0.85, Reason::Distance1);
+            }
+            // a real word one slip from the word both neighbours want (read-ahead only); a bare
+            // contraction (wed, hell) is pronoun.rs's: `wed love` is not `we love`
+            if !before.in_code
+                && pronoun::full_form(lower_str).is_none()
+                && let Some(f) = realword::check(&self.data, p, self.kb(ctx.layout), id, lower.as_slice(), &before)
+            {
+                if let Some(t) = trace.as_deref_mut() {
+                    t.verdict = Some(Verdict::Applied);
+                }
+                let form = self.data.lexicon.form(f.id);
+                let text = if wants_capital { caps::capitalise(&form.chars().collect::<Vec<_>>()) } else { form.to_string() };
+                return replace(text, Kind::Typo, 0.8, Reason::RealWord);
+            }
             if wants_capital {
                 return replace(caps::capitalise(typed_s), Kind::Caps, 0.9, Reason::SentenceStart);
             }
-            let flags = self.data.lexicon.flags(id);
             if p.recase_dictionary_proper
                 && flags & FLAG_CASED != 0
                 && flags & FLAG_FR_LOWER == 0
@@ -593,6 +881,14 @@ impl Engine {
             }
             return Decision::Leave;
         }
+        // already typed and kept earlier in this text (a name, a brand, a word of the trade):
+        // the user meant it
+        if p.seen_in_text_gate && typed_s.len() >= 3 && seen_in_text(ctx.before, lower_str) {
+            if let Some(t) = trace.as_deref_mut() {
+                t.gate = Some(Gate::WindowWord);
+            }
+            return Decision::Leave;
+        }
         let scorer = Scorer { data: &self.data, params: p, kb: self.kb(ctx.layout), personal: &self.personal, now: self.now };
         let mut cands: Cands = Cands::new();
         scorer.candidates(lower.as_slice(), lower_str, &before, !short_accent_path, shape == Casing::Lower || (shape == Casing::Capitalised && before.sentence_start), &mut cands);
@@ -601,7 +897,7 @@ impl Engine {
         let sig = correct::signals(p, typed_s, lower.as_slice(), shape, &before, ctx.stats.map(|s| s.confident()), session_seen, ctx.window_words, lid, &cands);
         let protect = sig.protect(p);
         let letters = typed_s.iter().filter(|c| c.is_alphabetic()).count();
-        let (verdict, chosen) = correct::decide(p, &self.data, &self.personal, lower_str, letters, shape == Casing::Capitalised, &before, &cands, protect, n_accent);
+        let (verdict, chosen) = correct::decide(p, &self.data, self.kb(ctx.layout), &self.personal, lower_str, letters, shape == Casing::Capitalised, &before, &cands, protect, n_accent);
         if let Some(t) = trace {
             t.protect = protect;
             t.tau = p.tau_base + p.k_protect * protect;
@@ -655,3 +951,13 @@ impl Engine {
         Decision::Leave
     }
 }
+
+/// `lower` (lower-case) stands as a whole word in `text`, whatever its case.
+fn seen_in_text(text: &str, lower: &str) -> bool {
+    if text.len() < lower.len() {
+        return false;
+    }
+    let is_word = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '’' | '-' | '_');
+    text.split(|c: char| !is_word(c)).any(|w| w.len() == lower.len() && w.to_lowercase() == lower)
+}
+

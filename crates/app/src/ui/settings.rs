@@ -219,6 +219,7 @@ pub const ROWS: &[Row] = &[
     Row::new(P::Privacy, "Files", "Data folder", "Settings, your lists, the learned words (encrypted), the log", folder_ctl).wide().also("where location explorer open appdata"),
     Row::new(P::Privacy, "Engine data", "Data on disk", "", pages::data_version_ctl).wide().also("version lexicon manifest download check update"),
     Row::new(P::Privacy, "Engine data", "Download automatically", "When the data is missing at start", auto_download_ctl).also("fresh install first run fetch").resets(|s, d| s.auto_download_data = d.auto_download_data),
+    Row::new(P::Privacy, "Engine data", "Update automatically", "New versions install themselves when you are away from the keyboard (checked every 6 hours; the tray menu checks now)", auto_update_ctl).also("update upgrade new version release latest").resets(|s, d| s.auto_update = d.auto_update),
     Row::new(P::Privacy, "Engine data", "Download address", "A release's download folder", data_url_ctl).wide().also("url server github").resets(|s, d| s.data_url = d.data_url.clone()),
 
     Row::new(P::Advanced, "Health", "Live", "", pages::health_ctl).whole().also("hook time average max queue depth corrections undos memory stats"),
@@ -558,6 +559,11 @@ fn folder_ctl(_ed: &mut Ed, ui: &mut egui::Ui) {
 
 fn auto_download_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
     switch_row(ui, &mut ed.s.auto_download_data);
+}
+
+fn auto_update_ctl(ed: &mut Ed, ui: &mut egui::Ui) {
+    switch_row(ui, &mut ed.s.auto_update);
+    note(ui, concat!("This is version ", env!("CARGO_PKG_VERSION")), DIM);
 }
 
 fn data_url_ctl(ed: &mut Ed, ui: &mut egui::Ui) {

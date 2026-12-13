@@ -49,6 +49,8 @@ pub struct Before {
     pub prev1: Chars,
     /// Lexicon id of prev1, `SENT_START` at a sentence start, `None` if unknown.
     pub prev1_id: Option<u32>,
+    /// Lexicon id of the word typed after this one (read-ahead), `None` if unknown or none.
+    pub next1_id: Option<u32>,
     pub prev_is_title: bool,
     pub prev_is_determiner: bool,
     pub prev_is_place_prep: bool,

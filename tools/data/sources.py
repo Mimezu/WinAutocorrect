@@ -10,7 +10,7 @@ import importlib.metadata
 import shutil
 from pathlib import Path
 
-from common import BUILD, LICENSES, RAW, ROOT, human_size, sha256_file
+from common import BUILD, LEIPZIG_1M_NAMES, LICENSES, RAW, ROOT, human_size, sha256_file
 
 DOWNLOAD_DATE = "2026-12-03"
 
@@ -83,11 +83,10 @@ SOURCES = [
     },
     {
         "key": "leipzig",
-        "name": "Leipzig Corpora Collection: eng_news_2024_300K and fra_news_2023_300K",
-        "version": "eng_news_2024_300K (built 2025-01-18), fra_news_2023_300K (built 2024-01-11)",
-        "urls": ["https://downloads.wortschatz-leipzig.de/corpora/eng_news_2024_300K.tar.gz",
-                 "https://downloads.wortschatz-leipzig.de/corpora/fra_news_2023_300K.tar.gz"],
-        "files": [RAW / "leipzig_en" / "eng_news_2024_300K.tar.gz", RAW / "leipzig_fr" / "fra_news_2023_300K.tar.gz"],
+        "name": "Leipzig Corpora Collection: 1M-sentence sets (English news 2024, web 2018, Wikipedia 2016; French news 2023, Canadian web 2020, Wikipedia 2021)",
+        "version": "eng_news_2024_1M, eng-com_web-public_2018_1M, eng_wikipedia_2016_1M, fra_news_2023_1M, fra-ca_web_2020_1M, fra_wikipedia_2021_1M (downloaded 2026-12-13); before that eng_news_2024_300K and fra_news_2023_300K",
+        "urls": [f"https://downloads.wortschatz-leipzig.de/corpora/{n}.tar.gz" for names in LEIPZIG_1M_NAMES.values() for n in names],
+        "files": [RAW / "leipzig1m" / n / f"{n}.tar.gz" for names in LEIPZIG_1M_NAMES.values() for n in names],
         "license": "Terms of usage page (https://wortschatz.uni-leipzig.de/en/usage): corpora downloads "
                    "are CC BY 4.0 per the research note; the page also carries a general CC BY-NC "
                    "statement. NOT re-verified on 2026-12-03: the page is behind a JavaScript bot "
@@ -95,8 +94,8 @@ SOURCES = [
         "license_file": "Leipzig-Corpora.txt",
         "ship": "Build-only (derived n-gram counts; attribution kept anyway)",
         "fed": "unigrams_*.tsv, bigrams_*.tsv",
-        "notes": "News crawls; sentences are shuffled single sentences (no document context). "
-                 "Only the -sentences.txt files are used.",
+        "notes": "Shuffled single sentences (no document context). Only the -sentences.txt files are used; "
+                 "every sentence of the evaluation sets is left out of the counts.",
     },
 ]
 
@@ -169,9 +168,14 @@ def write_license_files() -> None:
     (LICENSES / "Leipzig-Corpora.txt").write_text(
         "Leipzig Corpora Collection (Deutscher Wortschatz, Universität Leipzig)\n"
         "https://wortschatz.uni-leipzig.de/en  -  https://downloads.wortschatz-leipzig.de/corpora/\n\n"
-        "Corpora used (build-only, to count unigrams and bigrams):\n"
-        "  eng_news_2024_300K  (300,000 English news sentences, 2024)\n"
-        "  fra_news_2023_300K  (300,000 French news sentences, 2023)\n\n"
+        "Corpora used (build-only, to count unigrams and bigrams), 1,000,000 sentences each:\n"
+        "  eng_news_2024_1M            English news, 2024\n"
+        "  eng-com_web-public_2018_1M  English web text, 2018\n"
+        "  eng_wikipedia_2016_1M       English Wikipedia, 2016\n"
+        "  fra_news_2023_1M            French news, 2023\n"
+        "  fra-ca_web_2020_1M          Canadian French web text, 2020\n"
+        "  fra_wikipedia_2021_1M       French Wikipedia, 2021\n"
+        "(before 2026-12-13: eng_news_2024_300K and fra_news_2023_300K)\n\n"
         "Citation: D. Goldhahn, T. Eckart & U. Quasthoff: Building Large Monolingual Dictionaries at\n"
         "the Leipzig Corpora Collection: From 100 to 200 Languages. In: Proceedings of the 8th\n"
         "International Language Resources and Evaluation (LREC'12), 2012.\n\n"

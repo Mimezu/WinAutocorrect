@@ -172,6 +172,7 @@ pub struct KeyboardModel {
     cost_insert_adjacent: f32,
     cost_insert_double: f32,
     cost_delete: f32,
+    cost_delete_apostrophe: f32,
     cost_transpose: f32,
     cost_sub_accent: f32,
     cost_sub_shift_pair: f32,
@@ -239,6 +240,7 @@ impl KeyboardModel {
             cost_insert_adjacent: p.cost_insert_adjacent,
             cost_insert_double: p.cost_insert_double,
             cost_delete: p.cost_delete,
+            cost_delete_apostrophe: p.cost_delete_apostrophe,
             cost_transpose: p.cost_transpose,
             cost_sub_accent: p.cost_sub_accent,
             cost_sub_shift_pair: p.cost_sub_shift_pair,
@@ -347,8 +349,13 @@ impl KeyboardModel {
                 let (sub_pen, sub_flag) = if sc > 0.0 && sf & F_NON_ACCENT != 0 { (first_pen(i, j) + last_pen(i, j), first_flag(i, j)) } else if sc > 0.0 { (0.0, first_flag(i, j)) } else { (0.0, 0) };
                 let mut best = (rows[prev][j - 1].0 + sc + sub_pen, rows[prev][j - 1].1 | sf | sub_flag);
                 // deletion: the intended char was not typed
-                let del_cost = if i >= 2 && lower(intended[i - 1]) == lower(intended[i - 2]) { self.cost_delete * 0.75 } else { self.cost_delete };
-                let d = rows[prev][j].0 + del_cost + first_pen(i, j) + last_pen(i, j);
+                // (an apostrophe left out is the commonest slip of all: no position penalty)
+                let d = if matches!(intended[i - 1], '\'' | '\u{2019}') {
+                    rows[prev][j].0 + self.cost_delete_apostrophe
+                } else {
+                    let del_cost = if i >= 2 && lower(intended[i - 1]) == lower(intended[i - 2]) { self.cost_delete * 0.75 } else { self.cost_delete };
+                    rows[prev][j].0 + del_cost + first_pen(i, j) + last_pen(i, j)
+                };
                 if d < best.0 {
                     best = (d, rows[prev][j].1 | F_NON_ACCENT | first_flag(i, j));
                 }

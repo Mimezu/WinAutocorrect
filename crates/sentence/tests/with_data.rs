@@ -163,20 +163,24 @@ fn the_verb_after_a_subject_can_take_its_s() {
     let (fixes, _) = all(&e, &[("start", -15.0), ("starts", -3.0)], "today it start to work again.", &en());
     assert_eq!(pairs(&fixes), [(2, "start", "starts")]);
     assert_eq!(fixes[0].kind, Kind::Agreement);
-    // no subject before it: the agreement rule proposes nothing (the family of the word does)
+    // no subject before it: the agreement rule proposes nothing, and the family's number form
+    // goes too: nothing before it says singular or plural (numcue.rs)
     let kinds = offered(&e, "a good start today", 2, &en());
-    assert!(kinds.contains(&("starts".to_string(), Kind::Number)), "{kinds:?}");
-    assert!(!kinds.iter().any(|k| k.1 == Kind::Agreement));
+    assert!(!kinds.iter().any(|k| k.1 == Kind::Agreement || k.1 == Kind::Number), "{kinds:?}");
 }
 
 #[test]
 fn french_words_are_weighed_in_french_text_only() {
     let Some(e) = engine() else { return };
     let scores = [("a", -15.0), ("à", -2.0), ("manger", -15.0), ("mangé", -3.0)];
-    // "il a": the verb after its subject is kept; "manger" after it becomes "mangé"; the second
-    // "a" is the preposition
+    // "il a": the verb after its subject is kept; "manger" after it is the engine's (its
+    // participle rule makes it "mangé" at the space), so the look leaves it; the second "a" is
+    // the preposition
     let (fixes, _) = all(&e, &scores, "Hier il a manger une pomme puis il est allé a la maison avec nous.", &fr());
-    assert_eq!(pairs(&fixes), [(3, "manger", "mangé"), (10, "a", "à")]);
+    assert_eq!(pairs(&fixes), [(10, "a", "à")]);
+    let mut ctx = engine::Context::new("Hier il a ", "manger");
+    ctx.p_fr_prior = Some(0.7);
+    assert_eq!(e.decide(&ctx).text(), Some("mangé"));
     // English text: "a" is the article, whatever the model says
     let (fixes, _) = all(&e, &scores, "Yesterday he found a good place to eat with his friends.", &en());
     assert!(fixes.is_empty());
@@ -205,12 +209,14 @@ fn review_looks_at_one_word_per_boundary_and_at_the_tail_when_the_sentence_ends(
 fn a_known_word_gets_its_other_forms() {
     let Some(e) = engine() else { return };
     // the engine's own fix of a typo is a known word like any other: "verifies" for "verify"
-    let (fixes, _) = all(&e, &[("verifies", -15.0), ("verify", -3.0)], "I need to verifies the numbers today.", &en());
-    assert_eq!(pairs(&fixes), [(3, "verifies", "verify")]);
+    let (fixes, _) = all(&e, &[("verifies", -15.0), ("verify", -3.0)], "I will verifies the numbers today.", &en());
+    assert_eq!(pairs(&fixes), [(2, "verifies", "verify")]);
     assert_eq!(fixes[0].kind, Kind::Number);
     let forms = offered(&e, "yesterday I walk to school", 2, &en());
-    assert_eq!(forms.iter().map(|f| f.0.as_str()).collect::<Vec<_>>(), ["walks", "walked", "walking"], "{forms:?}");
-    assert_eq!(forms[1].1, Kind::VerbForm);
+    // (`I walks` is never offered: I takes the plain form; `walking` needs a be before it;
+    // `walked` has `yesterday`, numcue.rs)
+    assert_eq!(forms.iter().map(|f| f.0.as_str()).collect::<Vec<_>>(), ["walked"], "{forms:?}");
+    assert_eq!(forms[0].1, Kind::VerbForm);
     assert!(offered(&e, "we have went there", 2, &en()).contains(&("gone".to_string(), Kind::VerbForm)));
     assert!(offered(&e, "the people is here", 2, &en()).contains(&("are".to_string(), Kind::Number)));
     // function words and look-alikes have no family; a name never gets a look
@@ -251,4 +257,92 @@ fn french_words_get_their_other_forms_in_french_text_only() {
     let mut r = Reviewer::new(ScriptLm::new(&[("enfant", -15.0), ("enfants", -3.0)]), cfg);
     assert!(r.review_all(&e, "Hier les enfant jouaient dans le jardin de la maison.", &fr()).is_empty());
     assert_eq!(r.lm().calls, 0);
+}
+
+#[test]
+fn the_engine_reads_the_next_word_for_a_dropped_letter() {
+    let Some(e) = engine() else { return };
+    let decide = |before: &str, word: &str, after: &str| {
+        let mut ctx = engine::Context::new(before, word);
+        ctx.p_fr_prior = Some(0.1);
+        ctx.after = after;
+        e.decide(&ctx).text().map(str::to_string)
+    };
+    // two one-slip readings close in score: the pairs on both sides pick the rarer one
+    // (`the her` is rare, `take her` is not) ...
+    assert_eq!(decide("obviously ", "tke", "her to the vet").as_deref(), Some("take"));
+    assert_eq!(decide("Underrated comment, ", "tae", "my upvote").as_deref(), Some("take"));
+    // ... and never push a word towards the more frequent one (`fom` is not `for`)
+    assert_ne!(decide("a letter ", "fom", "the bank").as_deref(), Some("for"));
+    // the slang `cus` (because) is left
+    assert_eq!(decide("I left early ", "cus", "I was tired"), None);
+}
+
+#[test]
+fn a_bare_contraction_is_read_from_its_grammar_not_guessed() {
+    let Some(e) = engine() else { return };
+    let decide = |before: &str, word: &str, after: &str| {
+        let mut ctx = engine::Context::new(before, word);
+        ctx.p_fr_prior = Some(0.1);
+        ctx.after = after;
+        e.decide(&ctx).text().map(str::to_string)
+    };
+    let mut bad = Vec::new();
+    // where only the pronoun fits
+    for (before, word, after, want) in [
+        ("and ", "Ive", "never seen it", "I've"),
+        ("I think ", "Ive", "been there before", "I've"),
+        ("honestly ", "Ive", "got no idea", "I've"),
+        ("the best movie ", "Ive", "ever watched", "I've"),
+        ("yesterday ", "Im", "so tired", "I'm"),
+        ("not sure ", "Im", "going tonight", "I'm"),
+        ("tell him ", "Ill", "call back later", "I'll"),
+        ("ok so ", "Id", "love to come", "I'd"),
+        ("maybe ", "ill", "just stay home", "I'll"),
+        ("tomorrow ", "id", "like to go", "I'd"),
+        ("he said ", "hell", "be late tonight", "he'll"),
+        ("I hope ", "shell", "be fine", "she'll"),
+        ("let me know and ", "well", "be there", "we'll"),
+        ("come on ", "lets", "go now", "let's"),
+        ("and of course ", "wed", "love to see you", "we'd"),
+    ] {
+        let got = decide(before, word, after);
+        if got.as_deref() != Some(want) {
+            bad.push(format!("{before}[{word}] {after} -> {got:?}, want {want}"));
+        }
+    }
+    // a name or the word itself
+    for (before, word, after) in [
+        ("designed by Jony ", "Ive", "and his team"),
+        ("an interview with ", "Ive", "about design"),
+        ("Mr ", "Ive", "said that"),
+        ("we sent the ", "Id", "card yesterday"),
+        ("send me an ", "im", "when you can"),
+        ("she has been very ", "ill", "for weeks"),
+        ("he was critically ", "ill", "in hospital"),
+        ("the long term ", "ill", "health of"),
+        ("your user ", "id", "is wrong"),
+        ("what the ", "hell", "is that"),
+        ("it went to ", "hell", "after that"),
+        ("found a ", "shell", "on the beach"),
+        ("it works ", "well", "for me"),
+        ("we might as ", "well", "go home"),
+        ("this app ", "lets", "you share files"),
+        ("they got ", "wed", "in June"),
+        ("bereavement, ", "ill", "health or death"),
+        ("critics call him crazy, ", "ill", "prepared and reckless"),
+        ("sleazy but ", "well", "put together"),
+        ("But that, ", "Ive", "said, would be selfish"),
+    ] {
+        let got = decide(before, word, after);
+        if got.is_some() {
+            bad.push(format!("{before}[{word}] {after} -> {got:?}, want it left"));
+        }
+    }
+    // the name, once written as one, stays one in the same text
+    let got = decide("Jony Ive left Apple in 2019, and later ", "Ive", "started a firm");
+    if got.is_some() {
+        bad.push(format!("name seen earlier -> {got:?}"));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }

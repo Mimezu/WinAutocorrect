@@ -25,10 +25,23 @@ pub struct Params {
     pub margin_runner_up: f32,
     /// Distance-2 candidates must beat the runner-up by this much more (02 §2.3: 10x).
     pub margin_runner_up_d2: f32,
+    /// The runner-up margin of a one-slip candidate once the next word is read (read-ahead).
+    pub margin_runner_up_read: f32,
+    /// With the next word read, two close one-slip candidates are told apart by the raw pair
+    /// counts on both sides when one leads by this much (ln); 0 turns it off.
+    pub tie_pair_margin: f32,
     /// Shortest typed word (letters) that may receive a distance-2 correction.
     pub min_len_d2: usize,
     /// Shortest typed word (letters) corrected at distance 1 without a bigram check.
     pub min_len_d1_free: usize,
+    /// A short word's target this frequent (per million) needs no attested bigram when the
+    /// previous word is too rare for the pair to be expected in the corpus (`Kueck qas` -> was).
+    pub short_free_fpm: f32,
+    /// The expected corpus count of (previous word, target) under which a missing bigram is no
+    /// evidence against the target.
+    pub short_expected_min: f32,
+    /// ...and only for a cheap slip (a swap, a neighbouring key): not `one` -> `done`.
+    pub short_free_max_cost: f32,
     /// Lowest frequency (per million) of a distance-1 target.
     pub min_fpm_d1: f32,
     /// Lowest frequency (per million) of a distance-2 target.
@@ -93,6 +106,48 @@ pub struct Params {
     pub cost_sub_accent: f32,
     pub cost_transpose: f32,
     pub cost_delete: f32,
+    /// Cost of an apostrophe left out (`varietys` for variety's, `dont`).
+    pub cost_delete_apostrophe: f32,
+    /// Weight of the word after a candidate, when it is known (read-ahead): its pointwise
+    /// association with the candidate is added to the language-model score.
+    pub w_right: f32,
+    // --- real-word slips (realword.rs), decided once the next word is known ---
+    pub rw_on: bool,
+    /// Only below this P(fr).
+    pub rw_max_p_fr: f32,
+    /// The odds against a slip at all (ln units), added to every slip's own cost.
+    pub rw_base: f32,
+    pub rw_cost_swap: f32,
+    pub rw_cost_key: f32,
+    pub rw_cost_drop: f32,
+    pub rw_cost_extra: f32,
+    pub rw_cost_confusion: f32,
+    /// Added when the slip touches the first letter (`wits` / its), and when the two words are
+    /// forms of one word (`innocents` / innocent: grammar, not a slip).
+    pub rw_cost_first: f32,
+    pub rw_cost_form: f32,
+    /// Added again for a letter typed in front of the word (`sand` for and).
+    pub rw_cost_front: f32,
+    /// Added for a typed word of `rw_long_from` letters or more: a long word typed is rarely a
+    /// slip into another word (`rainy` / rain, `groan` / grown, `faxed` / faced).
+    pub rw_long_from: u32,
+    pub rw_cost_long: f32,
+    /// Only with a known word before (or a sentence start): with an unknown one, the evidence
+    /// is one-sided and the more frequent word always wins (`Wildernest inn` / in).
+    pub rw_need_prev: bool,
+    /// The typed word is never in doubt when it pairs at least this often with both neighbours.
+    pub rw_typed_pair_max: f32,
+    /// Nor when it pairs this often with either neighbour (slips by sound excepted).
+    pub rw_typed_side_max: f32,
+    /// The neighbour: at least this frequent (per million), and this many times the typed word.
+    pub rw_min_fpm: f32,
+    pub rw_min_ratio: f32,
+    /// The neighbour's pairs with the next word (and the previous word, when known): at least
+    /// this many in the corpus.
+    pub rw_min_pair: f32,
+    /// Its log-likelihood ratio over the typed word, and its lead over the next neighbour.
+    pub rw_margin: f32,
+    pub rw_lead: f32,
     pub cost_insert: f32,
     pub cost_insert_adjacent: f32,
     pub cost_insert_double: f32,
@@ -183,6 +238,8 @@ pub struct Params {
     pub half_life_days: f32,
     /// A token typed confidently this many times in the session is never corrected.
     pub session_seen_gate: u32,
+    /// An unknown word already in the text before the caret (typed and kept) is left as typed.
+    pub seen_in_text_gate: bool,
 }
 
 /// How bold the corrections are: the user's one dial over the decision thresholds. Careful is
@@ -229,8 +286,13 @@ impl Default for Params {
             protect_no_fix: 0.85,
             margin_runner_up: 2.0,
             margin_runner_up_d2: 1.6,
+            margin_runner_up_read: 1.5,
+            tie_pair_margin: 2.0,
             min_len_d2: 4,
             min_len_d1_free: 4,
+            short_free_fpm: 300.0,
+            short_expected_min: 3.0,
+            short_free_max_cost: 2.0,
             min_fpm_d1: 0.3,
             min_fpm_d2: 2.0,
             min_len_d3: 6,
@@ -264,8 +326,31 @@ impl Default for Params {
             cost_sub_far: 3.0,
             cost_sub_shift_pair: 0.8,
             cost_sub_accent: 0.4,
-            cost_transpose: 1.0,
+            cost_transpose: 0.75,
             cost_delete: 1.2,
+            cost_delete_apostrophe: 0.3,
+            w_right: 1.5,
+            rw_on: true,
+            rw_max_p_fr: 0.3,
+            rw_base: 4.0,
+            rw_cost_swap: 0.0,
+            rw_cost_key: 0.5,
+            rw_cost_drop: 0.3,
+            rw_cost_extra: 0.5,
+            rw_cost_confusion: 0.5,
+            rw_cost_first: 3.0,
+            rw_cost_form: 100.0,
+            rw_cost_front: 2.0,
+            rw_long_from: 5,
+            rw_cost_long: 1.0,
+            rw_need_prev: false,
+            rw_typed_pair_max: 5.0,
+            rw_typed_side_max: 1e9,
+            rw_min_fpm: 20.0,
+            rw_min_ratio: 2.0,
+            rw_min_pair: 3.0,
+            rw_margin: 4.0,
+            rw_lead: 1.0,
             cost_insert: 2.2,
             cost_insert_adjacent: 1.2,
             cost_insert_double: 1.0,
@@ -321,6 +406,7 @@ impl Default for Params {
             app_sightings: 2,
             half_life_days: 60.0,
             session_seen_gate: 2,
+            seen_in_text_gate: true,
         }
     }
 }

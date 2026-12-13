@@ -1,4 +1,9 @@
-"""Build unigrams_{en,fr}.tsv and bigrams_{en,fr}.tsv from the Leipzig samples.
+"""Build unigrams_{en,fr}.tsv and bigrams_{en,fr}.tsv from the Leipzig corpora.
+
+Sources (2026-12-13): the 1M-sentence sets per language (news, web, Wikipedia; see
+LEIPZIG_1M in common.py), or the 300K news samples when those are missing. Every sentence of
+the evaluation sets (data/eval, data/eval-private) is left out of the counts, so the tests
+never score text the model was counted on.
 
 Tokenisation (per language, see M1-data.md):
 - NFC, curly apostrophes -> ', lowercase.
@@ -25,7 +30,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # for `python -I`
-from common import BUILD, LEIPZIG_EN, LEIPZIG_FR, Timer, log, write_tsv  # noqa: E402
+from common import BUILD, LEIPZIG_1M, LEIPZIG_EN, LEIPZIG_FR, ROOT, Timer, log, write_tsv  # noqa: E402
 
 _APOS = str.maketrans({"’": "'", "ʼ": "'", "‘": "'", "`": "'", " ": " ", " ": " ", " ": " "})
 # words (letters with inner apostrophes), numbers (anything with a digit), or a single other char
@@ -63,36 +68,71 @@ def tokenize(sentence: str, lang: str) -> list[str | None]:
     return out
 
 
-def count_file(path: Path, lang: str) -> tuple[Counter, Counter, int, int]:
+def norm_sentence(text: str) -> str:
+    """The form a sentence is compared in (exclusion of evaluation sentences)."""
+    return " ".join(unicodedata.normalize("NFC", text).translate(_APOS).lower().split())
+
+
+def eval_sentences() -> set[str]:
+    """Every sentence of the evaluation sets: each tab field of 4+ words of the .tsv files, each
+    line of the .txt files."""
+    out: set[str] = set()
+    for d in (ROOT / "data" / "eval", ROOT / "data" / "eval-private"):
+        if not d.is_dir():
+            continue
+        for f in sorted(d.iterdir()):
+            if f.suffix not in (".tsv", ".txt"):
+                continue
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    fields = line.rstrip("\n").split("\t") if f.suffix == ".tsv" else [line.rstrip("\n")]
+                    for x in fields:
+                        if len(x.split()) >= 4:
+                            out.add(norm_sentence(x))
+    return out
+
+
+def sources(lang: str) -> list[Path]:
+    big = [p for p in LEIPZIG_1M[lang] if p.is_file()]
+    return big if big else [LEIPZIG_EN if lang == "en" else LEIPZIG_FR]
+
+
+def count_file(paths: list[Path], lang: str, exclude: set[str]) -> tuple[Counter, Counter, int, int, int]:
     uni: Counter = Counter()
     bi: Counter = Counter()
     n_sent = 0
     n_tokens = 0
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            parts = line.rstrip("\n").split("\t", 1)
-            text = parts[1] if len(parts) == 2 else parts[0]
-            if not text:
-                continue
-            n_sent += 1
-            prev: str | None = "<s>"
-            uni["<s>"] += 1
-            n_tokens += 1
-            for tok in tokenize(text, lang):
-                if tok is None:
-                    prev = None
+    n_excluded = 0
+    for path in paths:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                parts = line.rstrip("\n").split("\t", 1)
+                text = parts[1] if len(parts) == 2 else parts[0]
+                if not text:
                     continue
-                uni[tok] += 1
+                if norm_sentence(text) in exclude:
+                    n_excluded += 1
+                    continue
+                n_sent += 1
+                prev: str | None = "<s>"
+                uni["<s>"] += 1
                 n_tokens += 1
-                if prev is not None:
-                    bi[(prev, tok)] += 1
-                prev = tok
-    return uni, bi, n_sent, n_tokens
+                for tok in tokenize(text, lang):
+                    if tok is None:
+                        prev = None
+                        continue
+                    uni[tok] += 1
+                    n_tokens += 1
+                    if prev is not None:
+                        bi[(prev, tok)] += 1
+                    prev = tok
+    return uni, bi, n_sent, n_tokens, n_excluded
 
 
-def write_ngrams(lang: str, src: Path, min_count: int = 2) -> dict:
-    with Timer(f"{lang} n-grams from {src.name}"):
-        uni, bi, n_sent, n_tokens = count_file(src, lang)
+def write_ngrams(lang: str, srcs: list[Path], exclude: set[str], min_count: int = 2) -> dict:
+    with Timer(f"{lang} n-grams from {', '.join(p.name for p in srcs)}"):
+        uni, bi, n_sent, n_tokens, n_excluded = count_file(srcs, lang, exclude)
+    log(f"  {lang}: {n_excluded} evaluation sentences left out")
     total = sum(uni.values())
     assert total == n_tokens
     uni_rows = sorted(((w, c) for w, c in uni.items() if c >= min_count), key=lambda x: (-x[1], x[0]))
@@ -102,6 +142,8 @@ def write_ngrams(lang: str, src: Path, min_count: int = 2) -> dict:
     n_uni = write_tsv(uni_path, ["word", "count"], uni_rows, extra_first_line=f"#total\t{total}")
     n_bi = write_tsv(bi_path, ["w1", "w2", "count"], bi_rows)
     rep = {
+        "sources": [p.name for p in srcs],
+        "excluded_eval_sentences": n_excluded,
         "sentences": n_sent,
         "tokens_total": total,
         "unigram_types": len(uni),
@@ -119,7 +161,9 @@ def write_ngrams(lang: str, src: Path, min_count: int = 2) -> dict:
 
 
 def build() -> dict:
-    return {"en": write_ngrams("en", LEIPZIG_EN), "fr": write_ngrams("fr", LEIPZIG_FR)}
+    exclude = eval_sentences()
+    log(f"  {len(exclude)} evaluation sentences to leave out")
+    return {"en": write_ngrams("en", sources("en"), exclude), "fr": write_ngrams("fr", sources("fr"), exclude)}
 
 
 if __name__ == "__main__":

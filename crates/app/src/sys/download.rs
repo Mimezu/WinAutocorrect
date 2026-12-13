@@ -132,6 +132,67 @@ pub fn run_blocking() -> Result<PathBuf, String> {
     Ok(target_dir())
 }
 
+/// An update of a package in use (`dir` holds the files the app has open): what changed in the
+/// release's `manifest_name` is downloaded into `dir\.next`, the manifest last, for
+/// `apply_staged` at the next start. Only for a package downloaded before (its manifest is in
+/// `dir`). True when something new is staged.
+pub fn stage(shared: &Arc<Shared>, base: &str, manifest_name: &str, dir: &Path) -> Result<bool, String> {
+    let Some(local) = std::fs::read_to_string(dir.join(manifest_name)).ok().and_then(|t| Manifest::from_json(&t).ok()) else {
+        return Ok(false);
+    };
+    let r = http::get(&format!("{base}/{manifest_name}"), &[], 30_000)?;
+    if !r.ok() {
+        return Err(format!("{manifest_name}: {}", r.error()));
+    }
+    let manifest = Manifest::from_json(&r.text())?;
+    if manifest == local {
+        return Ok(false);
+    }
+    let next = dir.join(".next");
+    if std::fs::read_to_string(next.join(manifest_name)).ok().and_then(|t| Manifest::from_json(&t).ok()).as_ref() == Some(&manifest) {
+        return Ok(false);
+    }
+    let needed: Vec<_> = manifest.needed(dir).into_iter().filter(|f| !data::matches(&next, f)).cloned().collect();
+    std::fs::create_dir_all(&next).map_err(|e| format!("{}: {e}", next.display()))?;
+    log!("update: {manifest_name} {} -> {}, {} files ({:.1} MB)", local.version, manifest.version, needed.len(), needed.iter().map(|f| f.transfer_bytes()).sum::<u64>() as f64 / 1_048_576.0);
+    for f in &needed {
+        fetch_one(shared, base, &next, f)?;
+    }
+    crate::settings::atomic_write(&next.join(manifest_name), manifest.to_json().as_bytes()).map_err(|e| format!("{manifest_name}: {e}"))?;
+    Ok(true)
+}
+
+/// At start, before anything in `dir` is opened: move a complete staged update in (`stage`).
+/// A staging cut short (no manifest yet) stays for the next check to finish.
+pub fn apply_staged(dir: &Path, manifest_name: &str) {
+    let next = dir.join(".next");
+    let Some(m) = std::fs::read_to_string(next.join(manifest_name)).ok().and_then(|t| Manifest::from_json(&t).ok()) else {
+        return;
+    };
+    let mut moved = 0;
+    for f in &m.files {
+        let src = next.join(&f.name);
+        if !src.is_file() {
+            continue;
+        }
+        let dst = dir.join(&f.name);
+        if let Some(parent) = dst.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::remove_file(&dst);
+        match std::fs::rename(&src, &dst) {
+            Ok(()) => moved += 1,
+            Err(e) => {
+                log!("update: {} not moved in ({e}): kept for the next start", f.name);
+                return;
+            }
+        }
+    }
+    let _ = std::fs::rename(next.join(manifest_name), dir.join(manifest_name));
+    let _ = std::fs::remove_dir_all(&next);
+    log!("update: {manifest_name} {} moved in ({moved} files)", m.version);
+}
+
 fn set(shared: &Shared, f: impl FnOnce(&mut Progress)) {
     let mut p = shared.download.lock().unwrap_or_else(|e| e.into_inner());
     f(&mut p);
@@ -220,3 +281,35 @@ fn fetch_one(shared: &Arc<Shared>, base: &str, dir: &Path, f: &data::FileEntry) 
     log!("download: {} ok", f.name);
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::{FileEntry, hex, sha256};
+
+    #[test]
+    fn a_complete_staging_moves_in_and_a_partial_one_waits() {
+        let dir = crate::settings::data_dir().join("stage-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let next = dir.join(".next");
+        std::fs::create_dir_all(next.join("licenses")).unwrap();
+        std::fs::write(dir.join("a.bin"), b"old").unwrap();
+        std::fs::write(dir.join("b.bin"), b"same").unwrap();
+        std::fs::write(next.join("a.bin"), b"new!").unwrap();
+        std::fs::write(next.join("licenses").join("X.txt"), b"lic").unwrap();
+        let e = |n: &str, b: &[u8]| FileEntry { name: n.into(), bytes: b.len() as u64, sha256: hex(&sha256(b)), zst_bytes: None };
+        let m = Manifest { version: "2".into(), files: vec![e("a.bin", b"new!"), e("b.bin", b"same"), e("licenses/X.txt", b"lic")] };
+        // no manifest in .next yet: a staging cut short, nothing moves
+        apply_staged(&dir, data::MANIFEST_NAME);
+        assert_eq!(std::fs::read(dir.join("a.bin")).unwrap(), b"old");
+        std::fs::write(next.join(data::MANIFEST_NAME), m.to_json()).unwrap();
+        apply_staged(&dir, data::MANIFEST_NAME);
+        assert_eq!(std::fs::read(dir.join("a.bin")).unwrap(), b"new!");
+        assert_eq!(std::fs::read(dir.join("b.bin")).unwrap(), b"same");
+        assert_eq!(std::fs::read(dir.join("licenses").join("X.txt")).unwrap(), b"lic");
+        assert!(!next.exists());
+        assert!(m.needed(&dir).is_empty(), "the folder now matches the new manifest");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+

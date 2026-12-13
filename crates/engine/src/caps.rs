@@ -66,8 +66,64 @@ pub fn contraction(lower: &str) -> Option<&'static str> {
         "couldve" => "could've",
         "shouldve" => "should've",
         "wouldve" => "would've",
+        // (added 2026-12-13 from the web set: none is a word of its own)
+        "theyd" => "they'd",
+        "youd" => "you'd",
+        "hed" => "he'd",
+        "whod" => "who'd",
+        "itd" => "it'd",
+        "thatll" => "that'll",
+        "whatll" => "what'll",
+        "wholl" => "who'll",
+        "thered" => "there'd",
+        "mustve" => "must've",
+        "mightve" => "might've",
+        "mightnt" => "mightn't",
+        "shant" => "shan't",
+        "whatve" => "what've",
+        "whove" => "who've",
+        "howd" => "how'd",
+        "whyd" => "why'd",
+        "whered" => "where'd",
+        "whatd" => "what'd",
+        "whatre" => "what're",
+        "oclock" => "o'clock",
         _ => return None,
     })
+}
+
+/// A word whose plural is not made with -s, so `word + s` typed is its possessive without the
+/// apostrophe: everyones -> everyone's, childrens -> children's, wifes -> wife's, bosss ->
+/// boss's. (`countrys` stays: it may be "countries" misspelled as well as "country's".)
+pub fn possessive_only(stem: &str) -> bool {
+    matches!(stem, "everyone" | "anyone" | "someone" | "nobody" | "somebody" | "everybody" | "anybody" | "else" | "children" | "women" | "men" | "people" | "media")
+        || stem.ends_with("ss")
+        || (stem.ends_with("fe") && stem.len() >= 4)
+}
+
+/// The text ends with the word "I" (I dont -> I don't, whatever the language so far).
+pub fn after_i(before: &str) -> bool {
+    let t = before.trim_end();
+    (t.ends_with(" I") || t.ends_with(" i") || t == "I" || t == "i") && before.ends_with(' ')
+}
+
+/// The next word takes the place of a subject: right after a comma, or after a word a new
+/// clause starts from (ok ill call, yeah ill do it, I guess ill go, tomorrow ill be there).
+/// Words after which "ill" can be the adjective (so, now, if, when, and, or, probably, think)
+/// are left out: the sentence check reads those with what follows.
+pub fn subject_slot(before: &str) -> bool {
+    if !before.ends_with(' ') {
+        return false;
+    }
+    let t = before.trim_end();
+    if t.ends_with(',') {
+        return true;
+    }
+    let last = t.rsplit(|c: char| c.is_whitespace()).next().unwrap_or("").trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+    matches!(
+        last.as_str(),
+        "ok" | "okay" | "k" | "kk" | "yes" | "yeah" | "yep" | "yup" | "sure" | "alright" | "lol" | "lmao" | "haha" | "hmm" | "oh" | "guess" | "hope" | "promise" | "bet" | "swear" | "then" | "but" | "because" | "cause" | "cuz" | "tomorrow" | "tonight" | "later" | "maybe" | "thanks" | "thx"
+    )
 }
 
 /// French elisions typed without their apostrophe (cest -> c'est, jai -> j'ai), for unambiguous
@@ -214,4 +270,19 @@ mod tests {
         assert_eq!(capitalise(&cs("école")), "École");
         assert_eq!(capitalise(&cs("thrallmar")), "Thrallmar");
     }
+
+    #[test]
+    fn ill_takes_the_pronoun_only_where_a_subject_goes() {
+        for b in ["ok ", "Yeah, ", "I guess ", "tomorrow ", "sure, ", "lol "] {
+            assert!(subject_slot(b), "{b:?}");
+        }
+        for b in ["I feel ", "he was ", "so ", "the ", "if ", "and ", "ok", "very "] {
+            assert!(!subject_slot(b), "{b:?}");
+        }
+        assert!(after_i("I "));
+        assert!(after_i("well i "));
+        assert!(!after_i("I"));
+        assert!(!after_i("Hi "));
+    }
 }
+

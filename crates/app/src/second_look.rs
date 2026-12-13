@@ -30,6 +30,9 @@ use crate::{log, vlog};
 const FLUSH_AFTER: Duration = Duration::from_millis(600);
 /// Brief spacebar pause before asking Qwen3 for next-word prediction.
 const PREDICT_AFTER: Duration = Duration::from_millis(120);
+/// No look or prediction asked for this long: the model is freed (0.8 GB; loading it back
+/// takes under a second, on the first word typed after).
+const IDLE_UNLOAD: Duration = Duration::from_secs(10 * 60);
 
 /// Request for neural next-word prediction at a spacebar pause.
 #[derive(Clone, Debug)]
@@ -37,6 +40,8 @@ pub struct SuggestReq {
     pub seq: u64,
     pub epoch: u64,
     pub before: String,
+    /// Where `before` starts in the field (chars).
+    pub abs0: usize,
     pub prefix: String,
     pub p_fr: f32,
     pub fast: Vec<String>,
@@ -80,6 +85,8 @@ pub struct Fix {
     /// The kinds, for the log (`Set`, `Agreement`…).
     pub kinds: String,
     pub t: Instant,
+    /// From the engine's read-ahead, not the model: applies with the second look off too.
+    pub read_ahead: bool,
 }
 
 /// The engine thread's end; dropping it stops the thread (the model is unloaded).
@@ -160,7 +167,7 @@ pub fn check(gpu: GpuMode) -> Result<String, String> {
     let (mut r, on_gpu) = load_reviewer(&dlls, &model, wanted(vulkan, gpu, false) == Backend::Gpu, false)?;
     let load_ms = t0.elapsed().as_secs_f64() * 1e3;
     let t1 = Instant::now();
-    let words = r.predict_next("I would like to thank you for your ", 0.0, 2, 3);
+    let words = r.predict_next("I would like to thank you for your ", 0.0, 2, 3, 0);
     Ok(format!(
         "sentence model OK: {} on {} (loaded in {load_ms:.0} ms, a prediction in {:.0} ms, {} words; C++ runtime {})",
         dlls.display(),
@@ -229,6 +236,10 @@ struct State {
     epoch: u64,
     /// Absolute char position up to which every word was read with its right context.
     upto: usize,
+    /// Since the model loaded: looks, predictions, and seconds of model work (for the log).
+    looks: u32,
+    predictions: u32,
+    model_s: f64,
 }
 
 impl State {
@@ -268,6 +279,50 @@ fn below_normal() {
     unsafe {
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     }
+}
+
+/// The ids of this process's threads.
+fn thread_ids() -> HashSet<u32> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next};
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    let mut ids = HashSet::new();
+    // SAFETY: the snapshot handle is checked, read with a sized THREADENTRY32 and closed.
+    unsafe {
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) else { return ids };
+        let me = GetCurrentProcessId();
+        let mut e = THREADENTRY32 { dwSize: size_of::<THREADENTRY32>() as u32, ..Default::default() };
+        let mut ok = Thread32First(snap, &mut e).is_ok();
+        while ok {
+            if e.th32OwnerProcessID == me {
+                ids.insert(e.th32ThreadID);
+            }
+            ok = Thread32Next(snap, &mut e).is_ok();
+        }
+        let _ = CloseHandle(snap);
+    }
+    ids
+}
+
+/// Set below normal the threads that are not in `before` (the model's worker threads: the
+/// OpenMP runtime starts them at the first pass, at normal priority, whoever asked). Returns
+/// how many.
+fn lower_new_threads(before: &HashSet<u32>) -> usize {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{OpenThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL, THREAD_QUERY_LIMITED_INFORMATION, THREAD_SET_LIMITED_INFORMATION};
+    let mut n = 0;
+    for id in thread_ids().difference(before) {
+        // SAFETY: the handle is checked and closed; setting a priority changes nothing else.
+        unsafe {
+            if let Ok(h) = OpenThread(THREAD_SET_LIMITED_INFORMATION | THREAD_QUERY_LIMITED_INFORMATION, false, *id) {
+                if SetThreadPriority(h, THREAD_PRIORITY_BELOW_NORMAL).is_ok() {
+                    n += 1;
+                }
+                let _ = CloseHandle(h);
+            }
+        }
+    }
+    n
 }
 
 /// Which model should be in memory.
@@ -316,7 +371,8 @@ fn change(loaded: Option<bool>, to: Backend) -> Option<Option<bool>> {
 fn load_reviewer(dlls: &Path, model: &Path, use_gpu: bool, french: bool) -> Result<(Reviewer<Llama>, bool), String> {
     let t0 = Instant::now();
     let mut lc = LlamaConfig::new(dlls, model);
-    lc.threads = std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(2, 8) as i32).unwrap_or(4);
+    // (4 threads: 34 ms a prediction against 26 ms on 8, for half the CPU; docs/APP.md §12)
+    lc.threads = std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(2, 4) as i32).unwrap_or(4);
     lc.gpu_layers = if use_gpu { None } else { Some(0) };
     let lm = match Llama::load(&lc) {
         Ok(lm) => lm,
@@ -328,10 +384,15 @@ fn load_reviewer(dlls: &Path, model: &Path, use_gpu: bool, french: bool) -> Resu
         Err(e) => return Err(e),
     };
     let backend = if lc.gpu_layers.is_none() { "Vulkan GPU" } else { "CPU" };
-    log!("sentence check: model loaded in {:.0} ms ({backend}, {} threads)", t0.elapsed().as_secs_f64() * 1e3, lc.threads);
     let mut cfg = Config::default();
     cfg.candidates.french = french;
-    Ok((Reviewer::new(lm, cfg), lc.gpu_layers.is_none()))
+    let mut r = Reviewer::new(lm, cfg);
+    // one pass now: the worker threads start with it, and are set below normal like this one
+    let before = thread_ids();
+    r.predict_next("Thank you for the ", 0.0, 1, 1, 0);
+    let lowered = lower_new_threads(&before);
+    log!("sentence check: model loaded in {:.0} ms ({backend}, {} threads, {lowered} set below normal)", t0.elapsed().as_secs_f64() * 1e3, lc.threads);
+    Ok((r, lc.gpu_layers.is_none()))
 }
 
 /// The model in memory, loaded and freed as the foreground goes in and out of games.
@@ -344,6 +405,27 @@ struct Model {
     /// What is wanted, and since when.
     want: Backend,
     since: Instant,
+    /// Freed after `IDLE_UNLOAD`: loaded again only when a look is asked for.
+    asleep: bool,
+    /// The process's threads once the model loaded, and how many more model calls may still
+    /// start worker threads (on the GPU the warm-up may start none: they come with a later pass).
+    baseline: HashSet<u32>,
+    watch: u8,
+}
+
+impl Model {
+    /// After a look or a prediction: worker threads started by it go below normal too.
+    fn lower_late_threads(&mut self) {
+        if self.watch == 0 {
+            return;
+        }
+        self.watch -= 1;
+        let n = lower_new_threads(&self.baseline);
+        if n > 0 {
+            log!("sentence check: {n} more threads set below normal");
+            self.baseline = thread_ids();
+        }
+    }
 }
 
 impl Model {
@@ -352,6 +434,8 @@ impl Model {
         match load_reviewer(&self.dlls, &self.path, gpu, french) {
             Ok((r, gpu)) => {
                 self.loaded = Some((r, gpu));
+                self.baseline = thread_ids();
+                self.watch = 3;
                 log!("sentence check: on {} ({why})", if gpu { "Vulkan GPU" } else { "CPU" });
                 true
             }
@@ -371,7 +455,10 @@ impl Model {
 
     /// Time left before the wanted backend is applied (None: nothing to change).
     fn due_in(&self) -> Option<Duration> {
-        change(self.loaded.as_ref().map(|l| l.1), self.want)?;
+        let to = change(self.loaded.as_ref().map(|l| l.1), self.want)?;
+        if self.asleep && to.is_some() {
+            return None;
+        }
         Some(settle(self.want).saturating_sub(self.since.elapsed()))
     }
 
@@ -382,6 +469,7 @@ impl Model {
         }
         match change(self.loaded.as_ref().map(|l| l.1), self.want) {
             None => true,
+            Some(Some(_)) if self.asleep => true,
             Some(None) => {
                 self.loaded = None;
                 log!("sentence check: GPU model freed (game foreground)");
@@ -394,6 +482,7 @@ impl Model {
     /// The reviewer for a look now, loading one if none is in memory (on the CPU in a game).
     fn get(&mut self, french: bool) -> Option<&mut Reviewer<Llama>> {
         if self.loaded.is_none() {
+            self.asleep = false;
             let gpu = self.want == Backend::Gpu;
             if !self.load(gpu, french, if self.want == Backend::Idle { "asked in a game" } else { "asked" }) {
                 return None;
@@ -407,15 +496,16 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
     below_normal();
     let vulkan = has_vulkan_dll(&dlls);
     let want = wanted(vulkan, gpu_mode, in_game);
-    let mut m = Model { dlls, path: model, vulkan, loaded: None, want, since: Instant::now() };
+    let mut m = Model { dlls, path: model, vulkan, loaded: None, want, since: Instant::now(), asleep: false, baseline: HashSet::new(), watch: 0 };
     if want != Backend::Idle && !m.load(want == Backend::Gpu, french, "start") {
         return;
     }
-    let mut st = State { shared, params, personal: None, reverted: HashSet::new(), engine: None, engine_tried: None, epoch: u64::MAX, upto: 0 };
+    let mut st = State { shared, params, personal: None, reverted: HashSet::new(), engine: None, engine_tried: None, epoch: u64::MAX, upto: 0, looks: 0, predictions: 0, model_s: 0.0 };
     let mut last: Option<Request> = None;
     let mut flushed = true;
     let mut last_at = Instant::now();
     let mut pending_suggest: Option<(SuggestReq, Instant)> = None;
+    let mut last_use = Instant::now();
     loop {
         let flush_left = FLUSH_AFTER.saturating_sub(last_at.elapsed());
         let timeout = match (flushed, &pending_suggest) {
@@ -427,6 +517,7 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
             (true, None) => Duration::MAX,
         };
         let timeout = m.due_in().map_or(timeout, |d| timeout.min(d));
+        let timeout = if m.loaded.is_some() { timeout.min(IDLE_UNLOAD.saturating_sub(last_use.elapsed())) } else { timeout };
         let first = if timeout == Duration::MAX {
             match rx.recv() {
                 Ok(j) => j,
@@ -436,17 +527,26 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
             match rx.recv_timeout(timeout) {
                 Ok(j) => j,
                 Err(RecvTimeoutError::Timeout) => {
+                    if m.loaded.is_some() && last_use.elapsed() >= IDLE_UNLOAD {
+                        m.loaded = None;
+                        m.asleep = true;
+                        log!("sentence check: model freed after {} min idle ({} looks, {} predictions, {:.1} s of model work since it loaded)", IDLE_UNLOAD.as_secs() / 60, st.looks, st.predictions, st.model_s);
+                        (st.looks, st.predictions, st.model_s) = (0, 0, 0.0);
+                        continue;
+                    }
                     if !m.tick(french) {
                         return;
                     }
                     if let Some((req, _)) = pending_suggest.take_if(|(_, at)| at.elapsed() >= PREDICT_AFTER) {
                         let Some(reviewer) = m.get(french) else { return };
-                        run_suggest(&st, reviewer, req);
+                        run_suggest(&mut st, reviewer, req);
+                        m.lower_late_threads();
                     } else if pending_suggest.is_none() && !flushed && last_at.elapsed() >= FLUSH_AFTER {
                         flushed = true;
                         if let Some(r) = &last {
                             let Some(reviewer) = m.get(french) else { return };
                             look(&mut st, reviewer, r, true);
+                            m.lower_late_threads();
                         }
                     }
                     continue;
@@ -461,8 +561,12 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
                 Job::Review(r) => {
                     newest = Some(r);
                     pending_suggest = None;
+                    last_use = Instant::now();
                 }
-                Job::Suggest(req) => pending_suggest = Some((req, Instant::now())),
+                Job::Suggest(req) => {
+                    pending_suggest = Some((req, Instant::now()));
+                    last_use = Instant::now();
+                }
                 Job::Personal { learned, words } => st.set_personal(learned, words),
                 Job::Params(p) => {
                     if let Some(e) = &mut st.engine {
@@ -490,17 +594,21 @@ fn run(shared: Arc<Shared>, rx: Receiver<Job>, dlls: PathBuf, model: PathBuf, pa
         if let Some(r) = newest {
             let Some(reviewer) = m.get(french) else { return };
             look(&mut st, reviewer, &r, false);
+            m.lower_late_threads();
             last = Some(r);
             flushed = false;
         }
     }
 }
 
-fn run_suggest(st: &State, reviewer: &mut Reviewer<Llama>, req: SuggestReq) {
+fn run_suggest(st: &mut State, reviewer: &mut Reviewer<Llama>, req: SuggestReq) {
     if !req.prefix.is_empty() || !req.before.ends_with(' ') || req.before.split_whitespace().count() < 2 {
         return;
     }
-    let neural = reviewer.predict_next(&req.before, req.p_fr, 2, 3);
+    let t = Instant::now();
+    let neural = reviewer.predict_next(&req.before, req.p_fr, 2, 3, req.abs0);
+    st.predictions += 1;
+    st.model_s += t.elapsed().as_secs_f64();
     let mut merged = req.fast.clone();
     for (w, p) in neural {
         if p < 0.18 {
@@ -543,7 +651,7 @@ fn look(st: &mut State, reviewer: &mut Reviewer<Llama>, r: &Request, flush: bool
     if st.engine().is_none() {
         return;
     }
-    let env = Env { field: r.field, layout: r.layout, p_fr_prior: r.p_fr_prior, window_words: None, app: r.app.as_deref() };
+    let env = Env { field: r.field, layout: r.layout, p_fr_prior: r.p_fr_prior, window_words: None, app: r.app.as_deref(), origin: r.abs0 };
     let t = Instant::now();
     let mut fixes = reviewer.review_range(st.engine.as_ref().unwrap(), &text, &env, start..due.end);
     if let Some(err) = &reviewer.last_error {
@@ -551,6 +659,8 @@ fn look(st: &mut State, reviewer: &mut Reviewer<Llama>, r: &Request, flush: bool
     }
     fixes.retain(|f| !st.reverted.contains(&(f.from.to_lowercase(), f.to.to_lowercase())));
     let ms = t.elapsed().as_secs_f64() * 1e3;
+    st.looks += 1;
+    st.model_s += ms / 1e3;
     if !flush {
         st.upto = upto.max(abs(words[due.end - 1].end));
     }
@@ -562,7 +672,7 @@ fn look(st: &mut State, reviewer: &mut Reviewer<Llama>, r: &Request, flush: bool
     }
     let kinds = fixes.iter().map(|f| format!("{:?} +{:.1}", f.kind, f.margin)).collect::<Vec<_>>().join(", ");
     let pairs = fixes.into_iter().map(|f| (f.from, f.to)).collect();
-    shared.send(Cmd::SentenceFix(Fix { epoch, at: abs(first), old, new, pairs, kinds, t: Instant::now() }));
+    shared.send(Cmd::SentenceFix(Fix { epoch, at: abs(first), old, new, pairs, kinds, t: Instant::now(), read_ahead: false }));
 }
 
 #[cfg(test)]

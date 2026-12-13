@@ -48,6 +48,40 @@ Added 2026-12-06 (the Neon pass, reviewed):
   `teh_` are left. `i`, two capitals and contractions are skipped inside quotes; `(i)` stays.
 - French elisions typed without the apostrophe, when P(fr) ≥ 0.55: `cest` -> `c'est`, `jai`
   -> `j'ai` (14 forms, `Reason::Contraction`).
+
+Added 2026-12-07:
+- English contractions without the apostrophe whose bare form is no French word (`im`, `cant`,
+  `wont`, `thats`…) are fixed unless P(fr) ≥ 0.85; the others (`dont`, `ive`) keep the 0.5
+  limit. An app where French was typed starts each message leaning French (`p_fr_prior` 0.7),
+  which turned `im` at the start of a message into `Im`. Right after the word `I` a contraction
+  is always English (`I dont` -> `I don't`).
+- `ill` -> `I'll` where only the pronoun fits: a sentence's first word, or after a comma or a
+  word a new clause starts from (`ok`, `yeah`, `guess`, `hope`, `tomorrow`… `caps::subject_slot`).
+  After `so`, `if`, `and`, `feel`, `was`… it stays: the second look decides with the words after
+  it (`fix en ill I'll` in its table, and `ill` + a bare verb is `I'll` without asking the model:
+  `review::ill_takes_verb`). Eval unchanged (fixed 4351, false 5; second look false 6/14 455).
+- Contractions and `ill` also read the sentence being typed on its own (`sentence_p_fr`, from
+  an even prior): after `Je suis fatigué ce soir.` the running P(fr) is still high, but `im`
+  starts an English sentence and becomes `I'm`.
+- A French past participle after its auxiliary (`participle.rs`): `il a mange` -> `mangé`,
+  `je suis tombe` -> `tombé`, `il n'a pas mange`, `il a déjà mange`. The typed form is often a
+  word of its own (il mange, une tombe), so only the word before decides: a form of avoir or
+  être (a bare `a` only after a subject, else it may be `à`), up to two adverbs between. The
+  `-é` form must be ≥ 0.02× the typed word after avoir (`j'ai envie` stays), ≥ 0.25× after
+  être and above any other accented spelling (`il est calme`, `c'est vide`, `il est élève`
+  stay). Needs P(fr) ≥ 0.6, or ≥ 0.3 when a French pronoun is the subject (`il a`, `tu as`:
+  too short for the estimate), so `such as resume` stays. A word typed with an accent is left
+  (`elle est prête`). Eval: fixed 4351 -> 4384, clean false 5 (unchanged).
+- The same place fixes the infinitive typed for the participle and back (`participle::find`,
+  `infinitive_slot`): `j'ai manger` -> `mangé`, `je suis aller` -> `allé`, `lui as-tu prêter`
+  -> `prêté`, `vous avez mangez`; and `je veux passé` -> `passer`, `tu devais appelé`, `elle
+  s'est fait piqué`, `pour/sans` + `-é`. A `-ez` form must be rarer than the form it becomes (`aller chez` stays). Left: `c'est aller` (ce + être), `j'ai été manger`
+  (spoken: went to eat), an adjective (`il est fier`: `fié` ≤ 0.03× after être, 0.01× after
+  avoir), `le`/`la`/`les` before the word (an article as often: `je veux le résumé`), `fait`
+  after an article or `est` (`un fait isolé`, `c'est fait main`), `à`/`de` (nouns follow:
+  `étude de marché`), `sembler` (`il semble fatigué`). The `-er` form needs ≥ 0.02× the typed
+  `-é`. Second-look set, fr-participle: test 84 % -> 95 % (76/80), all 77 % -> 95 %, no new
+  false change; word eval fixed 4387, clean false 5.
 - A missing space with a one-letter half (`a`, `i`, `à`, `y`), both halves ≥ 25 per million,
   4+ letters: `alot` -> `a lot`. A reverted split stays reverted.
 - Accent plus one dropped letter when P(fr) ≥ 0.35 and nothing is one edit away: `ecolle` ->
@@ -104,6 +138,146 @@ the typed form by ≥ ln 50 in the French model alone (bigram included), and, fo
 English (≥ 100 per million, "the", "said"), the French bigram with the previous word is attested
 ("de thé" yes, "collègue saïd" no). `a/à`, `la/là`, `ou/où` never qualify (the typed form is a
 frequent French word): they stay the opt-in real-word pairs of SPEC §5.
+
+Added 2026-12-13 (the web pass: real English text with injected slips, `sent-eval --suite web`):
+- Chat words are left as typed in any casing (`chat.rs`): about 170 abbreviations and slang
+  words (`idk`, `tbh`, `thx`, `lowkey`, `yeet`, `ngl`) and developer words typed in chat
+  (`npm`, `repo`, `config`). A word stretched for emphasis is left too: a run of four letters
+  (`soooo`), or three where the doubled form is no better than the single one (`sooo`, `gooo`,
+  `yesss`, `hmmm`). Three of a letter is a slip when the doubled form is the word (`willl`,
+  `alll`, `offf`, `goood`, `seeeing`).
+- A trailing dash is wrapping punctuation (`reviews-`), and a bracket inside a word marks
+  notation (`one(s)`): left.
+- More contractions typed without the apostrophe: `theyd`, `youd`, `hed`, `thatll`, `mustve`,
+  `shant`, `whatre`, `oclock`… And possessives whose word has no plain `-s` plural:
+  `everyones`, `childrens`, `wifes`, `bosss` -> `'s` (`countrys` stays: it may be "countries").
+- A short word's target needs no attested pair when the previous word is so rare the pair would
+  not be expected in the corpus (fewer than 3 expected), the target is ≥ 300 per million and
+  one cheap slip away: `Kueck qas` -> `was`, `warming oyu` -> `you`.
+- A long word made of known parts is not respelled two slips away (`correct::made_of_parts`):
+  an English prefix and a word (`unprofessionalism`, `onboarding`), a word and a suffix
+  (`knowledgement`, `dancewear`), or two common words (`gamestop`, `understaffing`).
+- A short word that is only a name or an acronym in the lexicon, typed in lower case one swap
+  or one neighbouring key from a very common word that follows the previous word at least 0.3 %
+  of the time, is that word: `staff adn great` -> `and` (not `ADN`); `my amd` stays `AMD`.
+- Two candidates that are forms of one word (`correct::same_word`: tomato / tomatoes,
+  successful / successfully, service / services) are no doubt: the one ending with the typed
+  word's last letter is taken (`tomatos` -> `tomatoes`, `succesfull` -> `successful`). The
+  second look does the same for its spelling candidates.
+- **Read-ahead** (`Context::after`): a word left as typed is decided again once the next word
+  is done, with that word as right context. Every candidate's language-model score gains
+  `w_right · (ln P(next | cand) − ln P(next))` (`w_right` 1.5): how much the candidate predicts
+  what was typed after it (`htis morning` -> this, `tke a look` -> take). A short word's target
+  may also be attested by its pair with the next word. The app keeps the last word left as
+  typed (`typing::Machine::held`) and, when the next word ends after one space with nothing
+  changed in between, asks again; a change goes through `sentence_fix` like a fix of the second
+  look (the text must still be what was read, the rest is retyped, Backspace undoes it), with
+  the second look on or off. Web set, engine alone: 91.9 % -> 93.3 %, web-private 90.0 % ->
+  91.4 %, about 70–80 words per 4,400 rows, +1–2 false changes. The gain is held back by the
+  word-pair data (300k news sentences): most pairs of chat text are not in it.
+- Word eval after the pass: fixed 4387 -> 4444 (Careful), 4489 -> 4554 (Balanced), clean
+  false 5 (unchanged). Web set, engine alone (Balanced): 88.1 % -> 91.9 % of sentences exactly
+  right; web-private 87.4 % -> 90.0 %.
+- `cost_transpose` 1.0 -> 0.75: a swap is the commonest slip. An apostrophe left out costs
+  0.3 (`cost_delete_apostrophe`) with no position penalty, and a typed final `s` beside a
+  possessive candidate is the possessive (`familys` -> `family's`; `varietys`, where `variety`
+  is far more common, now stays rather than lose its `s`).
+- A final g dropped in speech is left (`somethin`, `goin`, `nothin`: the word plus `g` is a
+  word), when P(fr) < 0.6. More chat words: `welp`, `vid`, `convo`, `sesh`, `bday`, `fave`, `sus`.
+- **Bigger word-pair data** (2026-12-13): the unigram and bigram counts now come from three
+  Leipzig 1M-sentence sets per language (English news 2024, web 2018, Wikipedia 2016; French
+  news 2023, Canadian web 2020, Wikipedia 2021): 3M sentences and ~62M tokens each, ten times
+  the 300k news samples. Sentences of the evaluation sets are left out of the counts
+  (`build_ngrams.eval_sentences`: 16 English, 2 French matched). `lm_en.bin` 18 -> 58 MB,
+  `lm_fr.bin` 12 -> 58 MB, the data folder about 85 -> 170 MB. Word eval fixed 4444 -> 4491
+  (Careful), 4554 -> 4596 (Balanced), clean false 5 -> 4 / 5. Web set, engine alone: 93.4 % ->
+  94.2 %, web-private 91.5 % -> 92.2 %; default suites 70.0 % -> 70.4 %, engine false 3
+  (unchanged). `w_right` stays 1.5 (flat from 1.5 to 3).
+- With Wikipedia in the counts, names are far more frequent, so two guards: a name is never
+  reached two slips from a lowercase word (`lineatus` is not `Linnaeus`), and a capitalised word
+  one far key from a name of the same length is another name (`Hiller` is not `Hitler`; the
+  misspelled names `Janurary`, `Cincinatti` are still fixed). "One far key" is read from the
+  letters too (`correct::one_far_letter`), since 2026-12-13: the alignment read `Hiller` as a
+  dropped t and a doubled l, with no far key in it, so the guard never fired (names mangled on
+  first sight 3 -> 2 Careful, 5 -> 4 Balanced; `Hitlre` is still fixed). And a known word with a regular
+  ending the dictionary lacks is typed on purpose (`correct::inflected_from`: `conferenced`,
+  `counterparties`; a bare extra `s` is still a slip).
+- The read-ahead may also switch a word the engine corrected to another correction (`pools ofr
+  kids`: `ofr` -> of, then for once `kids` is typed), never back to what was typed. Web-private
+  +0.2 points (`eveyr` -> ever -> every, `heer` -> her -> here).
+
+### 3.5 Real-word slips and dropped letters (`realword.rs`, 2026-12-13)
+
+A slip that makes another real word (`ans` for and, `thee` for the, `form` for from) passes
+the spelling check. Once the next word is typed (the read-ahead), `realword::check` weighs the
+known word against its one-slip neighbours with both neighbours of context, a noisy channel:
+
+  llr(c) = [ln P(c | prev) + ln P(next | c)] − [ln P(w | prev) + ln P(next | w)] − cost(slip)
+
+- Neighbours: the confusion pairs (then/than, affect/effect, its/it's, your/you're, …), a swap,
+  an adjacent or diagonal key, an extra letter (not a doubled one), a dropped letter.
+- Costs (`rw_cost_*`, ln): swap 0, drop 0.3, key 0.5, extra 0.5, confusion pair 0.5; another
+  first letter +3, a letter added in front +2 more (`sand` is not `and`); another form of the
+  same word (`run` / `runs`, `rung` / `run`) is never reached (+100).
+- Guards: English only (P(fr) < 0.3); 2 to 12 lowercase letters; a typed word whose pairs
+  are both attested at least 5 times stays; the candidate is no name, ≥ 20 per million and
+  twice as frequent as the typed word, and both its pairs are attested (≥ 3).
+- It changes the word when llr ≥ 4 (`rw_margin`) and leads the second-best by 1 (`rw_lead`).
+- A typed word of 5 letters or more costs 1 more (`rw_cost_long`): long words typed are rarely a
+  slip into another word (`occasional rainy or` -> rain, `only groan in` -> grown and `He faxed it`
+  -> faced scored 4.1–4.4, against 4.6 for `went ans got`). Held-out clean text: 6 fewer false
+  changes; real-word fixes on both web sets unchanged. (`rw_need_prev`, no slip without a known
+  word before, is off: it cost 1–2 fixes for 1 false change.)
+- Web set, engine alone: real-word slips fixed 48 -> 97 of 481 (with the two rules below),
+  false +2; web-private 46 -> 90 of 382, false +1. Lower thresholds add mostly false changes (llr 2: +18 false).
+- A dropped final g is left only for a listed set of spoken forms (`chat::G_DROPPED`: talkin,
+  goin, nothin, …), no longer for any word + g (`financin` is a typo).
+
+**Bare contractions that are words or names** (`pronoun.rs`): `Ive` (I've, or Jony Ive), `Im`,
+`Ill` / `ill`, `Id` / `id`, `hell`, `shell`, `wed`, `well`, `lets`. Decided once the next word is
+typed, by grammar first, then the word pairs:
+- A name or the word itself where I or he cannot stand: after a first name or title (`Jony Ive`,
+  `Mr Ive`), a determiner (`the id`, `an im`, `a shell`), a preposition taking an object (`by Ive`,
+  `to hell`; not `on`, `like`, `than`); the same word written as a name earlier in the text; `will`
+  before an -ed or -ing word (`ill prepared`, `ill fitting`); `well` before a participle (`well put
+  together`, `well done`); `Ive said,` between commas (a reporting clause) is left.
+- Otherwise the contraction must fit both neighbours better than the bare word by the raw pair
+  counts (the `pair_fit` of §3.5): by 1 for a capitalised I-form mid-sentence (the capital already
+  says I), by 2 where a clause starts (comma, `and`, `think`, `of course`, `sure`), by 3.5 elsewhere.
+  `that I've` 538 against `that ive` 0, `I'd love` 432 against `id love` 3; `ill health` (111),
+  `feel ill` and `what the hell` keep the word.
+- The generic real-word check leaves these words (`wed love` was becoming `we love`), and the old
+  "ill after a comma" rule now waits for the next word and defers to this one (`bereavement, ill
+  health`). Lowercase `im`, `ive` are still I'm / I've at once, unless the grammar says a noun or
+  name (`an im`, `by ive`).
+- Bench (`pronbench`, a temporary example, over the Leipzig sentences, which are in the counts):
+  edited news, ~11,000 bare words: 1 real false change (`short-term lets`), a dozen fixes of
+  slips in the news text itself (`im happy`, `ill fight for them`). Web text, apostrophe left out:
+  im 99 %, ive 97 %, Ill 92 %, ill 89 %, Id 85 %, id 77 %, Ive 77 %, let's / we'll 72 %, he'll 65 %,
+  we'd 58 %, she'll 56 % put back; wrong replacements 3 in ~46,000 (the rest left when unsure).
+
+**Close ties, next word read** (`correct::pair_tie`): two one-slip candidates whose scores are
+within the runner-up margin were left alone (Ambiguous). With the next word known, the raw pair
+counts on both sides now decide, `ln c(prev, c) + ln c(c, next) − ln c(c)` (0.5 added to each
+count), when one leads by 2 (`tie_pair_margin`), and only for the rarer of the two: the pairs
+overturn the pull of frequency, never add to it. `obviously tke her` -> take (`take her` 255,
+`the her` 13), `tae my upvote` -> take, `thne` -> then; `fom` is not pushed to `for`. Not on a
+capitalised word or a name. Web +10 sentences (dropped letters 271 -> 277 of 340),
+web-private +7 (251 -> 253 of 310), false +1 each. `the` / `this`
+for `ths` stays a real tie (`after the weekend` is more common than `after this weekend`): that
+one is the second look's.
+
+**Marks and words the user already kept** (2026-12-13, from the held-out clean set below):
+- A word that starts with a mark (`-you`, `,they`, `` `honesty ``), holds a comma, a long dash or
+  `--` between two words (`ago,they`, `world—it`, `two--fold`), or ends in a hyphen that cuts it
+  off (`thr-`, `uphi-`) is left as typed (`Gate::Symbol`). The engine used to drop the mark, or
+  the second word (`world—it` -> world). The app splits at commas and dashes, so mostly the
+  hyphen cases reach it there.
+- An unknown word of 3+ letters that already stands in the text before the caret (typed and
+  kept, any case) is left (`seen_in_text_gate`, `Gate::WindowWord`): a name, a brand, a trade
+  word the user repeats.
+- Held-out clean set, engine alone: false changes 215 -> 172 in 298,825 words (0.72 -> 0.58 per
+  1,000); web 62 -> 60, web-private 62 -> 57; no fix lost on either web set or the word eval.
 
 ## 4. Protection and the decision
 
@@ -182,6 +356,20 @@ max. `--json`, `--dump-errors N`, `--dump-misses N`, `--only NAME`, `--param`, `
 `--tune [passes] --random [draws] --write-params f.json`. The tuner maximises recall(d1, 4+) + 0.2·recall
 minus heavy penalties for every target of SPEC §5 missed (`eval::objective`); the personal model is
 reset per file and per name row so no run learns the test set.
+
+`sent-eval` (crates/sentence) types whole sentences through the engine and the second look. Since
+2026-12-13 it also prints, beside "exactly right":
+- every word that ended different from what was typed, split into made right, a mistake made into
+  another wrong word, a right word made wrong (with how many distinct pairs, and per 1,000 clean
+  words), and capital-only changes apart: the old "engine false changes" counted the sentence
+  capitals and `i` -> I as false (492 of the web set's 554). Web, engine alone: 2,587 changes,
+  95.3 % right, 59 wrong fixes, 62 false (36 distinct, 0.89 per 1,000).
+- for each mistake not made right, whether the right word was among the candidates (the engine's
+  or the second look's, `Reviewer::candidates_for`): web 56 % (a choice problem), the rest never
+  proposed; the default suites 97 %.
+- `--suite held`: 19,614 clean sentences (298,825 words) of UD English EWT and GUM, none in the
+  word counts (Leipzig only) nor in the web sets (`tools/eval/build_held.py`, private: GUM is
+  non-commercial). Big enough to measure 1 false change in 10,000 words.
 
 ## 9. Suggestions (`predict.rs`, `phrases.rs`)
 

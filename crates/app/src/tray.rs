@@ -29,6 +29,8 @@ const WM_TRAY: u32 = WM_APP + 1;
 pub const WM_TRAY_TOGGLE: u32 = WM_APP + 2;
 /// `--settings`, or a second plain start.
 pub const WM_TRAY_SETTINGS: u32 = WM_APP + 3;
+/// `--check-update` from a second instance.
+pub const WM_TRAY_UPDATE: u32 = WM_APP + 20;
 /// The engine thread changed the state: redraw.
 pub const WM_TRAY_REFRESH: u32 = WM_APP + 4;
 /// A toast waits in `Shared::toast`.
@@ -46,6 +48,7 @@ const ID_SETTINGS: usize = 17;
 const ID_LOG: usize = 18;
 const ID_QUIT: usize = 19;
 const ID_DOWNLOAD: usize = 20;
+const ID_UPDATE: usize = 21;
 const ID_RECENT: usize = 100;
 
 struct State {
@@ -202,6 +205,9 @@ fn show_menu(hwnd: HWND) {
             let _ = AppendMenuW(menu, if running { MF_STRING | MF_GRAYED } else { MF_STRING }, ID_DOWNLOAD, if running { w!("Downloading data…") } else { w!("Download data…") });
         }
         let _ = AppendMenuW(menu, MF_STRING, ID_SETTINGS, w!("Settings"));
+        if crate::sys::update::possible() {
+            let _ = AppendMenuW(menu, MF_STRING, ID_UPDATE, w!("Check for updates"));
+        }
         let _ = AppendMenuW(menu, MF_STRING, ID_LOG, w!("Open log"));
         let _ = AppendMenuW(menu, MF_STRING, ID_QUIT, w!("Quit"));
         let mut pt = POINT::default();
@@ -281,6 +287,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             open_settings(&state().shared);
             LRESULT(0)
         }
+        WM_TRAY_UPDATE => {
+            crate::sys::update::check_now(state().shared.clone());
+            LRESULT(0)
+        }
         WM_COMMAND => {
             let id = wp.0 & 0xFFFF;
             let shared = &state().shared;
@@ -297,6 +307,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 }
                 ID_SETTINGS => open_settings(shared),
                 ID_DOWNLOAD => shared.send(Cmd::DownloadData),
+                ID_UPDATE => crate::sys::update::check_now(shared.clone()),
                 ID_LOG => open_path(&log::path()),
                 ID_QUIT => unsafe { PostQuitMessage(0) },
                 i if (ID_RECENT..ID_RECENT + 10).contains(&i) => shared.send(Cmd::Revert(i - ID_RECENT)),

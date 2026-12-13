@@ -1,17 +1,21 @@
 Leipzig Corpora Collection (Deutscher Wortschatz, Universität Leipzig)
 https://wortschatz.uni-leipzig.de/en  -  https://downloads.wortschatz-leipzig.de/corpora/
 
-Corpora used (build-only, to count unigrams and bigrams):
-  eng_news_2024_300K  (300,000 English news sentences, 2024)
-  fra_news_2023_300K  (300,000 French news sentences, 2023)
+Corpora used (build-only, to count unigrams and bigrams), 1,000,000 sentences each:
+  eng_news_2024_1M            English news, 2024
+  eng-com_web-public_2018_1M  English web text, 2018
+  eng_wikipedia_2016_1M       English Wikipedia, 2016
+  fra_news_2023_1M            French news, 2023
+  fra-ca_web_2020_1M          Canadian French web text, 2020
+  fra_wikipedia_2021_1M       French Wikipedia, 2021
+(before 2026-12-13: eng_news_2024_300K and fra_news_2023_300K)
 
 Citation: D. Goldhahn, T. Eckart & U. Quasthoff: Building Large Monolingual Dictionaries at
 the Leipzig Corpora Collection: From 100 to 200 Languages. In: Proceedings of the 8th
 International Language Resources and Evaluation (LREC'12), 2012.
 
-License: the collection's Terms of Usage (https://wortschatz.uni-leipzig.de/en/usage), read
-on 2026-12-05: "The text corpora offered for download are made available under the Creative
-Commons licence CC BY." (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). The same
-page puts the web portals and services under CC BY-NC; WinAutocorrect uses only the
-downloaded corpora. The unigram and bigram counts derived from them (lm_en.bin, lm_fr.bin)
-are distributed with this attribution. The sentences themselves are not distributed.
+License: the collection's Terms of Usage (https://wortschatz.uni-leipzig.de/en/usage) state
+CC BY 4.0 for the downloadable corpora (per docs/research/02-correction-engine.md §7, which
+also notes a general CC BY-NC statement on the same page). The page could not be re-read
+from a script on 2026-12-03 (JavaScript bot check), so the derived n-gram tables are
+treated as BUILD-ONLY until the terms are confirmed by hand. Attribution is given either way.

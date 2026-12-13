@@ -79,7 +79,7 @@ fn open(method: &str, url: &str, headers: &[(&str, &str)], timeout_ms: u32) -> R
             path.push('/');
         }
         let secure = uc.nScheme == WINHTTP_INTERNET_SCHEME_HTTPS;
-        let agent = wide("WinAutocorrect/0.1");
+        let agent = wide(concat!("WinAutocorrect/", env!("CARGO_PKG_VERSION")));
         let session = H(WinHttpOpen(PCWSTR(agent.as_ptr()), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0));
         if session.0.is_null() {
             return Err(last_err("WinHttpOpen"));

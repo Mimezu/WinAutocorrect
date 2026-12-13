@@ -456,3 +456,93 @@ fn symbol_prefixed_and_suffixed_tokens_and_proper_ive_stay_untouched() {
     assert_eq!(decide(&e, "Jony ", "Ive"), Decision::Leave);
     assert_eq!(decide(&e, "see ", "(i)"), Decision::Leave);
 }
+
+#[test]
+fn a_participle_after_its_auxiliary_takes_its_accent() {
+    let e = engine();
+    assert_eq!(fixed(&e, "il a ", "mange"), "mangé");
+    assert_eq!(fixed(&e, "je suis ", "tombe"), "tombé");
+    assert_eq!(fixed(&e, "j'ai ", "mange"), "mangé");
+    assert_eq!(fixed(&e, "il n'a pas ", "mange"), "mangé");
+    let d = decide(&e, "il a ", "mange");
+    assert!(matches!(d, Decision::Replace { reason: Reason::Participle, .. }), "{d:?}");
+    assert_eq!(decide(&e, "j'ai ", "envie"), Decision::Leave, "a noun far more frequent than its -é form");
+    assert_eq!(decide(&e, "il est ", "calme"), Decision::Leave, "after être an adjective is common");
+    assert_eq!(decide(&e, "il ", "mange"), Decision::Leave, "no auxiliary: the present tense");
+    assert_eq!(decide(&e, "such as ", "resume"), Decision::Leave, "English");
+    assert_eq!(decide(&e, "elle est ", "tombée"), Decision::Leave, "typed with its accent: on purpose");
+}
+
+#[test]
+fn an_english_contraction_after_a_french_sentence_reads_its_own_sentence() {
+    let e = engine();
+    let mut c = Context::new("je pense que c'est bien. ", "im");
+    c.p_fr_prior = Some(0.7);
+    assert_eq!(text(&e.decide(&c)), Some("I'm"));
+}
+
+#[test]
+fn an_infinitive_after_an_auxiliary_is_its_participle_and_back() {
+    let e = engine();
+    assert_eq!(fixed(&e, "j'ai ", "manger"), "mangé");
+    assert_eq!(fixed(&e, "je suis ", "aller"), "allé");
+    assert_eq!(decide(&e, "c'est ", "aller"), Decision::Leave, "c'est aller trop loin");
+    assert_eq!(decide(&e, "j'ai été ", "manger"), Decision::Leave, "spoken: went to eat");
+    assert_eq!(decide(&e, "il est ", "fier"), Decision::Leave, "the adjective, not se fier");
+    assert_eq!(fixed(&e, "je veux ", "passé"), "passer");
+    let d = decide(&e, "je veux ", "passé");
+    assert!(matches!(d, Decision::Replace { reason: Reason::Infinitive, .. }), "{d:?}");
+    assert_eq!(decide(&e, "je veux le ", "passé"), Decision::Leave, "le passé: the noun");
+    assert_eq!(decide(&e, "je veux aller ", "chez"), Decision::Leave, "chez is no verb form");
+}
+
+#[test]
+fn chat_words_stretched_letters_and_notation_are_left_as_typed() {
+    let e = engine();
+    for w in ["thx", "idk", "tbh", "lowkey", "Lol", "yeet"] {
+        assert_eq!(decide(&e, "ok so ", w), Decision::Leave, "{w}: chat, typed on purpose");
+    }
+    assert_eq!(decide(&e, "that was ", "sooo"), Decision::Leave, "stretched for emphasis");
+    assert_eq!(decide(&e, "", "Thennnn"), Decision::Leave, "four of a letter: emphasis");
+    assert_eq!(decide(&e, "list the ", "one(s)"), Decision::Leave, "a bracket inside: notation");
+    assert_eq!(fixed(&e, "I think ", "theyd"), "they'd");
+}
+
+#[test]
+fn a_possessive_without_its_apostrophe_and_a_lower_case_acronym_one_slip_from_and() {
+    let e = engine();
+    assert_eq!(fixed(&e, "it is ", "everyones"), "everyone's");
+    assert_eq!(fixed(&e, "the ", "childrens"), "children's");
+    assert_eq!(fixed(&e, "The staff ", "adn"), "and", "ADN is an acronym; adn after staff is and");
+    assert_ne!(fixed(&e, "my ", "amd"), "and", "and never follows my");
+}
+
+#[test]
+fn a_real_word_one_slip_from_the_word_both_neighbours_want_is_settled_by_the_next_word() {
+    let e = engine();
+    // (alone, `thee` is a word: left)
+    assert_eq!(decide(&e, "I went to ", "thee"), Decision::Leave);
+    // with the next word read: `to the quick` is attested on both sides, `thee` on neither
+    let mut c = Context::new("I went to ", "thee");
+    c.after = "quick fox";
+    let d = e.decide(&c);
+    assert!(matches!(&d, Decision::Replace { text, reason: Reason::RealWord, .. } if text == "the"), "{d:?}");
+    // a word the next word does not settle stays
+    let mut c = Context::new("I went to ", "thee");
+    c.after = "zzzz fox";
+    assert_eq!(e.decide(&c), Decision::Leave);
+}
+
+#[test]
+fn a_word_already_kept_in_the_text_and_marks_around_a_word_are_the_users() {
+    let e = engine();
+    assert_eq!(fixed(&e, "a nice ", "mosiac"), "mosaic");
+    // typed and kept earlier in this text: meant
+    assert_eq!(fixed(&e, "the Mosiac room is nice, and the ", "mosiac"), "mosiac");
+    // a mark in front, a comma or a long dash between two words, a hyphen cutting it off
+    for typed in ["-mosiac", ",mosiac", "`mosiac", "nice,mosiac", "nice—mosiac", "mosiac-", "mo--siac"] {
+        assert_eq!(fixed(&e, "a nice ", typed), typed, "{typed}");
+    }
+    // wrapping quotes and brackets stay around a fix
+    assert_eq!(fixed(&e, "a nice ", "(mosiac"), "(mosaic");
+}

@@ -126,7 +126,25 @@ pub enum Action {
     /// A swallowed punctuation mark right after a taken suggestion: Backspace × `backspaces`
     /// (the space the suggestion added), then `insert`.
     Retype { backspaces: usize, insert: String },
+    /// Read-ahead: the word left as typed at `at` (absolute) is `new` now that the next word
+    /// is typed. Goes through `sentence_fix`, like a fix of the second look.
+    ReadAhead { epoch: u64, at: usize, old: String, new: String },
     Learn(Learn),
+}
+
+/// A word ended by a space, kept until the next word ends (read-ahead).
+#[derive(Clone, Debug)]
+struct Held {
+    epoch: u64,
+    /// Absolute position (chars) of the word.
+    start: usize,
+    typed: String,
+    /// What stands in the text: `typed`, or the engine's correction of it.
+    shown: String,
+    /// The context the engine read for it.
+    before: String,
+    stats: TypingStats,
+    caps_lock: bool,
 }
 
 /// Which kinds of change are allowed (the Correction settings page).
@@ -163,12 +181,32 @@ impl Filter {
 /// Who answers "would this word change?" (the engine, or a table in tests).
 pub trait Decider {
     fn decide(&self, ctx: &Context) -> Decision;
+    /// P(French) of the text before the caret.
+    fn p_french(&self, _before: &str, _prior: Option<f32>, _layout: Layout) -> f32 {
+        0.0
+    }
 }
 
 impl Decider for engine::Engine {
     fn decide(&self, ctx: &Context) -> Decision {
         engine::Engine::decide(self, ctx)
     }
+
+    fn p_french(&self, before: &str, prior: Option<f32>, layout: Layout) -> f32 {
+        engine::Engine::p_french(self, before, prior, layout)
+    }
+}
+
+/// A space typed before this punctuation goes (word ? -> word?): `.` and `,` in both languages,
+/// `? ! : ;` in English only (French typography keeps a space there).
+pub fn closes_tight(c: char, french: bool) -> bool {
+    matches!(c, '.' | ',') || (!french && matches!(c, '?' | '!' | ':' | ';'))
+}
+
+/// The key right after a punctuation mark moved onto its word shows it was not closing
+/// anything: `.NET`, `.5`, `:)`, `;-)`, `:D`. Its space comes back.
+pub fn space_comes_back(punct: char, next: char) -> bool {
+    next.is_alphanumeric() || (matches!(punct, ':' | ';') && matches!(next, ')' | '(' | '-' | '/' | '\\' | '|' | '[' | ']' | '*' | '\'' | '>' | '<' | '^' | '$' | '@' | '#' | '{' | '}'))
 }
 
 /// The field being typed in, as the context thread describes it.
@@ -277,8 +315,13 @@ pub struct Machine {
     /// A suggestion was just taken: where the space it added ends, and whether the text is
     /// French (a space stays before ; : ! ? there).
     took: Option<(usize, bool)>,
+    /// A space the user typed before punctuation was just removed: where the punctuation ends,
+    /// and which it is (the next key may show it was `:)` or `.NET`, and the space comes back).
+    tightened: Option<(usize, char)>,
     /// Earliest absolute char position modified by Backspace since the last `take_snap`.
     dirty_from: usize,
+    /// The last word, left as typed, for the read-ahead.
+    held: Option<Held>,
 }
 
 /// The text the sentence model reads: everything before the word being typed.
@@ -345,7 +388,9 @@ impl Machine {
             learn_start: false,
             sentence_close: None,
             took: None,
+            tightened: None,
             dirty_from: usize::MAX,
+            held: None,
         }
     }
 
@@ -504,6 +549,10 @@ impl Machine {
             }
             self.disarm_key();
             self.push_boundary_key(c, k.shift);
+            self.tightened = Some((self.abs_len(), c));
+            return;
+        }
+        if self.space_before_punctuation(&k, d, out) {
             return;
         }
         match k.kind.clone() {
@@ -533,6 +582,55 @@ impl Machine {
             KeyKind::Backspace => self.backspace(&k, d, out),
             KeyKind::Nav | KeyKind::Shortcut | KeyKind::Mouse | KeyKind::Reset => self.reset(out),
         }
+    }
+
+    /// `word ?` -> `word?`: a space the user typed between a word and closing punctuation goes
+    /// (the key already reached the app: two Backspaces, then the mark). The next key may bring
+    /// the space back (`:)`, `.NET`). True when the key was handled here.
+    fn space_before_punctuation(&mut self, k: &KeyIn, d: &dyn Decider, out: &mut Vec<Action>) -> bool {
+        let KeyKind::Text(s) = &k.kind else {
+            self.tightened = None;
+            return false;
+        };
+        let one = s.chars().next().filter(|_| s.chars().count() == 1);
+        let tightened = self.tightened.take();
+        if k.swallowed || !self.word.is_empty() || !matches!(self.field.kind, FieldKind::Text | FieldKind::Chat) {
+            return false;
+        }
+        let Some(c) = one else { return false };
+        let n = self.before.len();
+        if let Some((at, p)) = tightened
+            && at == self.abs_len()
+            && self.before.last() == Some(&p)
+            && space_comes_back(p, c)
+        {
+            // (the mark was not closing anything: the space comes back, then the key as usual)
+            self.before.pop();
+            self.push_before(' ');
+            self.push_before(p);
+            out.push(Action::Retype { backspaces: 2, insert: format!(" {p}{c}") });
+            return false;
+        }
+        if n < 2 || self.before[n - 1] != ' ' || !self.before[n - 2].is_alphanumeric() || !matches!(c, '.' | ',' | '?' | '!' | ':' | ';') {
+            return false;
+        }
+        let french = matches!(c, '?' | '!' | ':' | ';') && {
+            self.ctx_buf.clear();
+            if self.unknown {
+                self.ctx_buf.push_str(UNKNOWN_MARK);
+            }
+            self.ctx_buf.extend(self.before.iter());
+            d.p_french(&self.ctx_buf, self.field.p_fr_prior, self.field.layout) > 0.5
+        };
+        if !closes_tight(c, french) {
+            return false;
+        }
+        self.before.pop();
+        self.disarm_key();
+        out.push(Action::Retype { backspaces: 2, insert: c.to_string() });
+        self.push_boundary_key(c, k.shift);
+        self.tightened = Some((self.abs_len(), c));
+        true
     }
 
     /// A correction was skipped by the engine thread after all (the field changed under us):
@@ -632,6 +730,11 @@ impl Machine {
         }
     }
 
+    /// Where the typed text kept starts in the field (chars).
+    pub fn base(&self) -> usize {
+        self.base
+    }
+
     fn abs_len(&self) -> usize {
         self.base + self.before.len()
     }
@@ -675,6 +778,7 @@ impl Machine {
             window_words: None,
             app: self.field.app.as_deref(),
             p_fr_prior: self.field.p_fr_prior,
+            after: "",
         };
         let decision = self.filter.apply(d.decide(&ctx));
         if decision.is_replace() {
@@ -685,7 +789,8 @@ impl Machine {
         }
     }
 
-    fn end_word(&mut self, c: char, k: &KeyIn, _d: &dyn Decider, out: &mut Vec<Action>) {
+    fn end_word(&mut self, c: char, k: &KeyIn, d: &dyn Decider, out: &mut Vec<Action>) {
+        let held = self.held.take();
         let boundary = if c == ' ' || c == '\n' { Boundary::Key(k.raw) } else { Boundary::Text(c) };
         if self.word.is_empty() {
             if k.swallowed {
@@ -729,6 +834,7 @@ impl Machine {
         let decision = if k.swallowed { armed.map(|a| a.decision) } else { None };
         if let Some(Decision::Replace { text, kind, reason, .. }) = decision {
             let corrected = text;
+            let held_before = (c == ' ' && self.pending_revert.is_none()).then(|| self.context_before_word());
             let prefix = common_prefix(&typed, &corrected);
             let backspaces = typed.chars().count() - prefix;
             let mut insert: String = corrected.chars().skip(prefix).collect();
@@ -742,8 +848,18 @@ impl Machine {
                 self.push_before(ch);
             }
             self.last = Some(LastCorrection { typed: typed.clone(), corrected: corrected.clone(), boundary: c, after: None, pairs: vec![], t_ms: k.t_ms, start: self.word_start, undo_armed: c != '\n', accepted: false });
-            out.push(Action::Correct { backspaces, insert, boundary, typed, corrected, kind, reason });
+            out.push(Action::Correct { backspaces, insert, boundary, typed: typed.clone(), corrected: corrected.clone(), kind, reason });
+            self.read_ahead(held, k.t_ms, d, out);
+            if let Some(before) = held_before {
+                self.held = Some(Held { epoch: self.epoch, start: self.word_start, typed, shown: corrected, before, stats: self.stats.stats(), caps_lock: k.caps_lock });
+            }
         } else {
+            self.read_ahead(held, k.t_ms, d, out);
+            // (kept for the next word: one ended by a space, in a field the engine corrects)
+            if c == ' ' && self.pending_revert.is_none() {
+                let before = self.context_before_word();
+                self.held = Some(Held { epoch: self.epoch, start: self.word_start, typed: typed.clone(), shown: typed.clone(), before, stats: self.stats.stats(), caps_lock: k.caps_lock });
+            }
             self.accept_pending(out);
             if !self.incognito {
                 out.push(Action::Learn(Learn::WordTyped { word: typed, stats: self.stats.stats() }));
@@ -755,6 +871,55 @@ impl Machine {
         }
         self.clear_word();
         self.push_boundary_key(c, k.shift);
+    }
+
+    /// The context the engine reads before the current word (the unknown-start mark included).
+    fn context_before_word(&self) -> String {
+        let mut before = String::new();
+        if self.unknown {
+            before.push_str(UNKNOWN_MARK);
+        }
+        before.extend(self.before[..self.before.len() - self.word.len()].iter());
+        before
+    }
+
+    /// Read-ahead: decide `held`, the word before the one just ended, again with that word
+    /// after it. Only when nothing changed between them since (one space, the word as it was
+    /// left). A word left as typed may be corrected; a corrected word may switch to another
+    /// correction (`ofr` -> of, then for once `kids` follows), never back to what was typed.
+    fn read_ahead(&mut self, held: Option<Held>, _t_ms: u64, d: &dyn Decider, out: &mut Vec<Action>) {
+        let Some(h) = held else { return };
+        let shown: Vec<char> = h.shown.chars().collect();
+        if h.epoch != self.epoch || h.start < self.base || self.word_start != h.start + shown.len() + 1 {
+            return;
+        }
+        let rel = h.start - self.base;
+        if self.before.get(rel..rel + shown.len()) != Some(&shown[..]) || self.before.get(rel + shown.len()) != Some(&' ') {
+            return;
+        }
+        // (the word just ended as it now stands, and the space that ends it)
+        let mut after: String = self.before[rel + shown.len() + 1..].iter().collect();
+        after.push(' ');
+        let ctx = Context {
+            before: &h.before,
+            typed: &h.typed,
+            boundary: ' ',
+            layout: self.field.layout,
+            field: self.field.kind,
+            caps_lock: h.caps_lock,
+            stats: Some(h.stats),
+            window_words: None,
+            app: self.field.app.as_deref(),
+            p_fr_prior: self.field.p_fr_prior,
+            after: &after,
+        };
+        let new = match self.filter.apply(d.decide(&ctx)) {
+            Decision::Replace { text, .. } if !text.contains(char::is_whitespace) => text,
+            _ => return,
+        };
+        if new.to_lowercase() != h.shown.to_lowercase() && (h.shown == h.typed || new != h.typed) {
+            out.push(Action::ReadAhead { epoch: h.epoch, at: h.start, old: h.shown, new });
+        }
     }
 
     fn push_boundary(&mut self, c: char) {
@@ -984,6 +1149,15 @@ mod tests {
     impl Decider for Table {
         fn decide(&self, ctx: &Context) -> Decision {
             let lower = ctx.typed.to_lowercase();
+            // (in doubt alone; the word after settles it)
+            if lower == "htis" {
+                return if ctx.after.starts_with("morning") { Decision::Replace { text: "this".into(), kind: Kind::Typo, confidence: 0.9, reason: Reason::Distance1 } } else { Decision::Leave };
+            }
+            // (a first answer the word after switches; the word after never takes it back)
+            if lower == "ofr" {
+                let text = if ctx.after.starts_with("kids") { "for" } else if ctx.after.starts_with("zzz") { return Decision::Leave } else { "of" };
+                return Decision::Replace { text: text.into(), kind: Kind::Typo, confidence: 0.9, reason: Reason::Distance1 };
+            }
             if let Some((to, kind, reason)) = self.0.get(lower.as_str()) {
                 return Decision::Replace { text: to.to_string(), kind: *kind, confidence: 0.9, reason: *reason };
             }
@@ -999,6 +1173,10 @@ mod tests {
                 }
             }
             Decision::Leave
+        }
+
+        fn p_french(&self, before: &str, _prior: Option<f32>, _layout: Layout) -> f32 {
+            if before.to_lowercase().contains("bonjour") { 0.9 } else { 0.1 }
         }
     }
 
@@ -1100,9 +1278,22 @@ mod tests {
                         }
                         self.field.push_str(insert);
                     }
-                    Action::Learn(_) => {}
+                    Action::ReadAhead { .. } | Action::Learn(_) => {}
                 }
             }
+            // (the read-ahead comes back later, as a sentence fix does)
+            let mut more = vec![];
+            for a in &out {
+                if let Action::ReadAhead { epoch, at, old, new } = a
+                    && let Some(edit) = self.m.sentence_fix(*epoch, *at, old, new, vec![(old.clone(), new.clone())], self.t, &mut more)
+                {
+                    for _ in 0..edit.backspaces {
+                        self.field.pop();
+                    }
+                    self.field.push_str(&edit.insert);
+                }
+            }
+            out.extend(more);
             self.actions.extend(out);
         }
 
@@ -1162,6 +1353,27 @@ mod tests {
             _ => unreachable!(),
         }
         assert_eq!(d.m.text(), "the ");
+    }
+
+    #[test]
+    fn a_word_in_doubt_is_settled_by_the_next_word() {
+        let mut d = Drive::new();
+        d.feed(KeyKind::Mouse);
+        d.type_str("htis morning was");
+        assert_eq!(d.field, "this morning was", "fixed once `morning` is done, the rest retyped");
+        assert_eq!(d.m.text(), "this morning was");
+        let mut d = Drive::new();
+        d.feed(KeyKind::Mouse);
+        d.type_str("htis posting ");
+        assert_eq!(d.field, "htis posting ", "nothing settles it: left");
+        let mut d = Drive::new();
+        d.feed(KeyKind::Mouse);
+        d.type_str("pools ofr kids ");
+        assert_eq!(d.field, "pools for kids ", "a correction switched by the word after");
+        let mut d = Drive::new();
+        d.feed(KeyKind::Mouse);
+        d.type_str("pools ofr zzz ");
+        assert_eq!(d.field, "pools of zzz ", "never back to what was typed");
     }
 
     #[test]
@@ -1678,5 +1890,46 @@ mod tests {
         take(&mut d, "let me", false);
         assert_eq!(d.field, "Please let me ");
         assert_eq!(d.m.words_ended(), w0 + 2);
+    }
+
+    #[test]
+    fn a_space_typed_before_closing_punctuation_goes_in_english() {
+        for (typed, field) in [
+            ("is it ok ?", "is it ok?"),
+            ("Wait .", "Wait."),
+            ("One , two", "One, two"),
+            ("Note : this", "Note: this"),
+            ("Wow ?!", "Wow?!"),
+            ("Really !", "Really!"),
+            ("Wait ...", "Wait..."),
+        ] {
+            let mut d = Drive::new();
+            d.type_str(typed);
+            assert_eq!(d.field, field, "{typed}");
+            assert_eq!(d.m.text(), field, "the model follows: {typed}");
+        }
+    }
+
+    #[test]
+    fn the_space_comes_back_when_the_mark_opened_something() {
+        for typed in ["Nice :)", "ok ;-)", "Use .NET", "Costs .5", "See :D", "at :30"] {
+            let mut d = Drive::new();
+            d.type_str(typed);
+            assert_eq!(d.field, typed);
+            assert_eq!(d.m.text(), typed, "the model follows: {typed}");
+        }
+    }
+
+    #[test]
+    fn french_keeps_its_space_before_high_punctuation_but_not_before_a_period() {
+        for (typed, field) in [("Bonjour ?", "Bonjour ?"), ("Bonjour !", "Bonjour !"), ("Bonjour : oui", "Bonjour : oui"), ("Bonjour .", "Bonjour.")] {
+            let mut d = Drive::new();
+            d.type_str(typed);
+            assert_eq!(d.field, field, "{typed}");
+        }
+        // after a space at the start of a line, or after another mark, nothing moves
+        let mut d = Drive::new();
+        d.type_str("ok) ?");
+        assert_eq!(d.field, "ok) ?");
     }
 }

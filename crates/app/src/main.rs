@@ -8,12 +8,14 @@
 //!   WinAutocorrect.exe --settings-only [PAGE]  the settings window alone: no hook, tray or hotkey
 //!   WinAutocorrect.exe --download-data download the dictionaries (and the sentence model) and exit
 //!   WinAutocorrect.exe --check-sentence load the sentence model once and say how it went
+//!   WinAutocorrect.exe --check-update  the running one checks for a new version now (and installs it)
+//!   WinAutocorrect.exe --after-update PID  (the updater's restart: waits for PID to quit first)
 //!   WinAutocorrect.exe --verbose       log every decision's timing (never the text)
 //!   WinAutocorrect.exe --help
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-const USAGE: &str = "WinAutocorrect [--tray] [--quit] [--toggle] [--settings] [--settings-only [PAGE]] [--download-data] [--check-sentence] [--verbose] [--help]
+const USAGE: &str = "WinAutocorrect [--tray] [--quit] [--toggle] [--settings] [--settings-only [PAGE]] [--download-data] [--check-sentence] [--check-update] [--verbose] [--help]
   --tray           start hidden (what the Run key uses)
   --quit           quit the running instance
   --toggle         turn the running instance on or off
@@ -23,6 +25,7 @@ const USAGE: &str = "WinAutocorrect [--tray] [--quit] [--toggle] [--settings] [-
   --download-data  download the engine data (data_url, or this project's release), then the
                    sentence model when the sentence check is on and it is missing, and exit
   --check-sentence load the sentence model once, predict a word, say where and how fast, exit
+  --check-update   the running instance checks for a new version now and installs it
   --verbose        log timings of every decision (never the text typed)
 ";
 
@@ -86,18 +89,24 @@ fn main() {
             }
         }
     }
-    if has("--quit") || has("--toggle") || has("--settings") {
+    if has("--quit") || has("--toggle") || has("--settings") || has("--check-update") {
         attach_console();
         log::init(verbose, false);
         let (what, ok) = if has("--quit") {
             ("quit", single::quit_running())
         } else if has("--toggle") {
             ("toggle", single::toggle_running())
+        } else if has("--check-update") {
+            ("check-update", single::check_update_running())
         } else {
             ("settings", single::settings_running())
         };
         log!("--{what}: {}", if ok { "sent to the running instance" } else { "no running instance" });
         std::process::exit(if ok { 0 } else { 1 });
+    }
+    if let Some(pid) = args.iter().position(|a| a == "--after-update").and_then(|i| args.get(i + 1)).and_then(|p| p.parse::<u32>().ok()) {
+        // (the version this one replaced is quitting: wait for it to let go of the lock)
+        winautocorrect::sys::update::wait_for(pid);
     }
     if !single::acquire() {
         log::init(verbose, false);

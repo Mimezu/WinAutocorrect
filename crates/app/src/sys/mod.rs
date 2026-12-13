@@ -17,5 +17,6 @@ pub mod qpc;
 pub mod secret;
 pub mod single;
 pub mod uia;
+pub mod update;
 pub mod window;
 pub mod wowcap;

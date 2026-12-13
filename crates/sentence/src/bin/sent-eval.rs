@@ -5,7 +5,7 @@
 //! be 0); latency per decision.
 //!
 //!   sent-eval --build [--per-type N] [--seed N]   write data/eval/sentence_{en,fr}.tsv
-//!   sent-eval [--split dev|test|all] [--lang en|fr] [--type T] [--limit N] [--no-llm]
+//!   sent-eval [--split dev|test|all] [--lang en|fr] [--type T] [--limit N] [--no-llm] [--no-read-ahead] [--param name=value] [--strength careful|balanced|bold]
 //!             [--set name=value]... [--log looks.tsv] [--dump-false N] [--dump-misses N]
 //!   sent-eval --explain "text before the caret" [--lang fr]
 //!   sent-eval --clean-file FILE [--lang fr]       text taken as right: counts the changes, prints no text
@@ -20,7 +20,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use engine::{Context, DataSet, Decision, Engine, Params, TypingStats};
+use engine::{Context, DataSet, Decision, Engine, Params, Strength, TypingStats};
 use sentence::inject::{ErrorType, GrammarLex, Lexicon, Rng, Site, grammar_sites, sentences, sites, with_word};
 use sentence::words::split;
 use sentence::{Config, Confusions, Env, Families, Fix, Lang, Llama, LlamaConfig, Lm, Reviewer, Token};
@@ -62,10 +62,22 @@ struct Args {
     kind: Option<String>,
     limit: usize,
     no_llm: bool,
+    /// No read-ahead: the engine decides each word at its own boundary only.
+    no_read_ahead: bool,
+    /// The read-ahead changes only words left as typed, never a word the engine corrected.
+    no_switch: bool,
+    /// the engine strength (the app default: balanced)
+    strength: Strength,
     sets: Vec<(String, f32)>,
+    /// Engine parameters (`--param name=value`).
+    params: Vec<(String, String)>,
+    /// The engine's binary data (default: data/build/bin under the root).
+    bin: Option<PathBuf>,
     log: Option<PathBuf>,
     dump_false: usize,
     dump_misses: usize,
+    /// Print every change of the second look, right or wrong, with its kind.
+    dump_look: bool,
     explain: Option<String>,
     forms: Vec<String>,
     preamble_en: Option<String>,
@@ -91,10 +103,16 @@ fn parse_args() -> Args {
         kind: None,
         limit: usize::MAX,
         no_llm: false,
+        no_read_ahead: false,
+        no_switch: false,
+        strength: Strength::Balanced,
         sets: Vec::new(),
+        params: Vec::new(),
+        bin: None,
         log: None,
         dump_false: 0,
         dump_misses: 0,
+        dump_look: false,
         explain: None,
         forms: Vec::new(),
         preamble_en: None,
@@ -114,6 +132,7 @@ fn parse_args() -> Args {
     while let Some(flag) = it.next() {
         match flag.as_str() {
             "--root" => a.root = PathBuf::from(need(&mut it, &flag)),
+            "--bin" => a.bin = Some(PathBuf::from(need(&mut it, &flag))),
             "--dll-dir" => a.dll_dir = Some(PathBuf::from(need(&mut it, &flag))),
             "--model" => a.model = Some(PathBuf::from(need(&mut it, &flag))),
             "--threads" => a.threads = need(&mut it, &flag).parse().unwrap_or(8),
@@ -128,6 +147,15 @@ fn parse_args() -> Args {
             "--type" => a.kind = Some(need(&mut it, &flag)),
             "--limit" => a.limit = need(&mut it, &flag).parse().unwrap_or(usize::MAX),
             "--no-llm" => a.no_llm = true,
+            "--no-read-ahead" => a.no_read_ahead = true,
+            "--no-switch" => a.no_switch = true,
+            "--strength" => {
+                a.strength = match need(&mut it, &flag).as_str() {
+                    "careful" => Strength::Careful,
+                    "bold" => Strength::Bold,
+                    _ => Strength::Balanced,
+                }
+            }
             "--set" => {
                 let kv = need(&mut it, &flag);
                 match kv.split_once('=').and_then(|(k, v)| v.parse::<f32>().ok().map(|v| (k.to_string(), v))) {
@@ -138,8 +166,19 @@ fn parse_args() -> Args {
                     }
                 }
             }
+            "--param" => {
+                let kv = need(&mut it, &flag);
+                match kv.split_once('=') {
+                    Some((k, v)) => a.params.push((k.to_string(), v.to_string())),
+                    None => {
+                        eprintln!("sent-eval: --param needs name=value, not {kv}");
+                        std::process::exit(2);
+                    }
+                }
+            }
             "--log" => a.log = Some(PathBuf::from(need(&mut it, &flag))),
             "--dump-false" => a.dump_false = need(&mut it, &flag).parse().unwrap_or(20),
+            "--dump-look" => a.dump_look = true,
             "--dump-misses" => a.dump_misses = need(&mut it, &flag).parse().unwrap_or(20),
             "--explain" => a.explain = Some(need(&mut it, &flag)),
             "--suite" => a.suite = need(&mut it, &flag),
@@ -148,7 +187,7 @@ fn parse_args() -> Args {
             "--preamble-fr" => a.preamble_fr = Some(need(&mut it, &flag).replace("\\n", "\n")),
             "--forms" => a.forms = need(&mut it, &flag).split_whitespace().map(|w| w.to_string()).collect(),
             "-h" | "--help" => {
-                println!("sent-eval --build [--per-type N] [--seed N]\nsent-eval [--split dev|test|all] [--lang en|fr] [--type T] [--limit N] [--no-llm] [--set name=value]... [--log FILE] [--dump-false N] [--dump-misses N]\nsent-eval --explain TEXT [--lang fr]\ncommon: [--root DIR] [--dll-dir DIR] [--model FILE] [--threads N] [--sequential]");
+                println!("sent-eval --build [--per-type N] [--seed N]\nsent-eval [--split dev|test|all] [--lang en|fr] [--type T] [--limit N] [--no-llm] [--set name=value]... [--log FILE] [--dump-false N] [--dump-misses N]\nsent-eval --explain TEXT [--lang fr]\ncommon: [--root DIR] [--bin DIR] [--dll-dir DIR] [--model FILE] [--threads N] [--sequential]");
                 std::process::exit(0);
             }
             other => {
@@ -223,8 +262,11 @@ struct Row {
     split: String,
     typed: String,
     clean: String,
-    /// "sentence" (the M3 set) or "grammar"
+    /// "sentence" (the M3 set), "grammar", "web" or "web-private"
     suite: &'static str,
+    /// the type tag as written: an `ErrorType` name, "clean", or a web-set type (swap, key,
+    /// drop, double, extra, apostrophe, misspell, typo-real, realword)
+    type_name: String,
 }
 
 fn parse_rows(text: &str, suite: &'static str) -> Vec<Row> {
@@ -237,13 +279,16 @@ fn parse_rows(text: &str, suite: &'static str) -> Vec<Row> {
         if f.len() != 3 {
             continue;
         }
-        let mut row = Row { id: String::new(), lang: Lang::En, kind: None, word: 0, split: String::new(), typed: f[1].to_string(), clean: f[2].to_string(), suite };
+        let mut row = Row { id: String::new(), lang: Lang::En, kind: None, word: 0, split: String::new(), typed: f[1].to_string(), clean: f[2].to_string(), suite, type_name: "clean".to_string() };
         for tag in f[0].split(';') {
             let Some((k, v)) = tag.split_once('=') else { continue };
             match k {
                 "id" => row.id = v.to_string(),
                 "lang" => row.lang = if v == "fr" { Lang::Fr } else { Lang::En },
-                "type" => row.kind = ErrorType::parse(v),
+                "type" => {
+                    row.kind = ErrorType::parse(v);
+                    row.type_name = v.to_string();
+                }
                 "word" => row.word = v.parse().unwrap_or(0),
                 "split" => row.split = v.to_string(),
                 _ => {}
@@ -376,6 +421,8 @@ fn build(args: &Args, data: &DataSet) -> std::io::Result<()> {
 #[derive(Clone, Debug, Default)]
 struct TypeStats {
     rows: usize,
+    /// rows that came out exactly as intended: the mistake fixed, nothing else touched
+    exact: usize,
     engine_fixed: usize,
     look_fixed: usize,
     /// the wrong word ended as a third thing, by the engine / by the second look
@@ -388,6 +435,8 @@ struct TypeStats {
 #[derive(Clone, Debug, Default)]
 struct Totals {
     clean_words: usize,
+    /// words the engine changed only once the next word was typed (read-ahead)
+    read_ahead: usize,
     engine_false: usize,
     look_false: usize,
     /// (clean words, second-look false changes) per suite and language
@@ -396,6 +445,20 @@ struct Totals {
     by_kind: BTreeMap<&'static str, (usize, usize)>,
     capitals_touched: usize,
     capital_words: usize,
+    /// every word that ended different from what was typed (engine and second look together):
+    /// a word made right, a mistake made into another wrong word, a right word made wrong;
+    /// and changes of capitals only, right or not
+    word_right: usize,
+    word_wrong: usize,
+    word_false: usize,
+    case_right: usize,
+    case_false: usize,
+    /// the right words made wrong, typed -> got (lowercase), each pair once
+    false_distinct: HashSet<(String, String)>,
+    /// mistakes left or made wrong: how many, and how many had the right word among the
+    /// candidates (the engine's or the second look's): a choice problem, not a missing one
+    missed: usize,
+    gold_offered: usize,
     looks: usize,
     look_tokens: usize,
     boundaries: usize,
@@ -418,14 +481,17 @@ fn apply(text: &mut String, fixes: &[Fix]) {
 }
 
 /// Type `sentence` token by token: engine at each boundary, then the second look.
-fn type_sentence(engine: &Engine, reviewer: &mut Reviewer<AnyLm>, sentence: &str, lang: Lang, use_llm: bool, totals: &mut Totals, log: &mut Option<(String, &Row)>) -> Typed {
+fn type_sentence(engine: &Engine, reviewer: &mut Reviewer<AnyLm>, sentence: &str, lang: Lang, use_llm: bool, read_ahead: bool, read_ahead_switch: bool, totals: &mut Totals, log: &mut Option<(String, &Row)>) -> Typed {
     let p_fr = if lang == Lang::Fr { 0.7 } else { 0.3 };
     let env = Env { p_fr_prior: Some(p_fr), ..Env::default() };
     let tokens: Vec<&str> = sentence.split_whitespace().collect();
     let mut buffer = String::new();
     let mut engine_only: Vec<String> = Vec::with_capacity(tokens.len());
     let mut fixes_all = Vec::new();
+    // (where each word starts in the buffer, for the read-ahead)
+    let mut starts: Vec<usize> = Vec::with_capacity(tokens.len());
     for (k, tok) in tokens.iter().enumerate() {
+        starts.push(buffer.len());
         let mut ctx = Context::new(&buffer, tok);
         ctx.p_fr_prior = Some(p_fr);
         ctx.stats = Some(TypingStats { backspaces: 0, max_pause_ms: 0 });
@@ -437,6 +503,31 @@ fn type_sentence(engine: &Engine, reviewer: &mut Reviewer<AnyLm>, sentence: &str
         engine_only.push(word.clone());
         buffer.push_str(&word);
         totals.boundaries += 1;
+        // read-ahead: the word before, as typed, decided again now that this one is done; it
+        // changes when the answer differs from what stands there (left as typed, or corrected
+        // to another word: `ofr kids` -> for)
+        let current = engine_only.get(k.wrapping_sub(1)).cloned().unwrap_or_default();
+        // (`get`: a fix of the second look may have moved the text since the word was placed)
+        if read_ahead && k >= 1 && buffer.get(starts[k - 1]..starts[k]).is_some_and(|w| w.trim_end() == current) {
+            let after = format!("{} ", &buffer[starts[k]..]);
+            let mut ctx = Context::new(&buffer[..starts[k - 1]], tokens[k - 1]);
+            ctx.p_fr_prior = Some(p_fr);
+            ctx.stats = Some(TypingStats { backspaces: 0, max_pause_ms: 0 });
+            ctx.after = &after;
+            let new = match engine.decide(&ctx) {
+                Decision::Replace { text, .. } if !text.contains(char::is_whitespace) => text,
+                _ => tokens[k - 1].to_string(),
+            };
+            // (a corrected word goes back to what was typed only by the user's hand)
+            let changes = new.to_lowercase() != current.to_lowercase() && (current == tokens[k - 1] || (new != tokens[k - 1] && read_ahead_switch));
+            if changes {
+                let delta = new.len() as isize - current.len() as isize;
+                buffer.replace_range(starts[k - 1]..starts[k - 1] + current.len(), &new);
+                starts[k] = (starts[k] as isize + delta) as usize;
+                engine_only[k - 1] = new;
+                totals.read_ahead += 1;
+            }
+        }
         if use_llm {
             let t = Instant::now();
             let fixes = reviewer.review(engine, &buffer, &env, k + 1 == tokens.len());
@@ -452,7 +543,7 @@ fn type_sentence(engine: &Engine, reviewer: &mut Reviewer<AnyLm>, sentence: &str
                 for l in &reviewer.looks {
                     let gold = clean.get(l.word_index).map_or("", |g| split(g).first().map_or("", |w| w.core(g)));
                     let cands: Vec<String> = l.candidates.iter().zip(&l.scores).zip(&l.own).map(|((c, s), o)| format!("{}:{}:{:.2}:{:.3}:{:.3}", c.to, c.kind.name(), c.cost, s, o)).collect();
-                    let _ = writeln!(out, "{}\t{}\t{}\t{}\t{}\t{}\t{:.3}\t{:.3}\t{}\t{}", row.id, row.kind.map_or("clean", |k| k.name()), row.word, l.word_index, l.typed, gold, l.protect, l.typed_score, cands.join("|"), l.chosen.map_or(-1, |c| c as i32));
+                    let _ = writeln!(out, "{}\t{}\t{}\t{}\t{}\t{}\t{:.3}\t{:.3}\t{}\t{}", row.id, row.type_name, row.word, l.word_index, l.typed, gold, l.protect, l.typed_score, cands.join("|"), l.chosen.map_or(-1, |c| c as i32));
                 }
             }
             apply(&mut buffer, &fixes);
@@ -488,18 +579,29 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
         });
         let lang = if args.lang.as_deref() == Some("fr") { Lang::Fr } else { Lang::En };
         for (n, s) in sentences(&text).into_iter().enumerate() {
-            rows.push(Row { id: format!("file-{n}"), lang, kind: None, word: 0, split: args.split.clone(), typed: s.clone(), clean: s, suite: "file" });
+            rows.push(Row { id: format!("file-{n}"), lang, kind: None, word: 0, split: args.split.clone(), typed: s.clone(), clean: s, suite: "file", type_name: "clean".to_string() });
         }
     }
     for lang in ["en", "fr"] {
         if private || args.lang.as_deref().is_some_and(|l| l != lang) {
             continue;
         }
-        for suite in ["sentence", "grammar"] {
-            if args.suite != "all" && args.suite != suite {
+        for suite in ["sentence", "grammar", "web", "web-private", "held"] {
+            // ("all" is the M3 sets; the web sets are asked for by name)
+            if !(args.suite == suite || (args.suite == "all" && matches!(suite, "sentence" | "grammar"))) {
                 continue;
             }
-            match std::fs::read_to_string(eval.join(format!("{suite}_{lang}.tsv"))) {
+            let path = match suite {
+                "web" => eval.join(format!("web_{lang}.tsv")),
+                "web-private" => args.root.join("data").join("eval-private").join(format!("web_{lang}.tsv")),
+                // (tools/eval/build_held.py: 20,000 clean sentences none of the counts saw)
+                "held" => args.root.join("data").join("eval-private").join(format!("held_{lang}.tsv")),
+                _ => eval.join(format!("{suite}_{lang}.tsv")),
+            };
+            if (suite.starts_with("web") || suite == "held") && !path.exists() {
+                continue; // (English only for now)
+            }
+            match std::fs::read_to_string(&path) {
                 Ok(text) => rows.extend(parse_rows(&text, suite)),
                 Err(e) => {
                     eprintln!("sent-eval: {suite}_{lang}.tsv: {e} (run sent-eval --build first)");
@@ -508,13 +610,14 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
             }
         }
     }
-    rows.retain(|r| (args.split == "all" || r.split == args.split) && args.kind.as_deref().is_none_or(|k| r.kind.map_or("clean", |t| t.name()) == k));
+    rows.retain(|r| (args.split == "all" || r.split == args.split) && args.kind.as_deref().is_none_or(|k| r.type_name == k));
     rows.truncate(args.limit);
     let use_llm = !args.no_llm;
     let mut per_type: BTreeMap<(Lang, String), TypeStats> = BTreeMap::new();
     let mut totals = Totals::default();
     let mut log_text = String::from("row\ttype\terror_word\tword\ttyped\tgold\tprotect\ttyped_score\tcandidates(to:kind:cost:score:own)\tchosen\n");
     let mut false_dump: Vec<String> = Vec::new();
+    let mut look_dump: Vec<String> = Vec::new();
     let mut miss_dump: Vec<String> = Vec::new();
     let t0 = Instant::now();
     for (n, row) in rows.iter().enumerate() {
@@ -523,7 +626,7 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
             l.reset();
         }
         let mut log = args.log.as_ref().filter(|_| !private).map(|_| (String::new(), row));
-        let typed = type_sentence(engine, reviewer, &row.typed, row.lang, use_llm, &mut totals, &mut log);
+        let typed = type_sentence(engine, reviewer, &row.typed, row.lang, use_llm, !args.no_read_ahead, !args.no_switch, &mut totals, &mut log);
         if let Some((text, _)) = log {
             log_text.push_str(&text);
         }
@@ -540,14 +643,59 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
             eprintln!("sent-eval: a row lost its word count, skipped");
             continue;
         }
-        let stats = per_type.entry((row.lang, row.kind.map_or("clean", |k| k.name()).to_string())).or_default();
+        let stats = per_type.entry((row.lang, row.type_name.clone())).or_default();
         stats.rows += 1;
+        // Casing the app does on purpose is no error: a capital at a sentence start, `i` -> `I`,
+        // a correctly typed name given its capital (`wikipedia` -> `Wikipedia`). A fix that
+        // comes out capitalised mid-sentence (`wiill` -> `Will`) is one.
+        let casing_ok = |i: usize, got: &str, want: &str| {
+            let starts = i == 0 || clean[i - 1].ends_with(['.', '!', '?', ':']);
+            let bare = want.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+            got.to_lowercase() == want.to_lowercase() && (starts || bare == "i" || bare.starts_with("i'") || raw[i] == want)
+        };
+        if typed.finals.iter().zip(&clean).enumerate().all(|(i, (a, b))| a == b || casing_ok(i, a, b)) {
+            stats.exact += 1;
+        }
         for i in 0..clean.len() {
-            let is_error = row.kind.is_some() && i == row.word;
+            let is_error = row.type_name != "clean" && i == row.word;
+            let raw_s = straight(raw[i]);
+            let fin = &typed.finals[i];
+            let ok = *fin == clean[i] || casing_ok(i, fin, clean[i]);
+            if *fin != raw_s {
+                if fin.to_lowercase() == raw_s.to_lowercase() {
+                    if ok { totals.case_right += 1 } else { totals.case_false += 1 }
+                } else if ok {
+                    totals.word_right += 1;
+                } else if is_error {
+                    totals.word_wrong += 1;
+                } else {
+                    totals.word_false += 1;
+                    totals.false_distinct.insert((raw_s.to_lowercase(), fin.to_lowercase()));
+                }
+            }
+            if is_error && !ok {
+                totals.missed += 1;
+                let core = |w: &str| w.trim_matches(|c: char| !c.is_alphanumeric() && c != '\'').to_lowercase();
+                let gold = core(clean[i]);
+                let before: String = typed.engine_only[..i].iter().map(|w| format!("{w} ")).collect();
+                let after: String = raw[i + 1..].iter().map(|w| format!("{w} ")).collect();
+                let mut ctx = Context::new(&before, raw[i]);
+                ctx.after = &after;
+                let (_, trace) = engine.explain(&ctx);
+                let env = Env { p_fr_prior: Some(if row.lang == Lang::Fr { 0.7 } else { 0.3 }), ..Env::default() };
+                let text = format!("{before}{}{}{after}", raw[i], if after.is_empty() { "" } else { " " });
+                let offered = trace.candidates.iter().any(|(c, ..)| core(c) == gold) || reviewer.candidates_for(engine, &text, i, &env).iter().any(|c| core(c) == gold);
+                if offered {
+                    totals.gold_offered += 1;
+                }
+            }
             let by_look = typed.fixes.iter().any(|f| f.word_index == i);
             if let Some(f) = typed.fixes.iter().rfind(|f| f.word_index == i) {
                 let tally = totals.by_kind.entry(f.kind.name()).or_default();
                 if typed.finals[i] == clean[i] { tally.0 += 1 } else { tally.1 += 1 }
+                if args.dump_look && !private {
+                    look_dump.push(format!("  LOOK {} {} {}#{} [{}] {} -> {} (want {}) | {}", f.kind.name(), if typed.finals[i] == clean[i] { "right" } else { "wrong" }, row.id, i, stats_name(row), typed.engine_only[i], typed.finals[i], clean[i], typed.engine_only.join(" ")));
+                }
             }
             if is_error {
                 if typed.finals[i] == clean[i] {
@@ -558,13 +706,19 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
                     if by_look { stats.wrong_look += 1 } else { stats.wrong_engine += 1 }
                     false_dump.push(format!("  {} wrong fix by {} [{}] {} -> {} (want {}) | {}", row.id, if by_look { "the second look" } else { "the engine" }, stats_name(row), raw[i], typed.finals[i], clean[i], row.typed));
                 } else {
-                    miss_dump.push(format!("  {} [{}] {} stays (want {}) | {}", row.id, stats_name(row), raw[i], clean[i], row.typed));
+                    // (why the engine left it: its verdict at that boundary)
+                    let before: String = typed.engine_only[..i].iter().map(|w| format!("{w} ")).collect();
+                    let (_, trace) = engine.explain(&Context::new(&before, raw[i]));
+                    let why = trace.verdict.map_or_else(|| "rule".to_string(), |v| format!("{v:?}"));
+                    miss_dump.push(format!("  {} [{}] {} stays (want {}) {{{why}}} | {}", row.id, stats_name(row), raw[i], clean[i], row.typed));
                 }
             } else {
                 totals.clean_words += 1;
                 totals.by_lang.entry((row.suite, row.lang)).or_default().0 += 1;
                 if typed.engine_only[i] != clean[i] {
                     totals.engine_false += 1;
+                    let casing = if typed.engine_only[i].to_lowercase() == clean[i].to_lowercase() { " (casing)" } else { "" };
+                    false_dump.push(format!("  {} false change by the engine{casing} [{}] {} -> {} | {}", row.id, stats_name(row), raw[i], typed.engine_only[i], row.typed));
                 }
                 if by_look && typed.finals[i] != clean[i] {
                     totals.look_false += 1;
@@ -594,14 +748,14 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
 
     println!("sent-eval: split {}, {} rows, {:.0} s, model {}", args.split, rows.len(), t0.elapsed().as_secs_f64(), if use_llm { "on" } else { "off (engine alone)" });
     println!();
-    println!("{:<4} {:<14} {:>5} {:>12} {:>12} {:>9} {:>9} {:>9} {:>7}", "lang", "error type", "rows", "engine fixed", "+second look", "total", "wrong:eng", "wrong:2nd", "broken");
+    println!("{:<4} {:<14} {:>5} {:>12} {:>12} {:>9} {:>9} {:>9} {:>7} {:>8}", "lang", "error type", "rows", "engine fixed", "+second look", "total", "wrong:eng", "wrong:2nd", "broken", "exact");
     for ((lang, kind), s) in &per_type {
         if kind == "clean" {
             continue;
         }
         let pct = |n: usize| if s.rows == 0 { 0.0 } else { n as f64 * 100.0 / s.rows as f64 };
         println!(
-            "{:<4} {:<14} {:>5} {:>6} {:>4.0}% {:>6} {:>4.0}% {:>8.1}% {:>9} {:>9} {:>7}",
+            "{:<4} {:<14} {:>5} {:>6} {:>4.0}% {:>6} {:>4.0}% {:>8.1}% {:>9} {:>9} {:>7} {:>7.1}%",
             if *lang == Lang::Fr { "fr" } else { "en" },
             kind,
             s.rows,
@@ -612,12 +766,37 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
             pct(s.engine_fixed + s.look_fixed),
             s.wrong_engine,
             s.wrong_look,
-            s.broken
+            s.broken,
+            pct(s.exact)
         );
     }
     println!();
+    // whole sentences: the measure of the web suite (the mistake fixed and nothing else touched;
+    // a clean row untouched). Real-word slips are reported apart: no spelling check sees them.
+    let sum = |f: &dyn Fn(&str) -> bool| per_type.iter().filter(|((_, k), _)| f(k)).fold((0, 0), |(e, r), (_, s)| (e + s.exact, r + s.rows));
+    let pc = |(e, r): (usize, usize)| if r == 0 { 0.0 } else { e as f64 * 100.0 / r as f64 };
+    let clean = sum(&|k| k == "clean");
+    let errors = sum(&|k| k != "clean" && k != "realword");
+    let scored = sum(&|k| k != "realword");
+    let realword = sum(&|k| k == "realword");
+    println!("sentences exactly right: {:.1}% ({}/{}) = clean rows untouched {:.1}% ({}/{}), rows with a mistake fixed cleanly {:.1}% ({}/{}); real-word slips apart {:.1}% ({}/{})", pc(scored), scored.0, scored.1, pc(clean), clean.0, clean.1, pc(errors), errors.0, errors.1, pc(realword), realword.0, realword.1);
     let per_k = |n: usize| if totals.clean_words == 0 { 0.0 } else { n as f64 * 1000.0 / totals.clean_words as f64 };
     println!("clean words {} (every word but the injected error): engine false changes {} ({:.2}/1k), second look false changes {} ({:.2}/1k)", totals.clean_words, totals.engine_false, per_k(totals.engine_false), totals.look_false, per_k(totals.look_false));
+    println!("read-ahead: {} words changed once the next word was typed", totals.read_ahead);
+    let changed = totals.word_right + totals.word_wrong + totals.word_false;
+    let pc2 = |n: usize, d: usize| if d == 0 { 0.0 } else { n as f64 * 100.0 / d as f64 };
+    println!(
+        "words changed (engine + second look, capitals apart): {changed}: right {} ({:.1}% precision), a mistake made into another wrong word {}, a right word made wrong {} ({} distinct, {:.2}/1k clean words); capitals only: {} right, {} not",
+        totals.word_right,
+        pc2(totals.word_right, changed),
+        totals.word_wrong,
+        totals.word_false,
+        totals.false_distinct.len(),
+        per_k(totals.word_false),
+        totals.case_right,
+        totals.case_false
+    );
+    println!("mistakes not made right: {}, the right word among the candidates for {} ({:.0}%: a choice problem; the rest: never proposed)", totals.missed, totals.gold_offered, pc2(totals.gold_offered, totals.missed));
     for ((suite, lang), (words, falses)) in &totals.by_lang {
         println!("  {suite} set, {}: {} clean words, second look false changes {} ({:.2}/1k)", if *lang == Lang::Fr { "fr" } else { "en" }, words, falses, if *words == 0 { 0.0 } else { *falses as f64 * 1000.0 / *words as f64 });
     }
@@ -645,6 +824,12 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
     if private {
         return;
     }
+    if args.dump_look {
+        println!("\nsecond look changes ({}):", look_dump.len());
+        for l in &look_dump {
+            println!("{l}");
+        }
+    }
     if args.dump_false > 0 {
         println!("\nfalse and wrong changes ({} of {}):", args.dump_false.min(false_dump.len()), false_dump.len());
         for l in false_dump.iter().take(args.dump_false) {
@@ -659,8 +844,8 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
     }
 }
 
-fn stats_name(row: &Row) -> &'static str {
-    row.kind.map_or("clean", |k| k.name())
+fn stats_name(row: &Row) -> &str {
+    &row.type_name
 }
 
 fn explain(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>, text: &str) {
@@ -700,7 +885,7 @@ fn forms(args: &Args, data: &DataSet) {
 
 fn main() {
     let args = parse_args();
-    let data = match DataSet::load(&args.root.join("data").join("build").join("bin")) {
+    let data = match DataSet::load(&args.bin.clone().unwrap_or_else(|| args.root.join("data").join("build").join("bin"))) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("sent-eval: {e}\n(run build-data first, or pass --root)");
@@ -718,7 +903,15 @@ fn main() {
         forms(&args, &data);
         return;
     }
-    let mut engine = Engine::new(data, Params::default());
+    // (the app's strength, Balanced unless --strength says otherwise)
+    let mut params = Params::default().with_strength(args.strength);
+    for (k, v) in &args.params {
+        if !params.set(k, v) {
+            eprintln!("sent-eval: unknown engine parameter {k}={v}");
+            std::process::exit(2);
+        }
+    }
+    let mut engine = Engine::new(data, params);
     engine.on_session_start();
     let mut cfg = Config::default();
     for (k, v) in &args.sets {

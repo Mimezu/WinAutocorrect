@@ -259,6 +259,16 @@ pub struct Llama {
 
 impl Llama {
     pub fn load(cfg: &LlamaConfig) -> Result<Llama, String> {
+        // The OpenMP runtime the CPU backend ships with (libomp.dll) keeps its worker threads
+        // busy-waiting 200 ms after every pass: 1.6 s of CPU for a 26 ms prediction on 8 threads.
+        // 2 ms keeps the threads awake between the passes of one look (34 ms with 4 threads,
+        // 0.13 s of CPU; 0 ms puts them to sleep between passes: 44 ms). Read when the runtime
+        // starts, at the first pass; a value set by the user stays.
+        if std::env::var_os("KMP_BLOCKTIME").is_none() {
+            // SAFETY: Windows keeps the environment behind a lock in the OS; nothing in this
+            // process reads it through a pointer kept from before.
+            unsafe { std::env::set_var("KMP_BLOCKTIME", "2") };
+        }
         let dir = cfg.dll_dir.canonicalize().map_err(|e| format!("{}: {e}", cfg.dll_dir.display()))?;
         // (\\?\ paths make LoadLibrary's dependency search fail on some builds: use the plain form)
         let dir = PathBuf::from(dir.to_string_lossy().trim_start_matches(r"\\?\").to_string());

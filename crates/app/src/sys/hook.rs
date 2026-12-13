@@ -52,7 +52,8 @@ pub static HOLD_ABORTED: AtomicBool = AtomicBool::new(false);
 pub static HOLD_ABORT_US: AtomicU32 = AtomicU32::new(40_000);
 /// Serialises "hook pushes a Held event" against "engine drains the queue and clears HOLDING".
 static HOLD_LOCK: AtomicBool = AtomicBool::new(false);
-const HELD_CAP: usize = 64;
+/// (a burst from a macro or a key repeat can pass 64 in a 40 ms hold)
+pub const HELD_CAP: usize = 256;
 const ZERO_EV: Ev = Ev { t: 0, seq: 0, vk: 0, scan: 0, flags: 0, up: false, kind: Kind::Held, ret: i32::MIN, chars: [0; 4], caps: false, shift: false, hkl: 0, fg: 0 };
 /// Fixed-size ring buffer of held keys, written under `HOLD_LOCK` with zero heap allocations.
 static mut HELD_BUF: [Ev; HELD_CAP] = [ZERO_EV; HELD_CAP];
@@ -414,15 +415,20 @@ unsafe extern "system" fn key_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
                 // (falls through: this key is a real key)
             } else {
                 hold_lock();
-                let still = HOLDING.load(Ordering::Acquire);
+                let mut still = HOLDING.load(Ordering::Acquire);
                 if still {
-                    STATS.held_keys.fetch_add(1, Ordering::Relaxed);
-                    ev.kind = Kind::Held;
                     // SAFETY: `HELD_BUF` and `HELD_LEN` are protected by `HOLD_LOCK`.
                     unsafe {
                         if HELD_LEN < HELD_CAP {
+                            STATS.held_keys.fetch_add(1, Ordering::Relaxed);
+                            ev.kind = Kind::Held;
                             HELD_BUF[HELD_LEN] = ev;
                             HELD_LEN += 1;
+                        } else {
+                            // full: stop holding as on a timeout (the key passes; never dropped)
+                            HOLD_ABORTED.store(true, Ordering::Release);
+                            HOLDING.store(false, Ordering::Release);
+                            still = false;
                         }
                     }
                 }
