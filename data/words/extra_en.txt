@@ -1,0 +1,6 @@
+# English words SCOWL lacks, added to the lexicon by tools/data/build_lexicon.py with their
+# wordfreq frequency, like any other word. One form per line (each inflected form listed);
+# lines starting with # are comments. Only general words: names and the user's own project
+# words go in their personal dictionary (words.txt), not here.
+addon
+addons

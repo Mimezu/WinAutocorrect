@@ -98,6 +98,17 @@ def build_english() -> tuple[dict[str, dict], dict]:
         stats[variant] = {"stems": n_stems, "forms": n_forms, "nosuggest_stems": nosuggest_stems,
                           "skipped_rules": aff.skipped_rules}
         log(f"  en {variant}: {n_stems} stems -> {n_forms} forms")
+    # the project's own additions (data/words/extra_en.txt): words SCOWL lacks
+    extra = BUILD.parent / "words" / "extra_en.txt"
+    n_extra = 0
+    if extra.exists():
+        for line in extra.read_text(encoding="utf-8").splitlines():
+            form = nfc(line.strip())
+            if form and not form.startswith("#") and form not in out:
+                out[form]["variants"].update(("us", "gb", "ca"))
+                n_extra += 1
+    stats["extra"] = n_extra
+    log(f"  en extra: {n_extra} forms from {extra.name}")
     stats["forms_total"] = len(out)
     return out, stats
 
