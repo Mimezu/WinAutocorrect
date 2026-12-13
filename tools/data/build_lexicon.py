@@ -106,6 +106,9 @@ def build_english() -> tuple[dict[str, dict], dict]:
             form = nfc(line.strip())
             if form and not form.startswith("#") and form not in out:
                 out[form]["variants"].update(("us", "gb", "ca"))
+                kind = stem_kind(form)
+                if kind:
+                    out[form]["kinds"].add(kind)
                 n_extra += 1
     stats["extra"] = n_extra
     log(f"  en extra: {n_extra} forms from {extra.name}")
