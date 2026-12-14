@@ -162,6 +162,11 @@ pub fn stage(shared: &Arc<Shared>, base: &str, manifest_name: &str, dir: &Path) 
     Ok(true)
 }
 
+/// A complete staged update waits in `dir\.next` (its manifest is written last).
+pub fn staged(dir: &Path, manifest_name: &str) -> bool {
+    std::fs::read_to_string(dir.join(".next").join(manifest_name)).ok().and_then(|t| Manifest::from_json(&t).ok()).is_some()
+}
+
 /// At start, before anything in `dir` is opened: move a complete staged update in (`stage`).
 /// A staging cut short (no manifest yet) stays for the next check to finish.
 pub fn apply_staged(dir: &Path, manifest_name: &str) {
@@ -302,8 +307,11 @@ mod tests {
         // no manifest in .next yet: a staging cut short, nothing moves
         apply_staged(&dir, data::MANIFEST_NAME);
         assert_eq!(std::fs::read(dir.join("a.bin")).unwrap(), b"old");
+        assert!(!staged(&dir, data::MANIFEST_NAME), "cut short: not ready, no restart for it");
         std::fs::write(next.join(data::MANIFEST_NAME), m.to_json()).unwrap();
+        assert!(staged(&dir, data::MANIFEST_NAME), "complete: the updater restarts the app for it");
         apply_staged(&dir, data::MANIFEST_NAME);
+        assert!(!staged(&dir, data::MANIFEST_NAME));
         assert_eq!(std::fs::read(dir.join("a.bin")).unwrap(), b"new!");
         assert_eq!(std::fs::read(dir.join("b.bin")).unwrap(), b"same");
         assert_eq!(std::fs::read(dir.join("licenses").join("X.txt")).unwrap(), b"lic");

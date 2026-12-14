@@ -5,7 +5,9 @@
 //! running exe is renamed `.old` (Windows allows that), the new one takes its name, it starts
 //! with `--after-update <pid>` (it waits for this process to end) and this one quits. Changed
 //! dictionaries or a changed sentence model are staged into `.next` folders first (their files
-//! are in use) and moved in at the next start (`download::apply_staged`).
+//! are in use) and moved in at the next start (`download::apply_staged`). With no newer exe,
+//! the app restarts itself the same way (same exe, once the user is away) so a data-only
+//! release is in use within hours, not at the next reboot.
 //! Off with `auto_update`; never in a dev build (an exe still in this repo's `target`) unless
 //! `WINAUTOCORRECT_UPDATE_API` points at a test release. The tray's "Check for updates" does
 //! the same at once, without waiting for the user to be away.
@@ -30,6 +32,8 @@ const IDLE_BEFORE_RESTART: Duration = Duration::from_secs(120);
 const EXE_ASSET: &str = "WinAutocorrect.exe";
 /// Written before the restart, read (and removed) by the new version: "old version".
 const MARKER: &str = "updated-from.txt";
+/// Written before a restart for new data alone, read (and removed) at the next start.
+const DATA_MARKER: &str = "data-updated.txt";
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -143,15 +147,36 @@ fn check(shared: &Arc<Shared>, now: bool) -> Result<Option<String>, String> {
     let rel: Release = serde_json::from_slice(&r.body).map_err(|e| format!("release: {e}"))?;
     // the data and the model first: the next start (this update's, or any) moves them in
     let base = shared.settings.lock().map(|s| s.effective_data_url()).unwrap_or_else(|_| crate::settings::DEFAULT_DATA_URL.to_string());
-    for (name, dir) in [(data::MANIFEST_NAME, download::target_dir()), (data::SENTENCE_MANIFEST_NAME, download::model_dir())] {
+    let mut staged = Vec::new();
+    for (name, dir, what) in [(data::MANIFEST_NAME, download::target_dir(), "dictionaries"), (data::SENTENCE_MANIFEST_NAME, download::model_dir(), "sentence model")] {
         match download::stage(shared, &base, name, &dir) {
             Ok(true) => log!("update: {name} staged for the next start"),
             Ok(false) => {}
             Err(e) => log!("update: {name}: {e}"),
         }
+        if download::staged(&dir, name) {
+            staged.push(what);
+        }
     }
     let Some((asset, sha)) = pick(&rel, VERSION) else {
-        return Ok(None);
+        if staged.is_empty() {
+            return Ok(None);
+        }
+        // new data alone: restart this same exe to move it in
+        if !now {
+            wait_until_away(shared);
+            if !shared.settings.lock().map(|s| s.auto_update).unwrap_or(false) {
+                return Ok(None);
+            }
+        }
+        let exe = std::env::current_exe().map_err(|e| format!("exe path: {e}"))?;
+        let what = staged.join(" and ");
+        let _ = crate::settings::atomic_write(&crate::settings::data_dir().join(DATA_MARKER), what.as_bytes());
+        if let Err(e) = restart(shared, &exe) {
+            let _ = std::fs::remove_file(crate::settings::data_dir().join(DATA_MARKER));
+            return Err(format!("cannot restart for the new {what}: {e}"));
+        }
+        return Ok(Some(format!("new {what}")));
     };
     let exe = std::env::current_exe().map_err(|e| format!("exe path: {e}"))?;
     let new = with_suffix(&exe, ".new");
@@ -220,14 +245,20 @@ fn swap_and_restart(shared: &Shared, exe: &Path, new: &Path, tag: &str) -> Resul
         return Err(format!("cannot put the new version in place: {e}"));
     }
     let _ = crate::settings::atomic_write(&crate::settings::data_dir().join(MARKER), VERSION.as_bytes());
-    let pid = std::process::id().to_string();
-    if let Err(e) = std::process::Command::new(exe).args(["--tray", "--after-update", &pid]).spawn() {
+    if let Err(e) = restart(shared, exe) {
         // (the old one goes back: nothing changed for the user)
         let _ = std::fs::rename(exe, new);
         let _ = std::fs::rename(&old, exe);
         let _ = std::fs::remove_file(crate::settings::data_dir().join(MARKER));
         return Err(format!("cannot start {tag}: {e}"));
     }
+    Ok(())
+}
+
+/// Start `exe` (it waits for this process to end) and quit this one.
+fn restart(shared: &Shared, exe: &Path) -> std::io::Result<()> {
+    let pid = std::process::id().to_string();
+    std::process::Command::new(exe).args(["--tray", "--after-update", &pid]).spawn()?;
     shared.refresh_tray();
     crate::sys::single::quit_running();
     Ok(())
@@ -252,6 +283,14 @@ pub fn wait_for(pid: u32) {
             let _ = CloseHandle(h);
         }
     }
+}
+
+/// What a restart for new data alone brought in ("dictionaries", ...), once (the marker is removed).
+pub fn data_updated() -> Option<String> {
+    let p = crate::settings::data_dir().join(DATA_MARKER);
+    let v = std::fs::read_to_string(&p).ok()?;
+    let _ = std::fs::remove_file(&p);
+    Some(v.trim().to_string())
 }
 
 /// The version this one replaced, once (the marker is removed).

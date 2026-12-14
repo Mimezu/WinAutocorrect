@@ -115,6 +115,10 @@ pub fn run(opts: Options) -> i32 {
     if let Some(v) = &updated_from {
         log!("updated from {v}");
     }
+    let data_updated = crate::sys::update::data_updated();
+    if let Some(what) = &data_updated {
+        log!("restarted for new {what}");
+    }
     let engine = match load_engine(&settings) {
         Ok(e) => Some(e),
         Err(why) => {
@@ -177,6 +181,9 @@ pub fn run(opts: Options) -> i32 {
 
     if let Some(v) = updated_from {
         shared.toast(&format!("WinAutocorrect updated to {}", env!("CARGO_PKG_VERSION")), &format!("It replaced version {v}, by itself. Release notes: github.com/Mimezu/WinAutocorrect/releases"));
+    }
+    if let Some(what) = data_updated {
+        shared.toast("WinAutocorrect updated", &format!("Now using the new {what}. Release notes: github.com/Mimezu/WinAutocorrect/releases"));
     }
     crate::sys::update::start(shared.clone());
 

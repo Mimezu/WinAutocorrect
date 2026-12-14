@@ -231,7 +231,10 @@ thread reads `api.github.com/repos/Mimezu/WinAutocorrect/releases/latest`:
   one in the folder, the changed files go to `data\.next` / `sentence\.next` (the files in use
   cannot be replaced), the manifest last; `download::apply_staged` moves them in at the next
   start, before anything opens them. Only for packages that were downloaded (a manifest in the
-  folder); a staging cut short resumes at the next check.
+  folder); a staging cut short resumes at the next check. When the release has no newer exe
+  (a data-only release), the app restarts itself for a complete staging (since 0.3.1): once
+  the user is away, as below, it starts its own exe with `--after-update <pid>` and quits; the
+  new process moves the data in and toasts "Now using the new dictionaries".
 - a newer version (`tag_name` above `CARGO_PKG_VERSION`, not a draft or pre-release) with a
   `WinAutocorrect.exe` asset and its `digest` (GitHub's SHA-256): downloaded to
   `WinAutocorrect.exe.new`, refused unless size and SHA-256 match. Then it waits until nothing
