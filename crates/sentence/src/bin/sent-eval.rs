@@ -84,6 +84,11 @@ struct Args {
     preamble_fr: Option<String>,
     suite: String,
     clean_file: Option<PathBuf>,
+    /// The reviewed list of changes that repair a mistake of the source text
+    /// (default: data/eval/web_en_accepted.tsv under the root, when it exists).
+    accepted: Option<PathBuf>,
+    /// Run only the rows whose id is a line of this file.
+    ids: Option<PathBuf>,
     gpu_layers: Option<i32>,
     verbose_llama: bool,
 }
@@ -119,6 +124,8 @@ fn parse_args() -> Args {
         preamble_fr: None,
         suite: "all".to_string(),
         clean_file: None,
+        accepted: None,
+        ids: None,
         gpu_layers: None,
         verbose_llama: false,
     };
@@ -183,6 +190,8 @@ fn parse_args() -> Args {
             "--explain" => a.explain = Some(need(&mut it, &flag)),
             "--suite" => a.suite = need(&mut it, &flag),
             "--clean-file" => a.clean_file = Some(PathBuf::from(need(&mut it, &flag))),
+            "--accepted" => a.accepted = Some(PathBuf::from(need(&mut it, &flag))),
+            "--ids" => a.ids = Some(PathBuf::from(need(&mut it, &flag))),
             "--preamble-en" => a.preamble_en = Some(need(&mut it, &flag).replace("\\n", "\n")),
             "--preamble-fr" => a.preamble_fr = Some(need(&mut it, &flag).replace("\\n", "\n")),
             "--forms" => a.forms = need(&mut it, &flag).split_whitespace().map(|w| w.to_string()).collect(),
@@ -231,6 +240,12 @@ impl Lm for AnyLm {
         match self {
             AnyLm::Llama(l) => l.score(prefix, variants),
             AnyLm::None(n) => n.score(prefix, variants),
+        }
+    }
+    fn score_aside(&mut self, prefix: &[Token], variants: &[Vec<Token>]) -> Result<Vec<Vec<f32>>, String> {
+        match self {
+            AnyLm::Llama(l) => l.score_aside(prefix, variants),
+            AnyLm::None(n) => n.score_aside(prefix, variants),
         }
     }
     fn start_token(&self) -> Token {
@@ -439,6 +454,8 @@ struct Totals {
     read_ahead: usize,
     engine_false: usize,
     look_false: usize,
+    /// those of `look_false` that repair a mistake of the source text (the reviewed list)
+    look_false_accepted: usize,
     /// (clean words, second-look false changes) per suite and language
     by_lang: BTreeMap<(&'static str, Lang), (usize, usize)>,
     /// second-look changes by kind: (fixes of the injected error, false or wrong changes)
@@ -543,7 +560,17 @@ fn type_sentence(engine: &Engine, reviewer: &mut Reviewer<AnyLm>, sentence: &str
                 for l in &reviewer.looks {
                     let gold = clean.get(l.word_index).map_or("", |g| split(g).first().map_or("", |w| w.core(g)));
                     let cands: Vec<String> = l.candidates.iter().zip(&l.scores).zip(&l.own).map(|((c, s), o)| format!("{}:{}:{:.2}:{:.3}:{:.3}", c.to, c.kind.name(), c.cost, s, o)).collect();
-                    let _ = writeln!(out, "{}\t{}\t{}\t{}\t{}\t{}\t{:.3}\t{:.3}\t{}\t{}", row.id, row.type_name, row.word, l.word_index, l.typed, gold, l.protect, l.typed_score, cands.join("|"), l.chosen.map_or(-1, |c| c as i32));
+                    // (more for offline study: the typed word's own score and token count, each
+                    // candidate's token count, and the English frequencies per million)
+                    let lx = &engine.data().lexicon;
+                    let fpm = |w: &str| lx.lookup_str(&w.to_lowercase()).map_or(-1.0, |id| lx.fpm_en(id));
+                    let ntok: Vec<String> = l.ntok.iter().map(|n| n.to_string()).collect();
+                    let fpms: Vec<String> = l.candidates.iter().map(|c| format!("{:.2}", fpm(&c.to))).collect();
+                    let _ = writeln!(out, "{}\t{}\t{}\t{}\t{}\t{}\t{:.3}\t{:.3}\t{}\t{}\t{:.3}\t{}\t{}\t{:.2}\t{}", row.id, row.type_name, row.word, l.word_index, l.typed, gold, l.protect, l.typed_score, cands.join("|"), l.chosen.map_or(-1, |c| c as i32), l.typed_own, l.typed_ntok, ntok.join("|"), fpm(&l.typed), fpms.join("|"));
+                    if l.closed.is_some() || l.second.is_some() {
+                        let show = |v: Option<f32>| v.map_or("-".to_string(), |x| format!("{x:.3}"));
+                        let _ = writeln!(out, "#checks\t{}\t{}\t{}", l.first_choice.map_or(-1, |c| c as i32), show(l.closed), show(l.second));
+                    }
                 }
             }
             apply(&mut buffer, &fixes);
@@ -611,11 +638,28 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
         }
     }
     rows.retain(|r| (args.split == "all" || r.split == args.split) && args.kind.as_deref().is_none_or(|k| r.type_name == k));
+    if let Some(path) = &args.ids {
+        let ids: HashSet<String> = std::fs::read_to_string(path).unwrap_or_default().lines().map(|l| l.trim().to_string()).collect();
+        rows.retain(|r| ids.contains(&r.id));
+    }
     rows.truncate(args.limit);
+    // `from<TAB>to<TAB>words of the sentence`: a change the test set counts as false because its
+    // source text has the mistake (`these supplement`, `on a island`). Reviewed by hand; the
+    // count of false changes stays whole, these are only told apart.
+    let accepted_path = args.accepted.clone().unwrap_or_else(|| eval.join("web_en_accepted.tsv"));
+    let accepted: Vec<(String, String, String)> = std::fs::read_to_string(&accepted_path)
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            (f.len() == 3).then(|| (f[0].to_string(), f[1].to_string(), f[2].to_string()))
+        })
+        .collect();
     let use_llm = !args.no_llm;
     let mut per_type: BTreeMap<(Lang, String), TypeStats> = BTreeMap::new();
     let mut totals = Totals::default();
-    let mut log_text = String::from("row\ttype\terror_word\tword\ttyped\tgold\tprotect\ttyped_score\tcandidates(to:kind:cost:score:own)\tchosen\n");
+    let mut log_text = String::from("row\ttype\terror_word\tword\ttyped\tgold\tprotect\ttyped_score\tcandidates(to:kind:cost:score:own)\tchosen\ttyped_own\ttyped_ntok\tntok\ttyped_fpm\tfpm\n");
     let mut false_dump: Vec<String> = Vec::new();
     let mut look_dump: Vec<String> = Vec::new();
     let mut miss_dump: Vec<String> = Vec::new();
@@ -723,7 +767,12 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
                 if by_look && typed.finals[i] != clean[i] {
                     totals.look_false += 1;
                     totals.by_lang.entry((row.suite, row.lang)).or_default().1 += 1;
-                    false_dump.push(format!("  {} false change [{}] {} -> {} | {}", row.id, stats_name(row), raw[i], typed.finals[i], row.typed));
+                    let core = |w: &str| w.trim_matches(|c: char| !c.is_alphanumeric()).to_string();
+                    let is_accepted = accepted.iter().any(|(from, to, part)| *from == core(clean[i]) && *to == core(&typed.finals[i]) && row.clean.contains(part.as_str()));
+                    if is_accepted {
+                        totals.look_false_accepted += 1;
+                    }
+                    false_dump.push(format!("  {} false change [{}] {} -> {}{} | {}", row.id, stats_name(row), raw[i], typed.finals[i], if is_accepted { " (repairs the source text)" } else { "" }, row.typed));
                 }
             }
             // a capital where no sentence starts: a name, never to be touched
@@ -781,7 +830,7 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
     let realword = sum(&|k| k == "realword");
     println!("sentences exactly right: {:.1}% ({}/{}) = clean rows untouched {:.1}% ({}/{}), rows with a mistake fixed cleanly {:.1}% ({}/{}); real-word slips apart {:.1}% ({}/{})", pc(scored), scored.0, scored.1, pc(clean), clean.0, clean.1, pc(errors), errors.0, errors.1, pc(realword), realword.0, realword.1);
     let per_k = |n: usize| if totals.clean_words == 0 { 0.0 } else { n as f64 * 1000.0 / totals.clean_words as f64 };
-    println!("clean words {} (every word but the injected error): engine false changes {} ({:.2}/1k), second look false changes {} ({:.2}/1k)", totals.clean_words, totals.engine_false, per_k(totals.engine_false), totals.look_false, per_k(totals.look_false));
+    println!("clean words {} (every word but the injected error): engine false changes {} ({:.2}/1k), second look false changes {} ({:.2}/1k), of which {} repair a mistake of the source text (reviewed list), {} do not", totals.clean_words, totals.engine_false, per_k(totals.engine_false), totals.look_false, per_k(totals.look_false), totals.look_false_accepted, totals.look_false - totals.look_false_accepted);
     println!("read-ahead: {} words changed once the next word was typed", totals.read_ahead);
     let changed = totals.word_right + totals.word_wrong + totals.word_false;
     let pc2 = |n: usize, d: usize| if d == 0 { 0.0 } else { n as f64 * 100.0 / d as f64 };

@@ -6,7 +6,10 @@
 //! Rule (SPEC §2: a wrong change costs more than a missed one): the best alternative must beat
 //! the text as typed by a clear margin, the margin of its kind, raised by the engine's protection
 //! score; and it must beat the runner-up, or nothing happens. One word at a time, earlier fixes
-//! first, never a word the candidate rules exclude.
+//! first, never a word the candidate rules exclude. Two checks can still refuse a change the
+//! rule decided: at an open end of the text it must also hold with a full stop after the word
+//! (`Config::open_end_min`), and a spelling or dictionary-word change must hold when the
+//! sentence is read once more as casual text (`Config::second_slack`).
 //! Pure parts (tested): `decide`, `due`, `right_end`, `left_start`, and the whole reviewer over
 //! a scripted `Lm`. Doc: docs/research/M3-sentence.md.
 
@@ -47,6 +50,9 @@ pub fn ill_takes_verb(next: &str) -> bool {
 /// What the model reads before the user's text (docs/research/M3b-grammar.md §3).
 pub const PREAMBLE_EN: &str = "Here is a text written in correct English, with perfect grammar and spelling.\n\n";
 pub const PREAMBLE_FR: &str = "Voici un texte écrit dans un français correct, sans aucune faute de grammaire ni d'orthographe.\n\n";
+
+/// What the model reads before the word's sentence at the second reading (`Config::second_slack`).
+pub const SECOND_EN: &str = "Chat messages between friends:\n\n";
 
 /// The decision thresholds (natural-log units: 2.3 is 10:1, 4.6 is 100:1).
 #[derive(Clone, Debug)]
@@ -94,6 +100,21 @@ pub struct Config {
     pub runner_up_spelling: f32,
     /// Weight of the keyboard cost of a spelling candidate.
     pub w_cost: f32,
+    /// At an open end of the text (no word, punctuation or line break after the word) the
+    /// model cannot tell a finished sentence from one that goes on. A change between two
+    /// dictionary words (set, real-word, rare-word) is then read a second time with a full stop
+    /// after the word, and must lead there by this much too (off when infinite and negative).
+    pub open_end_min: f32,
+    /// The second reading (English; spelling, set, rare-word and real-word changes): a change
+    /// the rule decided is read once more, the word's sentence alone after another opening line
+    /// (`second_en`: casual text, where names, short forms and loose wording are at home). The
+    /// change is made when the winner still leads the typed word there by what its kind asks
+    /// less this much (off when infinite). A real mistake is one under any heading; a name or
+    /// an abbreviation that only loses to a dictionary word in "correct English" (`adw
+    /// launcher` -> add) is not. The forms of one word (number, verb form, agreement) have
+    /// their own test in the words before them and are not read twice.
+    pub second_slack: f32,
+    pub second_en: String,
     /// Text the model reads before the user's text, by the language of the word looked at
     /// (empty: nothing). It says what kind of text follows: carefully written, so a form that
     /// does not agree is a surprise.
@@ -113,8 +134,8 @@ impl Default for Config {
             margin_agreement: 3.5,
             margin_participle: 4.0,
             margin_spelling: 8.0,
-            margin_rare: 6.0,
-            margin_real_word: 5.0,
+            margin_rare: 8.2,
+            margin_real_word: 7.5,
             number_cue: true,
             verb_cue: true,
             margin_number: 5.0,
@@ -128,6 +149,9 @@ impl Default for Config {
             runner_up: 1.5,
             runner_up_spelling: 3.0,
             w_cost: 1.0,
+            open_end_min: 3.0,
+            second_slack: 4.0,
+            second_en: SECOND_EN.to_string(),
             preamble_en: PREAMBLE_EN.to_string(),
             preamble_fr: PREAMBLE_FR.to_string(),
             candidates: CandidateParams::default(),
@@ -195,6 +219,8 @@ impl Config {
             "runner_up_spelling" => self.runner_up_spelling = value,
             "fallback_min_fpm" => self.candidates.fallback_min_fpm = value,
             "w_cost" => self.w_cost = value,
+            "second_slack" => self.second_slack = value,
+            "open_end_min" => self.open_end_min = value,
             "max_protect" => self.candidates.max_protect = value,
             "max_spelling" => self.candidates.max_spelling = value as usize,
             "rare_max_fpm" => self.candidates.rare_max_fpm = value,
@@ -322,6 +348,15 @@ pub fn left_start(words: &[Word], i: usize, max_chars: usize, origin: usize) -> 
     (first..=i).take_while(|&k| words[k].start <= anchor + step / 2).find(|&k| k == 0 || words[k - 1].ends_sentence).unwrap_or(first)
 }
 
+/// The first word of word `i`'s sentence, not before `first`.
+pub fn sentence_start(words: &[Word], i: usize, first: usize) -> usize {
+    let mut k = i;
+    while k > first && !words[k - 1].ends_sentence {
+        k -= 1;
+    }
+    k
+}
+
 /// What a look at one word found (for the bench's log and the "why?" view).
 #[derive(Clone, Debug)]
 pub struct Look {
@@ -337,6 +372,17 @@ pub struct Look {
     pub chosen: Option<usize>,
     /// Tokens sent to the model for this look.
     pub tokens: usize,
+    /// Log-probability of the typed word itself (0 when not measured), and how many tokens the
+    /// typed word and each candidate take (empty when not measured).
+    pub typed_own: f32,
+    pub typed_ntok: usize,
+    pub ntok: Vec<usize>,
+    /// At an open end: the winner's lead when a full stop follows the word (`open_end_min`).
+    pub closed: Option<f32>,
+    /// The winner's lead at the second reading (`second_slack`), when there was one.
+    pub second: Option<f32>,
+    /// The candidate the first reading chose, before the two checks above.
+    pub first_choice: Option<usize>,
 }
 
 /// The reviewer: a language model, the confusion table and the thresholds.
@@ -673,6 +719,12 @@ impl<L: Lm> Reviewer<L> {
                     protect,
                     chosen: None,
                     tokens: s1_tokens,
+                    typed_own: typed_s1,
+                    typed_ntok: 0,
+                    ntok: Vec::new(),
+                    closed: None,
+                    second: None,
+                    first_choice: None,
                 });
                 return None;
             }
@@ -705,15 +757,72 @@ impl<L: Lm> Reviewer<L> {
         let (typed_score, scores) = totals.split_first()?;
         // the part of each score that belongs to the word itself: its first `n` tokens, when
         // the variant's tokens start with the tokens of the word alone (else: the whole score)
-        let own_score = |k: usize, core: &str| -> f32 {
+        let own_score = |k: usize, core: &str| -> (f32, usize) {
             let alone = self.lm.tokenize(&format!("{}{}", &text[cut..w.core_start], core));
-            if alone.len() <= variants[k].len() && variants[k][..alone.len()] == alone[..] { rows[k][..alone.len()].iter().sum() } else { totals[k] }
+            if alone.len() <= variants[k].len() && variants[k][..alone.len()] == alone[..] { (rows[k][..alone.len()].iter().sum(), alone.len()) } else { (totals[k], variants[k].len()) }
         };
-        let typed_own = own_score(0, w.core(text));
-        let own: Vec<f32> = candidates.iter().enumerate().map(|(k, c)| own_score(k + 1, &c.to) - typed_own).collect();
+        let (typed_own, typed_ntok) = own_score(0, w.core(text));
+        let (own, ntok): (Vec<f32>, Vec<usize>) = candidates.iter().enumerate().map(|(k, c)| own_score(k + 1, &c.to)).map(|(s, n)| (s - typed_own, n)).unzip();
         let chosen = decide_split(&self.cfg, *typed_score, &candidates, scores, protect, Some(&own), w.core(text));
+        // At an open end the winner of a pair of dictionary words is read again as the end of a
+        // sentence: `upgrading too` loses to `upgrading to` (… something), `upgrading too.` does
+        // not. Only a change that holds both ways is made now; the other waits for the words
+        // after it (the app reads the word again once they are typed).
+        let mut closed = None;
+        let first_choice = chosen.map(|c| c.0);
+        let mut chosen = chosen;
+        if let Some((k, _)) = chosen
+            && matches!(candidates[k].kind, Kind::Set | Kind::RealWord | Kind::RareWord)
+            && i + 1 == words.len()
+            && !w.has_trailing_punct()
+            && !w.ends_sentence
+            && self.cfg.open_end_min > f32::NEG_INFINITY
+        {
+            let ended = |core: &str| format!("{}{}.", &text[cut..w.core_start], core);
+            let pair = [self.lm.tokenize(&ended(w.core(text))), self.lm.tokenize(&ended(&candidates[k].to))];
+            match self.lm.score(&prefix, &pair) {
+                Ok(r) => {
+                    let lead = r[1].iter().sum::<f32>() - r[0].iter().sum::<f32>() - self.cfg.w_cost * candidates[k].cost;
+                    closed = Some(lead);
+                    if lead < self.cfg.open_end_min {
+                        chosen = None;
+                    }
+                }
+                Err(e) => {
+                    self.last_error = Some(e);
+                    return None;
+                }
+            }
+        }
+        let mut second = None;
+        if let Some((k, _)) = chosen
+            && self.cfg.second_slack.is_finite()
+            && !use_fr
+            && matches!(candidates[k].kind, Kind::Spelling | Kind::Set | Kind::RareWord | Kind::RealWord)
+        {
+            let c = &candidates[k];
+            let from = sentence_start(words, i, first);
+            let mut prefix2: Vec<Token> = vec![self.lm.start_token()];
+            prefix2.extend(self.lm.tokenize(&self.cfg.second_en));
+            prefix2.extend(self.lm.tokenize(&text[words[from].start..cut.max(words[from].start)]));
+            // (beside the cache: the text the next look needs stays decoded)
+            match self.lm.score_aside(&prefix2, &[variants[0].clone(), variants[k + 1].clone()]) {
+                Ok(r) => {
+                    let lead = r[1].iter().sum::<f32>() - r[0].iter().sum::<f32>() - self.cfg.w_cost * c.cost;
+                    let need = self.cfg.margin(c.kind) + if c.kind == Kind::Spelling { self.cfg.k_protect * protect } else { 0.0 };
+                    second = Some(lead);
+                    if lead < need - self.cfg.second_slack {
+                        chosen = None;
+                    }
+                }
+                Err(e) => {
+                    self.last_error = Some(e);
+                    return None;
+                }
+            }
+        }
         let result = chosen.map(|(k, over)| (w.core_start, w.core_end, candidates[k].to.clone(), candidates[k].kind, over));
-        self.looks.push(Look { word_index: i, typed: w.core(text).to_string(), candidates, typed_score: *typed_score, scores: scores.to_vec(), own, protect, chosen: chosen.map(|c| c.0), tokens });
+        self.looks.push(Look { word_index: i, typed: w.core(text).to_string(), candidates, typed_score: *typed_score, scores: scores.to_vec(), own, protect, chosen: chosen.map(|c| c.0), tokens, typed_own, typed_ntok, ntok, closed, second, first_choice });
         result
     }
 }

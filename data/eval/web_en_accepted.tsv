@@ -1,0 +1,15 @@
+# Changes of the second look that sent-eval counts as false on web_en.tsv although they repair a
+# mistake of the source text itself (UD English EWT is real web text, typed by people).
+# Reviewed by hand, 2026-12-13. Three columns: the word of the source<TAB>what it became<TAB>words of
+# the sentence around it. sent-eval still counts each as a false change and says how many are
+# on this list. Keep it strict: only a change a careful proofreader would make too.
+are	is	Bill or Melinda are going
+supplement	supplements	any of these supplement to
+of	off	is closed of to the public
+performing	perform	and will performing just
+a	an	on a island with
+postor	poster	making a postor using
+question	questions	answers to these question via
+an	a	to have an fifth toe
+were	was	thing I found edible were the
+movies	movie	play a classic movies on

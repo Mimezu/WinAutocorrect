@@ -367,6 +367,15 @@ reset per file and per name row so no run learns the test set.
 - for each mistake not made right, whether the right word was among the candidates (the engine's
   or the second look's, `Reviewer::candidates_for`): web 56 % (a choice problem), the rest never
   proposed; the default suites 97 %.
+- of the second look's false changes, how many repair a mistake of the source text: the
+  reviewed list `data/eval/web_en_accepted.tsv` (`--accepted FILE` for another one). The count
+  of false changes stays whole.
+- `--log FILE` writes one line per look (candidates with kind, cost, score and own lead; the
+  typed word's own score and token count, the candidates' token counts, the frequencies) and a
+  `#checks` line when a decided change was read again (the first choice, the lead with a full
+  stop at an open end, the lead at the second reading). `--ids FILE` runs only the rows listed:
+  the rows with a change in an earlier log are enough to measure a rule that only refuses
+  changes (a held-set check in a minute instead of forty).
 - `--suite held`: 19,614 clean sentences (298,825 words) of UD English EWT and GUM, none in the
   word counts (Leipzig only) nor in the web sets (`tools/eval/build_held.py`, private: GUM is
   non-commercial). Big enough to measure 1 false change in 10,000 words.

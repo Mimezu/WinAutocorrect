@@ -54,7 +54,7 @@ when ≥ 0.6, none in between.
 | `margin_participle` | 4.0 | |
 | `margin_apostrophe` | 3.0 | (the engine now fixes these itself; kept for forms it gates) |
 | `margin_spelling` + `k_protect` | 8.0 + 8 × protect | the typed non-word scores badly whatever was meant, so the lead over it says little |
-| `margin_rare` | 6.0 | |
+| `margin_rare` | 6.0 (8.2 since 2026-12-13, APP §12) | |
 | `runner_up` / `runner_up_spelling` | 1.5 / 3.0 | lead over the next alternative |
 | `max_protect` | 0.5 | no spelling candidate above this protection |
 

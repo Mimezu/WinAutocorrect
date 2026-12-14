@@ -31,6 +31,12 @@ pub trait Lm {
     /// The token every text starts with (so the first word has something before it).
     fn start_token(&self) -> Token;
 
+    /// `score` for a prefix that is not the one the model keeps between calls (another opening
+    /// line, a shorter text): a model with a cache leaves it as it is.
+    fn score_aside(&mut self, prefix: &[Token], variants: &[Vec<Token>]) -> Result<Vec<Vec<f32>>, String> {
+        self.score(prefix, variants)
+    }
+
     /// True when `score_next` runs in O(1) shared-prefix cost (single token pass, no variant forks).
     fn has_fast_next(&self) -> bool {
         false
@@ -733,6 +739,51 @@ impl Llama {
     }
 }
 
+impl Llama {
+    /// One pass beside the cache: `prefix` on sequences 1..=n (computed once, shared), each
+    /// variant on its own sequence after it; sequence 0 (the cached text) is not touched.
+    fn aside_pass(&mut self, prefix: &[Token], variants: &[Vec<Token>]) -> Result<Vec<Vec<f32>>, String> {
+        let n = variants.len() as i32;
+        let base = prefix.len();
+        let need_first = variants.iter().any(|v| !v.is_empty());
+        let mut items: Vec<(Token, i32, i32, i32, bool)> = prefix.iter().enumerate().map(|(i, &t)| (t, i as i32, 1, n, i + 1 == base && need_first)).collect();
+        let mut starts = Vec::with_capacity(variants.len());
+        for (k, v) in variants.iter().enumerate() {
+            let seq = k as i32 + 1;
+            starts.push(items.len());
+            // (a variant's last token is not decoded: nothing reads what comes after it)
+            for (j, &t) in v.iter().take(v.len().saturating_sub(1)).enumerate() {
+                items.push((t, (base + j) as i32, seq, seq, true));
+            }
+        }
+        let decoded = self.decode(&items);
+        let mut rows: Vec<Vec<f32>> = Vec::with_capacity(variants.len());
+        let read = decoded.and_then(|()| {
+            let t = std::time::Instant::now();
+            for (k, v) in variants.iter().enumerate() {
+                let mut lp = Vec::with_capacity(v.len());
+                for (j, &tok) in v.iter().enumerate() {
+                    // (token j is scored by the logits of the token before it: the prefix's last
+                    // one for the first)
+                    let at = if j == 0 { base - 1 } else { starts[k] + j - 1 };
+                    lp.push(log_prob(self.logits(at)?, tok));
+                }
+                rows.push(lp);
+            }
+            self.logprob_s += t.elapsed().as_secs_f64();
+            Ok(())
+        });
+        // SAFETY: `ctx` is live; whole-sequence removals of the sequences used above.
+        unsafe {
+            let mem = (self.api.get_memory)(self.ctx);
+            for k in 1..=n {
+                (self.api.memory_seq_rm)(mem, k, -1, -1);
+            }
+        }
+        read.map(|()| rows)
+    }
+}
+
 impl Lm for Llama {
     fn tokenize(&self, text: &str) -> Vec<Token> {
         self.tokenize_with(text, false)
@@ -771,6 +822,21 @@ impl Lm for Llama {
         let out = tokens.iter().map(|&tok| logits.get(tok as usize).map_or(f32::NEG_INFINITY, |&x| x - norm)).collect();
         self.logprob_s += t.elapsed().as_secs_f64();
         Ok(out)
+    }
+
+    fn score_aside(&mut self, prefix: &[Token], variants: &[Vec<Token>]) -> Result<Vec<Vec<f32>>, String> {
+        let total = prefix.len() + variants.iter().map(|v| v.len()).sum::<usize>();
+        if !self.batched || !self.share_new_prefix || prefix.is_empty() || variants.is_empty() || variants.len() > self.max_variants || total > self.n_batch || self.cached.len() + total > self.n_ctx {
+            return self.score(prefix, variants);
+        }
+        match self.aside_pass(prefix, variants) {
+            Ok(rows) => Ok(rows),
+            // (the cache may be gone with the failed pass: start over, the plain way)
+            Err(_) => {
+                self.reset();
+                self.score(prefix, variants)
+            }
+        }
     }
 
     fn score(&mut self, prefix: &[Token], variants: &[Vec<Token>]) -> Result<Vec<Vec<f32>>, String> {

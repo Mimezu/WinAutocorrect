@@ -510,8 +510,8 @@ Added 2026-12-13:
 - **Real-word candidates** (`Kind::RealWord`): a known lowercase English word also gets the
   engine's real-word neighbours (`Engine::real_word_alternatives`, the noisy channel of
   ENGINE §3.5, up to 4, any llr ≥ 0), so the model judges the slips the engine is not sure
-  enough to change alone (`ans` / and, `form` / from). Own margin 5 (`margin_real_word`) and a
-  lead over the runner-up, like spelling.
+  enough to change alone (`ans` / and, `form` / from). Own margin (`margin_real_word`: 5, then
+  7.5, see below) and a lead over the runner-up, like spelling.
 - **Number and verb-form cues** (`numcue.rs`): on everyday text the model changed singular and
   plural on its own taste (web set: 5 right, 32 wrong). A number change (dog/dogs, is/are,
   start/starts) is now weighed only when a word before it asks for it: a determiner or count
@@ -528,6 +528,53 @@ Added 2026-12-13:
   number 3 / 6 (five of those six fix a real error of the source text: `these supplement`,
   `a classic movies`), real-word 14 / 3. Web-private 94.3 %, 12 false. Default suites 90.7 %
   (unchanged), second-look false changes 6 -> 3, number 77 right / 0 wrong.
+
+Added 2026-12-13, fewer false changes (web set: 22 false changes in 69,425 clean words, read one
+by one; `sent-eval --log` has the scores of every look):
+- **What the 22 were.** 10 repair a mistake of the source text itself (`these supplement`, `on a
+  island`, `closed of to the public`, `a classic movies`, `postor`): right changes the test set
+  counts as false. They are listed in `data/eval/web_en_accepted.tsv`; sent-eval still counts
+  them and says how many of its false changes are on the list. Of the 12 others: 5 are one
+  sentence five times (`adw launcher` -> add: an app's name, unknown to the dictionaries), 2 a
+  last word with nothing after it (`upgrading too` -> to), 2 a word read after a mistake the
+  engine left in the sentence (`too buys talking`, `the see that America has sown`), 3 a word
+  that was right and rare in its use (`I died like 30 times` -> did, `fino horses` -> fine,
+  `to be worked everyday` -> working). For most kinds no margin separates them from the right
+  changes: it already sits where one false change less costs several right ones.
+- **An open end waits** (`open_end_min`, 3): at the last word of the text, with no punctuation
+  and no line break after it, the model cannot tell a finished sentence from one that goes on,
+  and `to …` always beats `too`. A change between two dictionary words there (set, real-word,
+  rare-word) is read a second time with a full stop after the word (on the cached text: one
+  short pass) and must lead by 3 there too; otherwise it waits for the words after it (the word
+  is read again when they come). `I won't go their` still changes at once.
+- **A second reading** (`second_slack`, 4; English; spelling, set, rare-word and real-word
+  changes): a change the rule decided is read once more, the word's sentence alone after the
+  line "Chat messages between friends:", and is made only if the winner still leads there by its
+  kind's margin less 4. A real mistake is one under any heading; a name or a short form that
+  loses to a dictionary word only in "a text written in correct English" is not (`adw` leads
+  by 10.5 in the first reading, 0.6 in the second). It runs beside the cache
+  (`Lm::score_aside`, `Llama::aside_pass`: the other text goes on the variants' sequences,
+  sequence 0 keeps the user's text), only when a change was decided: under 200 times in the
+  web set's 72,500 boundaries. The forms of one word (number, verb form, agreement) are not
+  read twice: their test is the cue before them, and their leads are too close to this line.
+- **Margins**: `margin_rare` 6 -> 8.2 and `margin_real_word` 5 -> 7.5. On the four sets together
+  (web, web-private, default, held) the right rare-word changes start 2.4 above the old margin
+  and the false ones, `fino` apart, end at 2.0; for real-word, 4 of the 6 false changes and the
+  one wrong fix sit less than 2.5 above it, with 2 of the 31 right ones (`foo` -> food, `cosy`
+  -> cost, now left).
+- Measured (sent-eval, 0.6B, CPU): web 95.8 % -> 96.0 % exactly right, second-look false
+  changes 22 -> 13, of which 10 on the reviewed list and 3 not (`too buys`, `fino`, `worked`);
+  real-word 13 right / 3 wrong -> 11 / 0, set 41 / 6 -> 41 / 4, spelling 74 / 13 -> 74 / 8.
+  Web-private 94.4 % (one row more), 12 -> 11 false. Default suites 90.7 %, 3 false, every
+  kind's count unchanged. Held set (298,244 clean words; only its rows with a change were run
+  again, `--ids`): 43 -> 36, rare-word 4 -> 0, real-word 4 -> 2, set 13 -> 12; read by hand,
+  16 of the 43 repair the source text. What is left on the web set cannot go below 5 without
+  giving up right changes: the 10 repairs, and 3 words no score tells from a mistake.
+- Tried and left out (numbers in the logs of that day): one margin for all kinds or a higher
+  one per kind (each false change removed costs several right ones); the same second reading
+  with no opening line, or with "exactly as it was typed" (they take right changes first); the
+  mean or the smallest of three readings; asking the candidate to be likely in itself, the
+  number of tokens of the typed word, the typed word's frequency (only `died` moves).
 
 Added 2026-12-13, CPU (measured with a prediction after a 400 ms pause, CPU backend):
 - **No busy-waiting.** The CPU backend's OpenMP runtime (`libomp.dll`) kept its worker threads
