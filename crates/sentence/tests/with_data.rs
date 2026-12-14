@@ -346,3 +346,105 @@ fn a_bare_contraction_is_read_from_its_grammar_not_guessed() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+/// A scripted model that tells `too.` from `too` (`ScriptLm` drops the punctuation).
+struct EndLm {
+    ids: RefCell<HashMap<String, Token>>,
+    scores: HashMap<&'static str, f32>,
+}
+
+impl Lm for EndLm {
+    fn tokenize(&self, text: &str) -> Vec<Token> {
+        let mut ids = self.ids.borrow_mut();
+        text.split_whitespace()
+            .map(|w| {
+                let next = ids.len() as Token + 1;
+                *ids.entry(w.to_lowercase()).or_insert(next)
+            })
+            .collect()
+    }
+
+    fn score(&mut self, _prefix: &[Token], variants: &[Vec<Token>]) -> Result<Vec<Vec<f32>>, String> {
+        let ids = self.ids.borrow();
+        let word_of = |t: Token| ids.iter().find(|(_, v)| **v == t).map(|(k, _)| k.as_str()).unwrap_or("");
+        Ok(variants.iter().map(|v| v.iter().map(|t| self.scores.get(word_of(*t)).copied().unwrap_or(-5.0)).collect()).collect())
+    }
+
+    fn start_token(&self) -> Token {
+        0
+    }
+}
+
+#[test]
+fn at_an_open_end_a_dictionary_word_changes_only_if_it_also_would_before_a_full_stop() {
+    let Some(e) = engine() else { return };
+    let run = |scores: &[(&'static str, f32)], text: &str| {
+        let mut r = Reviewer::new(EndLm { ids: RefCell::new(HashMap::new()), scores: scores.iter().copied().collect() }, Config::default());
+        let fixes = r.review(&e, text, &en(), true);
+        fixes.iter().map(|f| (f.from.clone(), f.to.clone())).collect::<Vec<_>>()
+    };
+    // `upgrading too`: the model would rather go on with `to …`; as a finished sentence, `too`
+    // is the better word: left
+    let open_only = [("too", -12.0), ("to", -3.0), ("too.", -3.0), ("to.", -12.0)];
+    assert!(run(&open_only, "I am thinking about upgrading too").is_empty());
+    // the same lead with the full stop typed is no open end: the usual rule
+    assert_eq!(run(&[("too.", -12.0), ("to.", -3.0)], "I am thinking about upgrading too."), [("too".to_string(), "to".to_string())]);
+    // `we went over their`: `there` wins both ways
+    let both = [("their", -15.0), ("there", -3.0), ("their.", -15.0), ("there.", -3.0)];
+    assert_eq!(run(&both, "we went over their"), [("their".to_string(), "there".to_string())]);
+    // with the second reading off, the first case changes
+    let mut r = Reviewer::new(EndLm { ids: RefCell::new(HashMap::new()), scores: open_only.iter().copied().collect() }, Config { open_end_min: f32::NEG_INFINITY, ..Config::default() });
+    assert_eq!(r.review(&e, "I am thinking about upgrading too", &en(), true).len(), 1);
+}
+
+/// A scripted model with other scores at the second reading (`Lm::score_aside`).
+struct TwoLm {
+    first: ScriptLm,
+    second: HashMap<&'static str, f32>,
+    asides: usize,
+}
+
+impl Lm for TwoLm {
+    fn tokenize(&self, text: &str) -> Vec<Token> {
+        self.first.tokenize(text)
+    }
+
+    fn score(&mut self, prefix: &[Token], variants: &[Vec<Token>]) -> Result<Vec<Vec<f32>>, String> {
+        self.first.score(prefix, variants)
+    }
+
+    fn score_aside(&mut self, prefix: &[Token], variants: &[Vec<Token>]) -> Result<Vec<Vec<f32>>, String> {
+        self.asides += 1;
+        // (the other opening line, then the sentence up to the word)
+        assert!(prefix.len() > 1);
+        assert_eq!(variants.len(), 2, "the typed text and the winner");
+        let ids = self.first.ids.borrow();
+        let word_of = |t: Token| ids.iter().find(|(_, v)| **v == t).map(|(k, _)| k.as_str()).unwrap_or("");
+        Ok(variants.iter().map(|v| v.iter().map(|t| self.second.get(word_of(*t)).copied().unwrap_or(-5.0)).collect()).collect())
+    }
+
+    fn start_token(&self) -> Token {
+        0
+    }
+}
+
+#[test]
+fn a_change_must_hold_at_the_second_reading() {
+    let Some(e) = engine() else { return };
+    let text = "I think their is a problem here.";
+    let first = [("their", -18.0), ("there", -3.0)];
+    let run = |second: &[(&'static str, f32)], cfg: Config| {
+        let mut r = Reviewer::new(TwoLm { first: ScriptLm::new(&first), second: second.iter().copied().collect(), asides: 0 }, cfg);
+        let fixes = r.review_all(&e, text, &en());
+        (fixes.len(), r.lm().asides, r.looks.iter().find(|l| l.word_index == 2).and_then(|l| l.second))
+    };
+    // read as casual text the two are even: no change
+    let (fixes, asides, lead) = run(&[("their", -5.0), ("there", -5.0)], Config::default());
+    assert_eq!((fixes, asides), (0, 1));
+    assert_eq!(lead, Some(0.0));
+    // a smaller lead than the first reading asks is enough there (5 - 4)
+    assert_eq!(run(&[("their", -5.0), ("there", -3.5)], Config::default()).0, 1);
+    // off: the first reading decides alone, and nothing is read twice
+    let (fixes, asides, lead) = run(&[("their", -5.0), ("there", -5.0)], Config { second_slack: f32::INFINITY, ..Config::default() });
+    assert_eq!((fixes, asides, lead), (1, 0, None));
+}
