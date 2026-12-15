@@ -5,7 +5,9 @@
 //! Pure parts (tested): adjacency, shift pairs, the weighted alignment. Doc: docs/ENGINE.md §3.
 
 use crate::params::Params;
-use crate::token::{MAX_WORD, lower, same_base};
+use crate::token::{MAX_WORD, lower, strip_accent};
+#[cfg(test)]
+use crate::token::same_base;
 
 /// The physical layout the user types on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -103,9 +105,15 @@ fn positions(layout: Layout) -> [Option<(f32, f32)>; KEYS] {
 
 /// Keys that share a physical key with Shift: the typed one for the intended one.
 /// On AZERTY the digits sit on Shift of the accented letters; on US, digits and symbols pair.
+#[cfg(test)]
 fn shift_pair(layout: Layout, a: char, b: char) -> bool {
     let (a, b) = (lower(a), lower(b));
-    let pairs: &[(char, char)] = match layout {
+    shift_pairs(layout).iter().any(|&(x, y)| (x == a && y == b) || (x == b && y == a))
+}
+
+/// The pairs `shift_pair` checks.
+fn shift_pairs(layout: Layout) -> &'static [(char, char)] {
+    match layout {
         Layout::Azerty => &[
             ('&', '1'),
             ('é', '2'),
@@ -146,8 +154,7 @@ fn shift_pair(layout: Layout, a: char, b: char) -> bool {
             ('/', '?'),
             ('`', '~'),
         ],
-    };
-    pairs.iter().any(|&(x, y)| (x == a && y == b) || (x == b && y == a))
+    }
 }
 
 /// How two keys relate on the layout.
@@ -197,6 +204,16 @@ pub struct Alignment {
 const F_FIRST: u8 = 1;
 const F_FAR: u8 = 2;
 const F_NON_ACCENT: u8 = 4;
+
+/// One character as `align` needs it: lowercase, without accent, key code, and whether it is
+/// in a shift pair of the layout.
+#[derive(Clone, Copy, Default)]
+struct CharInfo {
+    l: char,
+    s: char,
+    k: u8,
+    pair: bool,
+}
 
 impl KeyboardModel {
     pub fn new(layout: Layout, p: &Params) -> KeyboardModel {
@@ -267,6 +284,7 @@ impl KeyboardModel {
     }
 
     /// Cost of typing `typed` when `intended` was meant (one character).
+    #[cfg(test)]
     fn sub_cost(&self, intended: char, typed: char) -> (f32, u8) {
         if intended == typed {
             return (0.0, 0);
@@ -310,7 +328,120 @@ impl KeyboardModel {
 
     /// Weighted alignment: the cost of having typed `typed` while meaning `intended`
     /// (both lowercase or not; case differences are free). Transpositions count once.
+    ///
+    /// (`align_reference` is the plain form: this one looks each character up once per word,
+    /// not once per cell, and does every sum in the same order, so the costs are identical)
     pub fn align(&self, intended: &[char], typed: &[char]) -> Alignment {
+        let (n, m) = (intended.len(), typed.len());
+        if n > MAX_WORD || m > MAX_WORD {
+            return Alignment {
+                cost: self.cost_sub_far * n.abs_diff(m).max(1) as f32,
+                first_letter: false,
+                far_key: true,
+                accents_only: false,
+            };
+        }
+        let pairs = shift_pairs(self.layout);
+        let info = |c: char| {
+            let l = lower(c);
+            CharInfo { l, s: strip_accent(l), k: key_code(c), pair: pairs.iter().any(|&(x, y)| x == l || y == l) }
+        };
+        let mut ti = [CharInfo::default(); MAX_WORD];
+        let mut ins = [0.0f32; MAX_WORD + 1];
+        for j in 0..m {
+            ti[j] = info(typed[j]);
+        }
+        for j in 1..=m {
+            let prev = if j >= 2 { Some(typed[j - 2]) } else { None };
+            let next = typed.get(j).copied();
+            ins[j] = self.insert_cost(typed[j - 1], prev, next);
+        }
+        let mut ii = [CharInfo::default(); MAX_WORD];
+        for i in 0..n {
+            ii[i] = info(intended[i]);
+        }
+        // (sub_cost on the looked-up characters: the same answer in the same order)
+        let sub = |a: &CharInfo, b: &CharInfo| -> (f32, u8) {
+            if a.l == b.l {
+                return (0.0, 0);
+            }
+            if a.s == b.s {
+                return (self.cost_sub_accent, 0);
+            }
+            if a.pair && b.pair && pairs.iter().any(|&(x, y)| (x == a.l && y == b.l) || (x == b.l && y == a.l)) {
+                return (self.cost_sub_shift_pair, F_NON_ACCENT);
+            }
+            if a.k == NO_KEY || b.k == NO_KEY {
+                return (self.cost_sub_far, F_FAR | F_NON_ACCENT);
+            }
+            let c = self.sub[a.k as usize][b.k as usize];
+            let far = if self.relation[a.k as usize][b.k as usize] == Relation::Far { F_FAR } else { 0 };
+            (c, far | F_NON_ACCENT)
+        };
+        // (cost and flag per cell; three rows kept for the transposition)
+        let mut rows = [[(0.0f32, 0u8); MAX_WORD + 1]; 3];
+        let first_pen = |i: usize, j: usize| if i <= 1 || j <= 1 { self.cost_first_letter } else { 0.0 };
+        let last_pen = |i: usize, j: usize| if (i >= n || j >= m) && !(i <= 1 || j <= 1) { self.cost_last_letter } else { 0.0 };
+        let first_flag = |i: usize, j: usize| if i <= 1 || j <= 1 { F_FIRST } else { 0 };
+
+        // row 0: everything in `typed` inserted
+        rows[0][0] = (0.0, 0);
+        for j in 1..=m {
+            let c = ins[j] + first_pen(0, j) + last_pen(0, j);
+            rows[0][j] = (rows[0][j - 1].0 + c, rows[0][j - 1].1 | F_NON_ACCENT | first_flag(0, j));
+        }
+        for i in 1..=n {
+            let cur = i % 3;
+            let prev = (i + 2) % 3;
+            let prev2 = (i + 1) % 3;
+            rows[cur][0] = (
+                rows[prev][0].0 + self.cost_delete + first_pen(i, 0) + last_pen(i, 0),
+                rows[prev][0].1 | F_NON_ACCENT | first_flag(i, 0),
+            );
+            let a = &ii[i - 1];
+            let apostrophe = matches!(intended[i - 1], '\'' | '\u{2019}');
+            let del_cost = if i >= 2 && a.l == ii[i - 2].l { self.cost_delete * 0.75 } else { self.cost_delete };
+            for j in 1..=m {
+                // substitution or match
+                let (sc, sf) = sub(a, &ti[j - 1]);
+                // (an accent difference is not a slip of the finger: no position penalty for it)
+                let (sub_pen, sub_flag) = if sc > 0.0 && sf & F_NON_ACCENT != 0 { (first_pen(i, j) + last_pen(i, j), first_flag(i, j)) } else if sc > 0.0 { (0.0, first_flag(i, j)) } else { (0.0, 0) };
+                let mut best = (rows[prev][j - 1].0 + sc + sub_pen, rows[prev][j - 1].1 | sf | sub_flag);
+                // deletion: the intended char was not typed
+                // (an apostrophe left out is the commonest slip of all: no position penalty)
+                let d = if apostrophe { rows[prev][j].0 + self.cost_delete_apostrophe } else { rows[prev][j].0 + del_cost + first_pen(i, j) + last_pen(i, j) };
+                if d < best.0 {
+                    best = (d, rows[prev][j].1 | F_NON_ACCENT | first_flag(i, j));
+                }
+                // insertion: an extra typed char
+                let ins_c = rows[cur][j - 1].0 + ins[j] + first_pen(i, j) + last_pen(i, j);
+                if ins_c < best.0 {
+                    best = (ins_c, rows[cur][j - 1].1 | F_NON_ACCENT | first_flag(i, j));
+                }
+                // transposition of two adjacent letters
+                if i > 1 && j > 1 && a.l == ti[j - 2].l && ii[i - 2].l == ti[j - 1].l && a.l != ii[i - 2].l {
+                    let t = rows[prev2][j - 2].0 + self.cost_transpose + first_pen(i - 1, j - 1) + last_pen(i, j);
+                    if t < best.0 {
+                        best = (t, rows[prev2][j - 2].1 | F_NON_ACCENT | first_flag(i - 1, j - 1));
+                    }
+                }
+                rows[cur][j] = best;
+            }
+        }
+        let (cost, flags) = rows[n % 3][m];
+        Alignment {
+            cost,
+            first_letter: flags & F_FIRST != 0,
+            far_key: flags & F_FAR != 0,
+            accents_only: flags & F_NON_ACCENT == 0 && cost > 0.0,
+        }
+    }
+
+    /// The straightforward alignment `align` must equal bit for bit (tests only).
+    #[cfg(test)]
+    /// Weighted alignment: the cost of having typed `typed` while meaning `intended`
+    /// (both lowercase or not; case differences are free). Transpositions count once.
+    fn align_reference(&self, intended: &[char], typed: &[char]) -> Alignment {
         let (n, m) = (intended.len(), typed.len());
         if n > MAX_WORD || m > MAX_WORD {
             return Alignment {
@@ -401,6 +532,26 @@ mod tests {
 
     fn model(l: Layout) -> KeyboardModel {
         KeyboardModel::new(l, &Params::default())
+    }
+
+    #[test]
+    fn the_fast_alignment_is_identical_to_the_plain_one() {
+        // (every word pair from a mixed list, both layouts: same cost bits, same flags)
+        let words = [
+            "hello", "hwllo", "hzllo", "teh", "the", "école", "ecole", "ecolle", "developpement", "développement", "c'est", "cest", "aujourd'hui", "aujourdhui",
+            "naïve", "naive", "cœur", "coeur", "1st", "!st", "don't", "dont", "a", "", "mississippi", "missisipi", "recieve", "receive", "œuvre", "quoi", "qoui",
+            "HELLO", "Hello", "ça", "ca", "été", "ete", "9am", "(a", "l'école", "l’école", "zzz", "aa", "abcdefghijklmnopqrstuvwxyzabcdef",
+        ];
+        for layout in [Layout::Us, Layout::UsIntl, Layout::Azerty] {
+            let kb = model(layout);
+            for a in words {
+                for b in words {
+                    let (x, y) = (kb.align(&cs(a), &cs(b)), kb.align_reference(&cs(a), &cs(b)));
+                    assert_eq!(x.cost.to_bits(), y.cost.to_bits(), "{a} / {b} on {layout:?}");
+                    assert_eq!((x.first_letter, x.far_key, x.accents_only), (y.first_letter, y.far_key, y.accents_only), "{a} / {b}");
+                }
+            }
+        }
     }
 
     #[test]

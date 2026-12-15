@@ -345,6 +345,8 @@ pub struct Core {
     health: Health,
     last_health_s: u64,
     last_probe: Instant,
+    /// The system's last-input tick right after the last probe (`GetLastInputInfo`).
+    probe_input: u32,
     learned: Debounce,
     ever_dirty: bool,
     words: FileWatch,
@@ -395,6 +397,7 @@ pub fn start(shared: Arc<Shared>, rx: Receiver<Msg>, hook: HookThread, engine: O
         health: Health::new(),
         last_health_s: 0,
         last_probe: Instant::now(),
+        probe_input: 0,
         learned: Debounce::new(5_000, 60_000),
         ever_dirty: false,
         words: FileWatch::new(store::words_path(), 5_000),
@@ -1574,8 +1577,13 @@ impl Core {
                 self.health = Health::new();
             }
         }
-        if self.hook.installed() && self.last_probe.elapsed() >= PROBE_EVERY {
+        // (Windows removes a hook only when it is too slow on an event: with no input since the
+        // last probe there is nothing to check. That also keeps a locked PC, where a probe cannot
+        // be delivered, from reinstalling the hook every 30 s.)
+        if self.hook.installed() && self.last_probe.elapsed() >= PROBE_EVERY && last_input_tick() != Some(self.probe_input) {
             self.probe();
+            // (read after the probe: its own injected key counts as input)
+            self.probe_input = last_input_tick().unwrap_or(0);
         }
     }
 
@@ -1616,4 +1624,11 @@ impl Core {
             self.shared.refresh_tray();
         }
     }
+}
+
+/// The tick of the last keyboard or mouse input anywhere in the session (ours included).
+fn last_input_tick() -> Option<u32> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    let mut li = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    unsafe { GetLastInputInfo(&mut li) }.as_bool().then_some(li.dwTime)
 }

@@ -889,7 +889,7 @@ impl Engine {
             }
             return Decision::Leave;
         }
-        let scorer = Scorer { data: &self.data, params: p, kb: self.kb(ctx.layout), personal: &self.personal, now: self.now };
+        let scorer = Scorer::new(&self.data, p, self.kb(ctx.layout), &self.personal, self.now);
         let mut cands: Cands = Cands::new();
         scorer.candidates(lower.as_slice(), lower_str, &before, !short_accent_path, shape == Casing::Lower || (shape == Casing::Capitalised && before.sentence_start), &mut cands);
         let n_accent = cands.iter().filter(|c| c.src == Src::Accent).count();

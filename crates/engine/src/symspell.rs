@@ -11,7 +11,7 @@ use smallvec::SmallVec;
 
 use crate::data::{Bytes, HashIndex, HashIndexBuilder};
 use crate::lexicon::Lexicon;
-use crate::token::{Chars, MAX_WORD, hash_chars, osa_distance};
+use crate::token::{Chars, MAX_WORD, OsaPattern, hash_chars, osa_distance};
 
 /// Only the first `PREFIX` letters are indexed (SymSpell's prefix trick keeps the index bounded).
 pub const PREFIX: usize = 7;
@@ -128,6 +128,7 @@ impl SymSpell {
         ids.sort_unstable();
         ids.dedup();
         let verified = ids.len();
+        let pattern = OsaPattern::new(typed);
         let mut buf = [' '; MAX_WORD];
         for &id in &ids {
             let bl = lex.form_byte_len(id);
@@ -135,20 +136,29 @@ impl SymSpell {
                 continue;
             }
             let form = lex.form(id);
-            let mut n = 0;
-            let mut too_long = false;
-            for ch in form.chars() {
-                if n >= MAX_WORD {
-                    too_long = true;
-                    break;
+            let d = if let Some(pat) = &pattern {
+                // (the same test and distance as below, with no buffer)
+                let n = if form.is_ascii() { form.len() } else { form.chars().count() };
+                if n > MAX_WORD || n.abs_diff(typed.len()) > verify_d {
+                    continue;
                 }
-                buf[n] = ch;
-                n += 1;
-            }
-            if too_long || n.abs_diff(typed.len()) > verify_d {
-                continue;
-            }
-            let d = osa_distance(typed, &buf[..n], verify_d);
+                pat.distance(form, n, verify_d)
+            } else {
+                let mut n = 0;
+                let mut too_long = false;
+                for ch in form.chars() {
+                    if n >= MAX_WORD {
+                        too_long = true;
+                        break;
+                    }
+                    buf[n] = ch;
+                    n += 1;
+                }
+                if too_long || n.abs_diff(typed.len()) > verify_d {
+                    continue;
+                }
+                osa_distance(typed, &buf[..n], verify_d)
+            };
             if d >= 1 && d <= verify_d {
                 out.push((id, d as u8));
             }

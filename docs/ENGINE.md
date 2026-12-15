@@ -102,7 +102,8 @@ frequent in the n-gram corpus (≥ 3 per million, not an unaccented French word)
 **SymSpell** (`symspell.rs`): every form is filed under the hashes of its 7-letter prefix with up to
 two letters deleted (distance 2 for forms ≥ 0.5 per million, else 1). Lookup hashes the typed
 prefix's deletes, probes a flat open-addressing table (`data.rs`, 12-byte slots, mapped), and
-verifies hits with the real OSA distance. 6.1 M entries, 50 MB.
+verifies hits with the real OSA distance (bit-parallel, Hyyrö 2003: a column of the table per
+machine word, read straight from the stored form; tested equal to the plain DP). 6.1 M entries, 50 MB.
 
 **Accent skeleton** (`accent.rs`): French forms filed under their unaccented skeleton (`école` →
 `ecole`; `œ` expands to `oe`). 197k entries, 3.3 MB. A non-word whose skeleton is a French word is
@@ -119,7 +120,12 @@ far 3.0, Shift pair 0.8 (AZERTY `2` for `é`), accent difference 0.4. Transposit
 1.2, insertion 2.2 (adjacent key 1.2, doubled letter 1.0). An edit on the first letter costs 1.5
 more, on the last 0.3 more; a second edit costs 1.5 more (Damerau: 80 % of typos are one edit). The
 weighted alignment runs on the stack and reports whether the first letter moved and whether a far
-key was used. A learned `typed → intended` pair lowers the cost by 0.7 per accept (capped at 2).
+key was used. Each character is looked up once per word (case, accent, key, Shift pair, insertion
+cost), not once per cell; the sums are done in the same order, so the costs are the plain
+version's to the bit (tested). The language mix and the next word's score, the same for every
+candidate of a word, are worked out once per word. Speed work is gated by `type-bench`
+(crates/app/src/bin/type-bench.rs), which types the eval sets key by key and hashes every
+correction and suggestion (docs/research/speed-plan.md). A learned `typed → intended` pair lowers the cost by 0.7 per accept (capped at 2).
 
 **Language model** (`lm.rs`, `lid.rs`): per language, unigram counts per id and a flat table of
 bigram counts (`<s>` and `<num>` are pseudo words). Stupid back-off with a 0.75 discount. The two

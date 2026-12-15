@@ -12,6 +12,7 @@ pub mod compose;
 pub mod data;
 pub mod log;
 pub mod settings;
+pub mod sim;
 pub mod stats;
 pub mod store;
 pub mod typing;

@@ -115,6 +115,14 @@ pub struct Config {
     /// their own test in the words before them and are not read twice.
     pub second_slack: f32,
     pub second_en: String,
+    /// The word-pair screen (English): before asking the model, each candidate is scored with
+    /// the engine's own word pairs (the word before and the word after); when none comes
+    /// within this much of the typed word, the look is skipped (off when -infinity). A
+    /// candidate the dictionary cannot place keeps the look.
+    pub pair_screen: f32,
+    /// Looks the word-pair screen never skips: 0 none, 1 those with an agreement candidate,
+    /// 2 those with any grammar candidate (agreement, participle, another form of the word).
+    pub pair_screen_keep: f32,
     /// Text the model reads before the user's text, by the language of the word looked at
     /// (empty: nothing). It says what kind of text follows: carefully written, so a form that
     /// does not agree is a surprise.
@@ -152,6 +160,11 @@ impl Default for Config {
             open_end_min: 3.0,
             second_slack: 4.0,
             second_en: SECOND_EN.to_string(),
+            // (-4 with every grammar look kept: the same fixes and the same false changes on the
+            // web, private web, test and dev sets, with 45-50 % fewer looks on web text;
+            // -2 lost two right fixes, and -4 without keeping grammar looks lost one)
+            pair_screen: -4.0,
+            pair_screen_keep: 2.0,
             preamble_en: PREAMBLE_EN.to_string(),
             preamble_fr: PREAMBLE_FR.to_string(),
             candidates: CandidateParams::default(),
@@ -220,6 +233,8 @@ impl Config {
             "fallback_min_fpm" => self.candidates.fallback_min_fpm = value,
             "w_cost" => self.w_cost = value,
             "second_slack" => self.second_slack = value,
+            "pair_screen" => self.pair_screen = value,
+            "pair_screen_keep" => self.pair_screen_keep = value,
             "open_end_min" => self.open_end_min = value,
             "max_protect" => self.candidates.max_protect = value,
             "max_spelling" => self.candidates.max_spelling = value as usize,
@@ -396,6 +411,8 @@ pub struct Reviewer<L: Lm> {
     pub looks: Vec<Look>,
     /// The words of the last call that got no look, and why.
     pub skips: Vec<(usize, Skip)>,
+    /// Looks the word-pair screen skipped (`Config::pair_screen`).
+    pub screened: usize,
     /// Last error returned by `Lm::score`, if any.
     pub last_error: Option<String>,
     kb_hash: u64,
@@ -416,6 +433,7 @@ impl<L: Lm> Reviewer<L> {
             kb: None,
             looks: Vec::new(),
             skips: Vec::new(),
+            screened: 0,
             last_error: None,
             kb_hash: 0,
             pre_en,
@@ -643,6 +661,15 @@ impl<L: Lm> Reviewer<L> {
             && let Some(c) = candidates.iter().find(|c| c.kind == Kind::Apostrophe)
         {
             return Some((w.core_start, w.core_end, c.to.clone(), Kind::Apostrophe, 0.0));
+        }
+        let grammar = |k: Kind| match self.cfg.pair_screen_keep as i32 {
+            0 => false,
+            1 => k == Kind::Agreement,
+            _ => k == Kind::Agreement || k == Kind::Participle || k.is_family(),
+        };
+        if self.cfg.pair_screen > f32::NEG_INFINITY && p_fr < 0.5 && !candidates.iter().any(|c| grammar(c.kind)) && pair_screened(engine, text, words, i, &candidates, self.cfg.pair_screen) {
+            self.screened += 1;
+            return None;
         }
         let first = left_start(words, i, self.cfg.max_left_chars, env.origin);
         let end = words[right_end(words, i, self.cfg.max_right) - 1].end;
@@ -874,6 +901,25 @@ impl Reviewer<crate::llm::Llama> {
         prefix.extend(self.lm.tokenize(window));
         self.lm.predict_next(&prefix, max_words, top_k).unwrap_or_default()
     }
+}
+
+/// The word-pair screen (`Config::pair_screen`): true when no candidate's English word-pair
+/// score (the word before, the word after) comes within `t` of the typed word's.
+fn pair_screened(engine: &Engine, text: &str, words: &[Word], i: usize, candidates: &[Candidate], t: f32) -> bool {
+    let data = engine.data();
+    let p = engine.params();
+    let lx = &data.lexicon;
+    let id = |w: &str| lx.lookup_str(&w.to_lowercase());
+    let prev = if i > 0 { id(words[i - 1].core(text)) } else { None };
+    let next = words.get(i + 1).and_then(|w| id(w.core(text)));
+    let score = |w: u32| engine::correct::lm_logp(data, p, w, prev, 0.0) + next.map_or(0.0, |n| engine::correct::lm_logp(data, p, n, Some(w), 0.0));
+    let typed = id(words[i].core(text)).map_or(-30.0, score);
+    let mut best = f32::NEG_INFINITY;
+    for c in candidates {
+        let Some(cid) = id(&c.to) else { return false };
+        best = best.max(score(cid) - typed);
+    }
+    best < t
 }
 
 #[cfg(test)]

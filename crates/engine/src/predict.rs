@@ -41,12 +41,46 @@ const KEEP: usize = 40;
 
 pub(crate) struct SuggestIndex {
     top_uni: Vec<u32>,
-    prefix2: HashMap<[char; 2], Vec<u32>>,
-    prefix2_folded: HashMap<[char; 2], Vec<u32>>,
+    prefix2: HashMap<[char; 2], Bucket>,
+    prefix2_folded: HashMap<[char; 2], Bucket>,
+}
+
+/// One prefix bucket: the ids, most frequent first, with their forms side by side in one
+/// block and the proper-noun flag (what the scan reads for every word, read in order).
+struct Bucket {
+    ids: Vec<u32>,
+    proper: Vec<bool>,
+    text: String,
+    ends: Vec<u32>,
+}
+
+impl Bucket {
+    fn new(ids: Vec<u32>, lex: &crate::lexicon::Lexicon) -> Bucket {
+        let mut b = Bucket { proper: Vec::with_capacity(ids.len()), text: String::new(), ends: Vec::with_capacity(ids.len()), ids: Vec::new() };
+        for &id in &ids {
+            b.proper.push(lex.flags(id) & FLAG_PROPER != 0);
+            b.text.push_str(lex.form(id));
+            b.ends.push(b.text.len() as u32);
+        }
+        b.ids = ids;
+        b
+    }
+
+    fn form(&self, i: usize) -> &str {
+        let start = if i == 0 { 0 } else { self.ends[i - 1] as usize };
+        &self.text[start..self.ends[i] as usize]
+    }
 }
 
 fn fold_str(s: &str) -> String {
     s.chars().map(strip_accent).collect()
+}
+
+/// `fold_str(s).starts_with(folded)` without building the folded string (UTF-8 prefixes end
+/// on character boundaries, so comparing char by char gives the same answer).
+fn folded_starts_with(s: &str, folded: &str) -> bool {
+    let mut it = s.chars().map(strip_accent);
+    folded.chars().all(|c| it.next() == Some(c))
 }
 
 /// Strip punctuation around a token (letters, digits and inner apostrophes and hyphens stay).
@@ -182,7 +216,7 @@ impl Engine {
             }
             all.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
             let top_uni: Vec<u32> = all.into_iter().map(|(_, id)| id).collect();
-            let cap_map = |m: HashMap<[char; 2], Vec<(f32, u32)>>| -> HashMap<[char; 2], Vec<u32>> {
+            let cap_map = |m: HashMap<[char; 2], Vec<(f32, u32)>>| -> HashMap<[char; 2], Bucket> {
                 let mut out = HashMap::with_capacity(m.len());
                 for (k, mut v) in m {
                     if v.len() > PREFIX2_CAP {
@@ -190,7 +224,7 @@ impl Engine {
                         v.truncate(PREFIX2_CAP);
                     }
                     v.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
-                    out.insert(k, v.into_iter().map(|(_, id)| id).collect());
+                    out.insert(k, Bucket::new(v.into_iter().map(|(_, id)| id).collect(), lex));
                 }
                 out
             };
@@ -262,17 +296,16 @@ impl Engine {
                 let mut seen_ids: smallvec::SmallVec<[u32; 128]> = smallvec::SmallVec::new();
                 if let (Some(c0), Some(c1)) = (chs.next(), chs.next()) {
                     for bucket in [idx.prefix2.get(&[c0, c1]), idx.prefix2_folded.get(&[c0, c1])].into_iter().flatten() {
-                        for &id in bucket {
+                        for (k, &id) in bucket.ids.iter().enumerate() {
                             if seen_ids.contains(&id) {
                                 continue;
                             }
-                            let fl = lex.flags(id);
-                            if fl & FLAG_PROPER != 0 && !capital_typed {
+                            if bucket.proper[k] && !capital_typed {
                                 continue;
                             }
-                            let form = lex.form(id);
+                            let form = bucket.form(k);
                             let exact = form.starts_with(needle);
-                            let folded = !exact && fold_str(form).starts_with(&needle_folded);
+                            let folded = !exact && folded_starts_with(form, &needle_folded);
                             if !exact && !folded {
                                 continue;
                             }
@@ -382,7 +415,7 @@ impl Engine {
                     if w_lc.chars().count() < n_pre + p.suggest_min_added {
                         continue;
                     }
-                    let hit = w_lc.starts_with(&pre) || fold_str(&w_lc).starts_with(&match_pre_folded);
+                    let hit = w_lc.starts_with(&pre) || folded_starts_with(&w_lc, &match_pre_folded);
                     if !hit || cands.contains_key(&w_lc) {
                         continue;
                     }
@@ -468,20 +501,25 @@ impl Engine {
         let g = (1.0 - a) * 0.7 * n_glob / (n_glob + 2.0);
         let l = 1.0 - a - g;
 
-        let mut out: Vec<Suggestion> = cands
+        // (the best one decides whether anything shows; only those likely enough to show are
+        // cased and sorted: the same list as casing and sorting them all first)
+        let scored: Vec<(String, Cand, f32)> = cands.into_iter().filter(|(w, _)| *w != pre).map(|(w, c)| {
+            let sp = a * c.app + g * c.glob + l * c.lm;
+            (w, c, sp)
+        }).collect();
+        let min = if n_pre > 0 { p.suggest_min_p } else { p.suggest_next_min_p };
+        if scored.iter().map(|x| x.2).max_by(|x, y| x.total_cmp(y)).is_none_or(|best| best < min) {
+            return vec![];
+        }
+        let mut out: Vec<Suggestion> = scored
             .into_iter()
-            .filter(|(w, _)| *w != pre)
-            .map(|(w, c)| {
+            .filter(|x| x.2 >= p.suggest_alt_min_p)
+            .map(|(w, c, sp)| {
                 let word = self.cased(&w, c.id, prefix, b.sentence_start && !b.after_colon);
-                Suggestion { word, p: a * c.app + g * c.glob + l * c.lm, personal: c.app > 0.0 || c.glob > 0.0 }
+                Suggestion { word, p: sp, personal: c.app > 0.0 || c.glob > 0.0 }
             })
             .collect();
         out.sort_by(|x, y| y.p.total_cmp(&x.p).then_with(|| x.word.cmp(&y.word)));
-        let min = if n_pre > 0 { p.suggest_min_p } else { p.suggest_next_min_p };
-        if out.first().is_none_or(|s| s.p < min) {
-            return vec![];
-        }
-        out.retain(|s| s.p >= p.suggest_alt_min_p);
         // (two candidates that read the same once cased: the first stays)
         let mut seen = std::collections::HashSet::new();
         out.retain(|s| seen.insert(s.word.clone()));
@@ -575,6 +613,17 @@ impl Engine {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_folded_prefix_test_needs_no_folded_copy() {
+        let words = ["école", "ecole", "éc", "e", "", "été", "ete", "être", "etre", "cœur", "coeur", "ça", "ca", "naïve", "naive", "noël"];
+        for a in words {
+            for b in words {
+                let folded = fold_str(b);
+                assert_eq!(folded_starts_with(a, &folded), fold_str(a).starts_with(&folded), "{a} / {b}");
+            }
+        }
+    }
     use super::*;
 
     #[test]

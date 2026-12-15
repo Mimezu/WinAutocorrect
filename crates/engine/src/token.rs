@@ -266,6 +266,74 @@ pub fn osa_distance(a: &[char], b: &[char], max: usize) -> usize {
     rows[n % 3][m].min(inf)
 }
 
+/// `osa_distance(typed, form, max)` for many forms against one typed word, a column of the
+/// table per machine word (Hyyrö 2003, with the transposition term): the same distances,
+/// without decoding each form into a buffer first.
+pub struct OsaPattern {
+    ascii: [u64; 128],
+    other: smallvec::SmallVec<[(char, u64); 4]>,
+    m: usize,
+}
+
+impl OsaPattern {
+    /// `None` for an empty or over-long word (use `osa_distance`).
+    pub fn new(typed: &[char]) -> Option<OsaPattern> {
+        let m = typed.len();
+        if m == 0 || m > MAX_WORD {
+            return None;
+        }
+        let mut p = OsaPattern { ascii: [0; 128], other: smallvec::SmallVec::new(), m };
+        for (i, &c) in typed.iter().enumerate() {
+            if (c as u32) < 128 {
+                p.ascii[c as usize] |= 1 << i;
+            } else if let Some(e) = p.other.iter_mut().find(|e| e.0 == c) {
+                e.1 |= 1 << i;
+            } else {
+                p.other.push((c, 1 << i));
+            }
+        }
+        Some(p)
+    }
+
+    #[inline]
+    fn eq(&self, c: char) -> u64 {
+        if (c as u32) < 128 { self.ascii[c as usize] } else { self.other.iter().find(|e| e.0 == c).map_or(0, |e| e.1) }
+    }
+
+    /// `osa_distance(typed, form, max)` where `form` has `n` chars (the caller counted them).
+    pub fn distance(&self, form: &str, n: usize, max: usize) -> usize {
+        let m = self.m;
+        if n > MAX_WORD || n.abs_diff(m) > max {
+            return max + 1;
+        }
+        if n == 0 {
+            return m;
+        }
+        let top = 1u64 << (m - 1);
+        let (mut vp, mut vn, mut d0, mut prev_eq) = (!0u64, 0u64, 0u64, 0u64);
+        let mut dist = m;
+        for (k, c) in form.chars().enumerate() {
+            let eq = self.eq(c);
+            let tr = ((!d0 & eq) << 1) & prev_eq;
+            d0 = ((((eq & vp).wrapping_add(vp)) ^ vp) | eq | vn) | tr;
+            let mut hp = vn | !(d0 | vp);
+            let mut hn = d0 & vp;
+            dist += (hp & top != 0) as usize;
+            dist -= (hn & top != 0) as usize;
+            hp = (hp << 1) | 1;
+            hn <<= 1;
+            vp = hn | !(d0 | hp);
+            vn = hp & d0;
+            prev_eq = eq;
+            // (each later column moves the distance by one at most)
+            if dist > max + (n - k - 1) {
+                return max + 1;
+            }
+        }
+        dist.min(max + 1)
+    }
+}
+
 /// Shape of a word's casing, decided once per call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Casing {
@@ -338,6 +406,71 @@ pub fn pronounceable(w: &[char]) -> bool {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_bit_parallel_distance_is_the_plain_one() {
+        // (every pair of short words over a small alphabet, where transpositions and repeats
+        // are common, plus random longer ones: the same distance at every cut-off)
+        let alphabet = ['a', 'b', 'é', 'c'];
+        let mut words: Vec<Vec<char>> = vec![Vec::new()];
+        for len in 1..=4 {
+            let mut next = Vec::new();
+            for w in words.iter().filter(|w| w.len() == len - 1) {
+                for &c in &alphabet {
+                    let mut v = w.clone();
+                    v.push(c);
+                    next.push(v);
+                }
+            }
+            words.extend(next);
+        }
+        let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut rnd = |k: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % k as u64) as usize
+        };
+        for _ in 0..3000 {
+            let len = 5 + rnd(28);
+            let w: Vec<char> = (0..len).map(|_| ['x', 'y', 'z', 'ü', 'e'][rnd(5)]).collect();
+            words.push(w.clone());
+            // (a near copy: a few edits of the same word)
+            let mut v = w.clone();
+            for _ in 0..1 + rnd(3) {
+                let i = rnd(v.len().max(1));
+                match rnd(4) {
+                    0 if !v.is_empty() => {
+                        v.remove(i);
+                    }
+                    1 => v.insert(i.min(v.len()), 'y'),
+                    2 if i + 1 < v.len() => v.swap(i, i + 1),
+                    _ if !v.is_empty() => v[i] = 'z',
+                    _ => {}
+                }
+            }
+            words.push(v);
+        }
+        let short: Vec<&Vec<char>> = words.iter().filter(|w| w.len() <= 4).collect();
+        let mut pairs: Vec<(&Vec<char>, &Vec<char>)> = Vec::new();
+        for a in &short {
+            for b in &short {
+                pairs.push((a, b));
+            }
+        }
+        let long: Vec<&Vec<char>> = words.iter().filter(|w| w.len() > 4).collect();
+        for k in 0..long.len() {
+            pairs.push((long[k], long[k ^ 1]));
+            pairs.push((long[k], long[(k * 7 + 3) % long.len()]));
+        }
+        for (a, b) in pairs {
+            let Some(pat) = OsaPattern::new(a) else { continue };
+            let text: String = b.iter().collect();
+            for max in 0..=4 {
+                assert_eq!(pat.distance(&text, b.len(), max), osa_distance(a, b, max), "{a:?} / {b:?} at {max}");
+            }
+        }
+    }
     use super::*;
 
     fn cs(s: &str) -> Vec<char> {

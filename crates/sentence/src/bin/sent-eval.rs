@@ -477,6 +477,8 @@ struct Totals {
     missed: usize,
     gold_offered: usize,
     looks: usize,
+    /// Looks skipped by the word-pair screen.
+    screened: usize,
     look_tokens: usize,
     boundaries: usize,
     /// milliseconds of each `review` call that asked the model
@@ -550,6 +552,7 @@ fn type_sentence(engine: &Engine, reviewer: &mut Reviewer<AnyLm>, sentence: &str
             let fixes = reviewer.review(engine, &buffer, &env, k + 1 == tokens.len());
             let ms = t.elapsed().as_secs_f64() * 1e3;
             totals.review_ms_total += ms;
+            totals.screened += std::mem::take(&mut reviewer.screened);
             if !reviewer.looks.is_empty() {
                 totals.decision_ms.push(ms);
                 totals.looks += reviewer.looks.len();
@@ -852,6 +855,9 @@ fn run(args: &Args, engine: &Engine, reviewer: &mut Reviewer<AnyLm>) {
     let kinds: Vec<String> = totals.by_kind.iter().map(|(k, (good, bad))| format!("{k} {good} right / {bad} wrong")).collect();
     println!("second look changes by kind: {}", kinds.join(", "));
     println!("words with a capital inside a sentence: {}, touched by the second look: {}", totals.capital_words, totals.capitals_touched);
+    if totals.screened > 0 {
+        println!("looks skipped by the word-pair screen: {}", totals.screened);
+    }
     let mut ms = totals.decision_ms.clone();
     ms.sort_by(|a, b| a.total_cmp(b));
     println!(

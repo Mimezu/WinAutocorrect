@@ -147,20 +147,49 @@ fn form_chars(data: &DataSet, id: u32, buf: &mut [char; MAX_WORD]) -> usize {
 
 /// What the generators and the scorer need.
 pub struct Scorer<'a> {
-    pub data: &'a DataSet,
-    pub params: &'a Params,
-    pub kb: &'a KeyboardModel,
-    pub personal: &'a Personal,
-    pub now: u64,
+    data: &'a DataSet,
+    params: &'a Params,
+    kb: &'a KeyboardModel,
+    personal: &'a Personal,
+    now: u64,
+    /// What every candidate of one word shares: (P(fr) bits, next word, the language mix, the
+    /// next word's own score), worked out once and not once per candidate.
+    shared: std::cell::Cell<Option<(u32, Option<u32>, LangMix, Option<f32>)>>,
 }
 
-impl Scorer<'_> {
+impl<'a> Scorer<'a> {
+    pub fn new(data: &'a DataSet, params: &'a Params, kb: &'a KeyboardModel, personal: &'a Personal, now: u64) -> Scorer<'a> {
+        Scorer { data, params, kb, personal, now, shared: std::cell::Cell::new(None) }
+    }
+
+    /// The language mix and the next word's score without the candidate (`right_context`'s
+    /// second term) for this context.
+    fn shared(&self, before: &Before) -> (LangMix, Option<f32>) {
+        let key = (before.p_fr.to_bits(), before.next1_id);
+        if let Some((bits, next, mix, base)) = self.shared.get()
+            && (bits, next) == key
+        {
+            return (mix, base);
+        }
+        let p = self.params;
+        let mix = LangMix::new(before.p_fr, p.lang_sharpness);
+        let base = before.next1_id.map(|n| lm_logp_mixed(self.data, p, n, None, mix));
+        self.shared.set(Some((key.0, key.1, mix, base)));
+        (mix, base)
+    }
+
     fn push(&self, out: &mut Cands, id: u32, id2: Option<u32>, dist: u8, src: Src, typed: &[char], typed_str: &str, before: &Before) {
         if out.iter().any(|c| c.id == id && c.id2 == id2) {
             return;
         }
         let p = self.params;
         let lx = &self.data.lexicon;
+        // (= lm_logp and right_context, with what all candidates share worked out once)
+        let (mix, right_base) = self.shared(before);
+        let right = |w: u32| match (before.next1_id, right_base) {
+            (Some(next), Some(base)) if p.w_right > 0.0 => p.w_right * (lm_logp_mixed(self.data, p, next, Some(w), mix) - base),
+            _ => 0.0,
+        };
         let (cost, align, lm, fpm, lang) = match id2 {
             None => {
                 let mut buf = [' '; MAX_WORD];
@@ -171,11 +200,11 @@ impl Scorer<'_> {
                 if strength > 0.0 {
                     cost -= (strength * p.bonus_personal_pair).min(p.bonus_personal_pair_cap);
                 }
-                let lm = lm_logp(self.data, p, id, before.prev1_id, before.p_fr) + right_context(self.data, p, id, before);
+                let lm = lm_logp_mixed(self.data, p, id, before.prev1_id, mix) + right(id);
                 (cost, align, lm, fpm_any(self.data, id), lx.lang(id))
             }
             Some(b) => {
-                let lm = lm_logp(self.data, p, id, before.prev1_id, before.p_fr) + lm_logp(self.data, p, b, Some(id), before.p_fr) + right_context(self.data, p, b, before);
+                let lm = lm_logp_mixed(self.data, p, id, before.prev1_id, mix) + lm_logp_mixed(self.data, p, b, Some(id), mix) + right(b);
                 let align = Alignment { cost: p.cost_split, ..Default::default() };
                 (p.cost_split, align, lm, fpm_any(self.data, id).min(fpm_any(self.data, b)), lx.lang(id) & lx.lang(b))
             }

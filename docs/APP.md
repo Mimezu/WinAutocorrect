@@ -155,8 +155,11 @@ Until a layout's table is learned, an accented letter after a dead key counts as
 - **Health**: the hook times itself (`stats.rs`). If more than 1 % of callbacks in every busy
   second of a full minute (≥ 200 callbacks, ≥ 20 busy seconds) exceed `auto_off_us` (1 ms), the
   app sets a problem, uninstalls the hook, and says so in a toast. Turn on clears it. A probe
-  (key-up of VK 0xE8, marked) goes out at most every 30 s while events flow; not seen within
-  150 ms → the hook is reinstalled.
+  (key-up of VK 0xE8, marked) goes out at most every 30 s, and only when the session had input
+  since the last one (`GetLastInputInfo`, read after the probe since its own key counts); not
+  seen within 150 ms → the hook is reinstalled. (Until 0.3.2 it went out every 30 s regardless:
+  with the PC locked the probe cannot be delivered, and the hook was reinstalled every 30 s,
+  over a thousand times a night.)
 
 ## 4. Files on disk (`%LOCALAPPDATA%\WinAutocorrect\`)
 
@@ -392,8 +395,8 @@ It reads and writes the same `settings.json`, `words.txt` and `learned.dat` as t
 app: set `WINAUTOCORRECT_DATA=<scratch folder>` to keep it apart (an empty folder gives the
 first-run offer toast; copy a `settings.json` with `"wow_import_offered": false` to see it with
 real settings). PAGE: general, correction, languages, words, apps, shortcuts, privacy, advanced.
-- The probe only goes out while events flow (keys or focus changes): a hook removed during total
-  idleness is detected at the next event.
+- The probe only goes out after input (`GetLastInputInfo` moved since the last probe): Windows
+  removes a hook only when it is slow on an event, so without input there is nothing to check.
 
 ## 11. World of Warcraft: "Correct via link"
 
@@ -495,6 +498,18 @@ Added 2026-12-06 (the Neon pass, reviewed):
   line is sticky (French until P(fr) ≤ 0.35, English until ≥ 0.65), so its cache stays.
 - The words the user backspaced over are read again (`dirty_from`); a pair the user undid is
   never proposed again in the session; a fix across a line break is refused.
+
+Added 2026-12-14 (speed, docs/research/speed-plan.md):
+- **Word-pair screen** (`Config::pair_screen`, -4): in English text, before the model is asked,
+  each candidate is scored with the engine's own word pairs (the word before and the word
+  after); when none comes within 4 (natural log) of the typed word, the look is skipped. A look
+  with a grammar candidate (agreement, participle, another form of the word) or a candidate the
+  dictionary does not know is always asked. On web, private web, test and dev: the same fixes
+  and the same false changes, with 45-50 % fewer looks on web text (model time per boundary
+  8.9 -> 3.7 ms).
+- The model's compute buffer is sized for 64 tokens (`n_ubatch`, was 512): about 260 MB less
+  RAM or VRAM, same decisions. The log-softmax over the 151k-token vocabulary is branch-free
+  with AVX2 (0.29 -> 0.12 ms a row, bit-identical).
 - One pass for every candidate: the text before the word and its last token are decoded once,
   shared by all candidates, each candidate on its own sequence (`Llama::score_pass`; tested
   against the one-pass-per-candidate reference, `tests/llama_paths.rs`). sent-eval

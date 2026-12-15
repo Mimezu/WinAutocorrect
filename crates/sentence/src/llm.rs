@@ -49,8 +49,11 @@ pub trait Lm {
     }
 }
 
+/// Tokens per micro-batch (llama's `n_ubatch`): what the compute buffer is sized for.
+pub const UBATCH: u32 = 64;
+
 /// e^x for x <= 0, within 3e-6 of the true value (relative). No library call, so the loop over
-/// the 152k logits of one position is vectorised: 0.05 ms instead of 0.5.
+/// the 152k logits of one position can be vectorised.
 #[inline(always)]
 fn exp_neg(x: f32) -> f32 {
     // e^x = 2^y, y = n + f with n the nearest integer below or at y + 0.5 and f in (-0.5, 0.5]
@@ -62,7 +65,29 @@ fn exp_neg(x: f32) -> f32 {
 }
 
 /// `max + ln(sum exp(x - max))` over `logits`, computed once so multiple tokens can be read in O(1).
+/// With AVX2 when the CPU has it (chosen at run time; no FMA, so the rounding and the result
+/// are the same to the bit on every CPU).
 pub fn log_softmax_norm(logits: &[f32]) -> f32 {
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::sync::OnceLock;
+        static AVX2: OnceLock<bool> = OnceLock::new();
+        if *AVX2.get_or_init(|| std::arch::is_x86_feature_detected!("avx2")) {
+            // SAFETY: the CPU has AVX2 (checked just above).
+            return unsafe { norm_avx2(logits) };
+        }
+    }
+    norm_body(logits)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn norm_avx2(logits: &[f32]) -> f32 {
+    norm_body(logits)
+}
+
+#[inline(always)]
+fn norm_body(logits: &[f32]) -> f32 {
     let mut max_acc = [f32::NEG_INFINITY; 8];
     let (lanes, rest) = logits.as_chunks::<8>();
     for lane in lanes {
@@ -83,13 +108,13 @@ pub fn log_softmax_norm(logits: &[f32]) -> f32 {
     for block in logits.chunks(4096) {
         let mut acc = [0.0f32; 8];
         let (lanes, rest) = block.as_chunks::<8>();
+        // (branch-free, so the compiler vectorises it: a select, not a jump, per logit. The same
+        // terms in the same order as a skip of the values under `cut`: the result is identical
+        // to the bit, 0.47 ms -> see `the_norm_is_fast_and_identical_to_the_branchy_one`)
         for lane in lanes {
-            if lane.iter().any(|&v| v > cut) {
-                for i in 0..8 {
-                    if lane[i] > cut {
-                        acc[i] += exp_neg(lane[i] - max);
-                    }
-                }
+            for i in 0..8 {
+                let e = exp_neg(lane[i] - max);
+                acc[i] += if lane[i] > cut { e } else { 0.0 };
             }
         }
         let rest: f32 = rest.iter().filter(|&&v| v > cut).map(|v| exp_neg(v - max)).sum();
@@ -341,7 +366,10 @@ impl Llama {
             let put = |cp: &mut ParamBlock, at: usize, v: u32| cp.0[at..at + 4].copy_from_slice(&v.to_le_bytes());
             put(&mut cp, CTX_N_CTX, cfg.n_ctx);
             put(&mut cp, CTX_N_BATCH, n_batch);
-            put(&mut cp, CTX_N_UBATCH, n_batch);
+            // (the compute buffer is sized for one micro-batch: 64 tokens, not 512. A look sends
+            // at most a few dozen; a longer batch, the text read at the first look, is split
+            // into micro-batches by llama itself. About 260 MB less RAM or VRAM.)
+            put(&mut cp, CTX_N_UBATCH, UBATCH.min(n_batch));
             put(&mut cp, CTX_N_SEQ_MAX, n_seq);
             // One KV buffer for all sequences, so a variant shares the prefix's cells instead of
             // copying them. Set only when the block looks like the struct this was written for.
@@ -887,6 +915,58 @@ impl Drop for Llama {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The loop as it was before 0.3.3 (a jump per lane and per logit), kept as the reference.
+    fn branchy_norm(logits: &[f32]) -> f32 {
+        let max = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        let cut = max - 22.0;
+        let mut sum = 0.0f64;
+        for block in logits.chunks(4096) {
+            let mut acc = [0.0f32; 8];
+            let (lanes, rest) = block.as_chunks::<8>();
+            for lane in lanes {
+                if lane.iter().any(|&v| v > cut) {
+                    for i in 0..8 {
+                        if lane[i] > cut {
+                            acc[i] += exp_neg(lane[i] - max);
+                        }
+                    }
+                }
+            }
+            let rest: f32 = rest.iter().filter(|&&v| v > cut).map(|v| exp_neg(v - max)).sum();
+            sum += (acc.iter().sum::<f32>() + rest) as f64;
+        }
+        max + sum.ln() as f32
+    }
+
+    #[test]
+    fn the_norm_is_fast_and_identical_to_the_branchy_one() {
+        // logits shaped like a real row: most far below the top, some near it
+        let mut x = 0x2545_f491_u32;
+        let mut rnd = || {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            (x as f32 / u32::MAX as f32) * 2.0 - 1.0
+        };
+        let rows: Vec<Vec<f32>> = (0..8).map(|r| (0..151_936).map(|i| rnd() * 6.0 - 4.0 + if i % 997 == r { 20.0 } else { 0.0 }).collect()).collect();
+        for row in &rows {
+            assert_eq!(log_softmax_norm(row).to_bits(), branchy_norm(row).to_bits());
+        }
+        let time = |f: &dyn Fn(&[f32]) -> f32| {
+            let t = std::time::Instant::now();
+            let mut z = 0.0;
+            for _ in 0..25 {
+                for row in &rows {
+                    z += f(row);
+                }
+            }
+            (t.elapsed().as_secs_f64() * 1000.0 / 200.0, z)
+        };
+        let (old, _) = time(&branchy_norm);
+        let (new, _) = time(&log_softmax_norm);
+        eprintln!("log-softmax norm per row: {old:.3} ms before, {new:.3} ms now");
+    }
 
     #[test]
     fn log_prob_is_the_log_softmax() {

@@ -112,7 +112,8 @@ pub struct Personal {
     rules: HashMap<String, String>,
     /// learned words: lowercase -> entry
     learned: HashMap<String, Learned>,
-    pairs: HashMap<(String, String), PairStats>,
+    /// typed -> intended -> counts (two levels: a lookup by `&str` allocates nothing)
+    pairs: HashMap<String, HashMap<String, PairStats>>,
     sightings: HashMap<String, Sightings>,
     /// app key -> lowercase word -> confident sightings
     app_words: HashMap<String, HashMap<String, u32>>,
@@ -256,8 +257,8 @@ impl Personal {
                 w.group.as_deref().unwrap_or("")
             ));
         }
-        let mut ps: Vec<(&(String, String), &PairStats)> = self.pairs.iter().collect();
-        ps.sort_by(|a, b| a.0.cmp(b.0));
+        let mut ps: Vec<((&String, &String), &PairStats)> = self.pairs.iter().flat_map(|(t, m)| m.iter().map(move |(i, s)| ((t, i), s))).collect();
+        ps.sort_by(|a, b| a.0.cmp(&b.0));
         for ((t, i), s) in ps {
             if !clean(t) || !clean(i) {
                 continue;
@@ -313,7 +314,7 @@ impl Personal {
                         self_corrections,
                         self_corrections_at: f[7].parse().unwrap_or(0),
                     };
-                    self.pairs.insert((f[1].to_string(), f[2].to_string()), s);
+                    self.pairs.entry(f[1].to_string()).or_default().insert(f[2].to_string(), s);
                 }
                 Some("S") if f.len() >= 6 => {
                     let casings = f[5]
@@ -409,11 +410,7 @@ impl Personal {
         if self.pairs.is_empty() {
             return false;
         }
-        let stats = if self.pairs.len() <= 32 {
-            self.pairs.iter().find(|((a, b), _)| a == typed_lower && b == intended_lower).map(|(_, s)| s)
-        } else {
-            self.pairs.get(&(typed_lower.to_string(), intended_lower.to_string()))
-        };
+        let stats = self.pair(typed_lower, intended_lower);
         stats.is_some_and(|s| s.reverts >= p.reverts_to_learn)
     }
 
@@ -422,16 +419,16 @@ impl Personal {
         if self.pairs.is_empty() {
             return 0.0;
         }
-        let stats = if self.pairs.len() <= 32 {
-            self.pairs.iter().find(|((a, b), _)| a == typed_lower && b == intended_lower).map(|(_, s)| s)
-        } else {
-            self.pairs.get(&(typed_lower.to_string(), intended_lower.to_string()))
-        };
+        let stats = self.pair(typed_lower, intended_lower);
         stats.map_or(0.0, |s| decayed(s.accepts, s.accepts_at, now, p.half_life_days) + decayed(s.self_corrections, s.self_corrections_at, now, p.half_life_days))
     }
 
+    fn pair(&self, typed_lower: &str, intended_lower: &str) -> Option<&PairStats> {
+        self.pairs.get(typed_lower).and_then(|m| m.get(intended_lower))
+    }
+
     pub fn pair_stats(&self, typed_lower: &str, intended_lower: &str) -> Option<&PairStats> {
-        self.pairs.get(&(typed_lower.to_string(), intended_lower.to_string()))
+        self.pair(typed_lower, intended_lower)
     }
 
     pub fn learned(&self) -> impl Iterator<Item = &Learned> {
@@ -465,8 +462,7 @@ impl Personal {
 
     /// A correction was applied and the user kept typing past the next boundary (accepted).
     pub fn on_correction(&mut self, typed: &str, corrected: &str, now: u64, p: &Params) {
-        let key = (lc(typed), lc(corrected));
-        let s = self.pairs.entry(key).or_default();
+        let s = self.pairs.entry(lc(typed)).or_default().entry(lc(corrected)).or_default();
         s.accepts = decayed(s.accepts, s.accepts_at, now, p.half_life_days) + 1.0;
         s.accepts_at = now;
     }
@@ -480,8 +476,7 @@ impl Personal {
 
     /// The user fixed `typed` into `intended` themselves (02 §3.1).
     pub fn on_self_correction(&mut self, typed: &str, intended: &str, now: u64, p: &Params) {
-        let key = (lc(typed), lc(intended));
-        let s = self.pairs.entry(key).or_default();
+        let s = self.pairs.entry(lc(typed)).or_default().entry(lc(intended)).or_default();
         s.self_corrections = decayed(s.self_corrections, s.self_corrections_at, now, p.half_life_days) + 1.0;
         s.self_corrections_at = now;
     }
@@ -511,7 +506,7 @@ impl Personal {
             return RevertOutcome::Casing(typed.to_string());
         }
         let key = (typed_l.clone(), corrected_l);
-        let s = self.pairs.entry(key.clone()).or_default();
+        let s = self.pairs.entry(key.0.clone()).or_default().entry(key.1.clone()).or_default();
         s.reverts += 1;
         let reverts = s.reverts;
         self.session_suppressed.insert(key);
