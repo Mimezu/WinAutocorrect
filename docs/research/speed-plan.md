@@ -218,4 +218,31 @@ split and the dev split; looks on web text 10,020 → 5,429 (model time per boun
   data release together.
 - **A bigger model (phase E).** `Qwen3-1.7B-Q8_0.gguf` from Hugging Face `Qwen/Qwen3-1.7B-GGUF`,
   1.83 GB, Apache-2.0, about 3x the per-pass cost of the 0.6B model. The screen saved about half
-  the looks, so it fits part of that budget. Needs a download and an eval before anything ships.
+  the looks, so it fits part of that budget. Evaluated below.
+
+## Phase E: Qwen3-1.7B, same settings (2026-12-14)
+
+Run with the 0.6B model's margins, screen and prompts unchanged (`sent-eval --model`).
+
+| set | sentences exactly right, 0.6B -> 1.7B | second-look false changes | model time per asked word, p50 |
+|---|---|---|---|
+| web (en) | 4289 -> 4291 | 13 -> 14 (not a source repair: 3 -> 7) | 46.8 -> 123.4 ms |
+| web-private (en) | 4101 -> 4106 | 11 -> 15 (number: 3 -> 9 wrong) | 47.9 -> 124.6 ms |
+| all/test (en+fr) | 2028 -> 2070 | 3 -> 10 (all French) | 57.9 -> 147.7 ms |
+| all/dev (en+fr) | 2035 -> 2069 | 4 -> 4 | 56.5 -> 145.9 ms |
+
+- The bigger model is clearly stronger on French grammar (accord 57 -> 70 right on test, 65 -> 82
+  on dev; conjugation 54 -> 68 and 60 -> 70), and a little better on English spelling.
+- It also makes more changes of its own on three sets of four, so as-is it breaks "never more
+  false changes". On test, 5 of the 10 come from one source sentence repeated across rows
+  ("romans de détectives" -> détective), and 2 ("passe un coupe de fil" -> coup) are real
+  mistakes of the source text that it fixes; the rest are optional plural/singular changes.
+- Replaying its logged decisions with raised margins: number +0.5 drops 8 false changes for
+  7 fixes; accord +1.5 drops 6 for 22. The test-set accord changes do not show on dev, so
+  tuning on dev and the public web set alone would not have caught them.
+- Cost: about 2.6x the model time per check, about 1.2 GB more memory, and a 1.83 GB
+  download for every user (a data release).
+
+Decision (2026-12-14): keep the faster 0.6B model. A fair retune (margins set on dev + web,
+checked once on test + private) remains the way back in if the French gains are ever worth
+the speed and the download.
