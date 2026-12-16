@@ -7,6 +7,9 @@
 //!                                     doubled, extra or neighbouring letter): none may be
 //!                                     taken for a moved space
 //!   slip-bench grave <file> [lines]   every a / à typed as the other one
+//!   slip-bench accent <file> [lines]  every word typed without its accents, when that is a word
+//!                                     the dictionary knows (ca, tres, meme): put back at once or
+//!                                     when the next word ends; a word that has none must stay
 //!
 //! The engine data is data/build/bin. Nothing is learned between lines.
 use engine::{Context, DataSet, Decision, Engine, Params, Strength};
@@ -23,7 +26,7 @@ struct Out {
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let (Some(mode), Some(file)) = (a.first(), a.get(1)) else {
-        eprintln!("slip-bench clean|slip|typo|grave <file> [lines] [param=value ...]");
+        eprintln!("slip-bench clean|slip|typo|grave|accent <file> [lines] [param=value ...]");
         std::process::exit(2);
     };
     let n = a.get(2).and_then(|x| x.parse().ok()).unwrap_or(usize::MAX);
@@ -34,12 +37,17 @@ fn main() {
         let (k, v) = kv.split_once('=').expect("name=value");
         let v: f32 = v.parse().expect("a number");
         match k {
-            "respell" => params.ps_respell = v,
-            "both" => params.ps_respell_both = v,
-            "lost" => params.ps_lost = v,
-            "lost_unseen" => params.ps_lost_unseen = v,
-            "fixable" => params.ps_fixable = v,
-            "fixable_unseen" => params.ps_fixable_unseen = v,
+            "min0" => params.ps_min[0] = v,
+            "min1" => params.ps_min[1] = v,
+            "min2" => params.ps_min[2] = v,
+            "right" => params.ag_right = v,
+            "left" => params.ag_left = v,
+            "to_grave" => params.ag_to_grave = v,
+            "shared" => params.ps_shared = v,
+            "rival" => params.ag_rival = v,
+            "to_verb" => params.ag_to_verb = v,
+            "cross" => params.accent_cross_min_odds = v,
+            "reading" => params.accent_cross_reading = v,
             _ => panic!("{k}?"),
         }
     }
@@ -49,7 +57,7 @@ fn main() {
     let text = std::fs::read_to_string(file).expect("the sentences");
     let lines: Vec<&str> = text.lines().take(n).collect();
     let outs: Vec<Out> = std::thread::scope(|s| {
-        let hs: Vec<_> = lines.chunks(lines.len().div_ceil(4).max(1)).map(|ch| s.spawn(move || run(e, mode, ch))).collect();
+        let hs: Vec<_> = lines.chunks(lines.len().div_ceil(4).max(1)).map(|ch| s.spawn(move || if mode == "accent" { accents(e, ch) } else { run(e, mode, ch) })).collect();
         hs.into_iter().map(|h| h.join().expect("a worker")).collect()
     });
     for o in &outs {
@@ -139,6 +147,32 @@ fn run(e: &Engine, mode: &str, lines: &[&str]) -> Out {
             o.tried += 1;
             let mut ctx = Context::new(before, &ty);
             ctx.stats = None;
+            if mode == "grave" && std::env::var_os("SLIP_DUMP").is_some() {
+                let d = e.decide_pair(&ctx, &tx);
+                let did = match &d {
+                    Decision::Replace { text, .. } if text.to_lowercase() == format!("{x} {y}").to_lowercase() => "right",
+                    Decision::Replace { .. } => "wrong",
+                    _ => "leave",
+                };
+                let f = e.grave_features(before, &ty).map(|v| format!("{v:.3}")).join(",");
+                let fr = e.a_grave(&ctx).map_or(-1.0, |g| g.2);
+                o.list.push_str(&format!("G\t{}\t{did}\t{fr:.2}\t{f}\t{before}\t{x} {y}\n", (x == "à") as u8));
+            } else if std::env::var_os("SLIP_DUMP").is_some() {
+                // every reading and what speaks for it, for tuning: tab-separated
+                let gold = format!("{x} {y}").to_lowercase();
+                let d = e.decide_pair(&ctx, &tx);
+                let got = if let Decision::Replace { text, .. } = &d { text.to_lowercase() } else { String::new() };
+                let did = if got.is_empty() { "leave" } else if got == gold { "right" } else { "wrong" };
+                let rs = e.shift_readings(&ctx, &tx, true);
+                for r in &rs {
+                    let t = format!("{} {}", r.first, r.second).to_lowercase();
+                    let x = engine::pair::features(r, &tx, &ty).map(|v| format!("{v}")).join(",");
+                    o.list.push_str(&format!("R\t{}\t{did}\t{}\t{}\t{x}\t{:.2}\t{before}\t{tx} {ty}\t{t}\n", (t == gold) as u8, r.unknown, r.accents as u8, e.shift_odds(r, &tx, &ty)));
+                }
+                if !rs.iter().any(|r| format!("{} {}", r.first, r.second).to_lowercase() == gold) {
+                    o.list.push_str(&format!("N\t0\t{did}\t\t\t\t\t{before}\t{tx} {ty}\t{gold}\n"));
+                }
+            }
             if let Decision::Replace { text, reason, .. } = e.decide_pair(&ctx, &tx) {
                 let gold = format!("{x} {y}");
                 if mode != "clean" && text.to_lowercase() == gold.to_lowercase() {
@@ -148,6 +182,58 @@ fn run(e: &Engine, mode: &str, lines: &[&str]) -> Out {
                     o.list.push_str(&format!("{reason:?}\t{before}|{tx} {ty}|{text}\n"));
                 }
             }
+        }
+    }
+    o
+}
+
+/// One word at a time: `ca` for `ça`, asked at its own space and again once the next word is there.
+fn accents(e: &Engine, lines: &[&str]) -> Out {
+    let mut o = Out::default();
+    for l in lines {
+        let mut at = 0;
+        for tok in l.split(' ') {
+            let start = at;
+            at += tok.len() + 1;
+            let w = tok.trim_end_matches(['.', ',', '!', '?', ';', ':']);
+            if w.is_empty() || !w.chars().all(char::is_alphabetic) {
+                continue;
+            }
+            let chars: Vec<char> = w.chars().collect();
+            let bare = engine::token::Chars::from_slice(&chars).skeleton().to_string_alloc();
+            let lower = w.to_lowercase();
+            let typed = if bare == lower { w.to_string() } else { bare };
+            let accented = typed != w;
+            if accented && e.data().lexicon.lookup_str(&typed).is_none() {
+                continue;
+            }
+            o.tried += accented as usize;
+            let mut ctx = Context::new(&l[..start], &typed);
+            let mut d = e.decide(&ctx);
+            let next = l.get(at..).and_then(|r| r.split(' ').next()).unwrap_or("");
+            let after = format!("{next} ");
+            let mut when = "space";
+            if w == tok && !next.is_empty() && !matches!(&d, Decision::Replace { text, .. } if text.to_lowercase() != typed) {
+                ctx.after = &after;
+                d = e.decide(&ctx);
+                when = "next";
+            }
+            let (got, cross) = match &d {
+                Decision::Replace { text, reason, .. } => (text.to_lowercase(), matches!(reason, engine::Reason::AccentCross)),
+                _ => (typed.to_lowercase(), false),
+            };
+            let what = if accented && got == lower {
+                o.right += 1;
+                "fixed"
+            } else if cross {
+                o.wrong += 1;
+                "WRONG"
+            } else if accented {
+                "missed"
+            } else {
+                continue;
+            };
+            o.list.push_str(&format!("{what}\t{when}\t{typed}\t{got}\t{}|{after}\n", &l[..start]));
         }
     }
     o

@@ -145,6 +145,18 @@ English (≥ 100 per million, "the", "said"), the French bigram with the previou
 ("de thé" yes, "collègue saïd" no). `a/à`, `la/là`, `ou/où` never qualify (the typed form is a
 frequent French word): they stay the opt-in real-word pairs of SPEC §5.
 
+Added 2026-12-16:
+- `ca` counts as absent from French: its 398 per million are `CA`, the turnover of business news.
+- Below P(fr) 0.8 (`comme ca`, `C'est ca`, `ca va`) the French reading of the word between its two
+  neighbours must beat the English one by `accent_cross_reading` (ln odds, 4), with a French pair the
+  corpora saw; asked at the word's space and again when the next word ends. Only for `ca` and for
+  words French does not have, with one accented form (not `tu me tues`, `il depose`, `frederic`).
+- The word after may start with an elision (`ca m'a`: the pair counted is `ça m'`).
+
+`slip-bench accent` on the held-out sentences: `ca` put back 97.2% (6,322 of 6,503; was 12.9%), all
+words whose bare form the lexicon knows 47.0% (was 39.2%; most of the rest is `a`, `ou`, `la`), none
+of the earlier ones lost, no word changed in 2.2 million words of English.
+
 Added 2026-12-13 (the web pass: real English text with injected slips, `sent-eval --suite web`):
 - Chat words are left as typed in any casing (`chat.rs`): about 170 abbreviations and slang
   words (`idk`, `tbh`, `thx`, `lowkey`, `yeet`, `ngl`) and developer words typed in chat
@@ -298,36 +310,41 @@ new words exist (an elision counts as two words; one word may get its accents ba
 
 with two readings of what was typed:
 
-- `old`: the pair as typed, unknown words read as `decide` would fix them;
-- `respelled`: the best pair with the space where it is and a word respelled by one letter
-  (`ofr it` is "for it" before it is "of rit", `quel es` is "quel est" before "que les").
-  This guard matters most: without it 22 ordinary typos in 128,105 word pairs of real web text
-  were misread as moved spaces, with it none.
+- `old`: the pair as typed, unknown words read as `decide` would fix them, at what the typo costs;
+- `respelled`: the best pair with the space where it is and a word respelled by one letter, each
+  at its keyboard cost (`ofr it` is "for it" before it is "of rit"), or one letter typed for the
+  two that meet at the space (`abou this` is "about this", not "about his").
 
-The margins (`ps_*`) depend on what was typed: two real words need a gain of 10 and an attested
-new pair; an unknown word needs much less. Names, acronyms, words of the user's, words with an
-apostrophe at the edge and undone pairs are left.
+`shift_odds` turns these, the counts and the shape of the pair (`pair::features`) into ln odds
+with three small logistic models (`ps_weights`): no, one or two typed words unknown to the
+dictionary. `ps_min` is what each needs. tools/eval/fit_pair.py fits them. Edges count too:
+`didn' tknow`, `pasd 'effet`, `Iw as`. Names, acronyms, words of the user's, undone pairs and a
+participle its auxiliary was waiting for (`tu as bu ta`) are left.
 
-**`a` / `à`.** In French text, the counts of `x a`, `x à`, `a y`, `à y` give ln odds on each
-side (`pair::a_grave`). `à` needs an infinitive-like word after (`ag_right`), or a verb that
-takes `à` before (`ag_left`), or a pronoun and its verb before (`je pense a toi`: the clause
-has its verb). Not after `quel` / `combien` (`quel âge a ton frère`), nor on the left side
-alone in a relative clause (`ce que tu fais a du sens`). `a` needs `il`, `on`, `y` or an opening
-`elle` before, or both sides against `à` (`le chat à mangé`).
+**`a` / `à`.** Asked after the space (`allé a uclub` is "au club"). In French text,
+`pair::grave_features` reads the clause: the counts of `x a`, `x à`, `a y`, `à y`; whether the
+clause has its verb already (a verb is a word often seen after je, tu, il, ...); what the word
+after is (infinitive, participle, noun). One logistic model (`ag_weights`, fitted by
+tools/eval/fit_grave.py on plain and on chat-style sentences) gives the odds of `à`; `à` for `a`
+needs `ag_to_grave`, `a` for `à` needs `ag_to_verb`. The first rules (`ag_right`, `ag_left`, a
+subject right before) still hold beside it. Never `à` where `la`, `au`, `sa` fits better
+(`fermer a porte`), after `quel` / `combien`, or before what one has (`a tort`, `a ses raisons`).
 
 Measured with `slip-bench` on Tatoeba sentences left out of the word-pair model (tuned on one
-half, these are the other half; balanced strength):
+half, these are the other half; balanced strength; 2026-12-16):
 
-| | French | English |
-|---|---|---|
-| moved spaces put back | 80.3% | 76.8% |
-| ... read as something else | 0.05% | 0.004% |
-| correct word pairs changed | 38 in 2,009,426 | 1 in 1,235,449 |
-| ordinary typos misread as a moved space or `a`/`à` | 0.04% | 0.005% |
-| `a` / `à` swaps fixed | 53% | |
+| | French | English | 0.3.4 |
+|---|---|---|---|
+| moved spaces put back | 90.2% | 89.6% | 80.3%, 76.8% |
+| ... read as something else | 0.012% | 0.004% | 0.047%, 0.004% |
+| correct word pairs changed | 53 in 2,009,426 | 1 in 1,235,449 | 38, 1 |
+| ordinary typos misread as a moved space or `a`/`à` | 0.031% | 0.009% | 0.044%, 0.005% |
+| `a` / `à` swaps fixed | 71.3% | | 53% |
 
-Most of the 38 are typos of the corpus itself (`Tom à dit`). `type-bench` on the eval sets: 35
-lines of 10,136 changed, all now equal to the gold text. Cost: about 2.6 µs per key.
+Most of the 53 are typos of the corpus itself (`Tom à dit`, `Il va a l'école`). Real typed English
+(web treebanks, GitHub text): 7 in 449,825 pairs, most of them repairs. `type-bench` against
+0.3.4: 14 lines of 10,136 changed, 13 of them for the better; the key path is about 25% faster
+(the typo comparison is skipped for pairs that cannot win).
 
 ## 4. Protection and the decision
 

@@ -322,11 +322,13 @@ impl App {
         });
         w.state.handle_platform_output(&w.window, out.platform_output);
         let ppp = out.pixels_per_point;
-        let td = out.textures_delta;
+        let mut td = out.textures_delta;
         w.gfx.update_textures(&td);
         let prims = self.ctx.tessellate(out.shapes, ppp);
         let drawn = w.gfx.paint(&prims, ppp, [0.086, 0.086, 0.086, 1.0], !win32::MOVING.load(std::sync::atomic::Ordering::Relaxed));
         w.gfx.free_textures(&td);
+        // (applied: egui panics in a debug build on a delta dropped full)
+        td.clear();
         if !drawn {
             self.new_device();
             return;

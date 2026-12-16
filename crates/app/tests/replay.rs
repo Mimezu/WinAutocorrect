@@ -290,6 +290,17 @@ fn a_space_one_letter_early_or_late_goes_back_to_its_place() {
         ("We went tot he store ", "We went to the store "),
         ("It is one o fthe best ", "It is one of the best "),
         ("I want tob e there ", "I want to be there "),
+        // (the letter that moves stands by an apostrophe, or is a word by itself)
+        ("Tom didn' tknow ", "Tom didn't know "),
+        ("Iw as at home ", "I was at home "),
+        ("We are so happy that Ic an come ", "We are so happy that I can come "),
+        ("Il n'y a pasd 'effet ", "Il n'y a pas d'effet "),
+        ("Il veut del 'argent ", "Il veut de l'argent "),
+        // (neither typed word exists)
+        ("They sell golde noats ", "They sell golden oats "),
+        ("Ils onte ncore faim ", "Ils ont encore faim "),
+        // (a space, not a missing accent)
+        ("Il est allé a uclub ", "Il est allé au club "),
     ] {
         let Some(got) = typed(from) else { return };
         assert_eq!(got, to, "{from}");
@@ -299,7 +310,7 @@ fn a_space_one_letter_early_or_late_goes_back_to_its_place() {
 #[test]
 fn an_ordinary_typo_is_not_taken_for_a_moved_space() {
     // (each could be read as a moved space: "of rit", "year mold", "he sat", "when tout")
-    for (line, never) in [("nothing to show ofr it ", "rit"), ("a 2 yearm old dog ", "mold"), ("But hes at a different stage ", "sat"), ("I whent out and told them ", "tout"), ("The only thing I have abou this ", "his "), ("Tu as bu ta bière ", "but")] {
+    for (line, never) in [("nothing to show ofr it ", "rit"), ("a 2 yearm old dog ", "mold"), ("But hes at a different stage ", "sat"), ("I whent out and told them ", "tout"), ("The only thing I have abou this ", "his "), ("Tu as bu ta bière ", "but"), ("Tom a bu ta bière ", "but"), ("How do you feel abou this ", "his "), ("Je sais que Tom eet Marie ", "To "), ("The Cossacks' sun ", "un ")] {
         let Some(got) = typed(line) else { return };
         assert!(!got.contains(&format!(" {never}")), "{line} -> {got}");
     }
@@ -314,11 +325,16 @@ fn a_and_a_grave_are_told_apart_in_french() {
         ("Elle à une voiture ", "Elle a une voiture "),
         ("J'ai mal a la tête ", "J'ai mal à la tête "),
         ("Il commence a pleuvoir.", "Il commence à pleuvoir."),
+        ("Je raconte tout a Tom ", "Je raconte tout à Tom "),
+        ("Elle ressemble a sa mère ", "Elle ressemble à sa mère "),
+        ("Personne ne les à appelés ", "Personne ne les a appelés "),
+        ("La police à trouvé ", "La police a trouvé "),
+        ("C'était il y à quelques semaines ", "C'était il y a quelques semaines "),
     ] {
         let Some(got) = typed(from) else { return };
         assert_eq!(got, to, "{from}");
     }
-    for line in ["Il a faim ", "Quel âge a ton frère ", "Il y a un chat ", "Ce que tu fais a du sens ", "La Chine a Taïwan ", "It is a pleasure ", "He led a double life ", "Il nous a dit ", "Elle pense à lui ", "Il reste à la maison "] {
+    for line in ["Il a faim ", "Quel âge a ton frère ", "Il y a un chat ", "Ce que tu fais a du sens ", "La Chine a Taïwan ", "Elle aussi a ses raisons ", "L'un de nous deux a tort ", "Combien de voitures a Alex ", "Il entra à pas lents ", "La lumière a une couleur ", "Arrives-tu à le faire ", "She has a double room ", "We had a message ", "It is a pleasure ", "He led a double life ", "Il nous a dit ", "Elle pense à lui ", "Il reste à la maison "] {
         let Some(got) = typed(line) else { return };
         assert_eq!(got, line);
     }
@@ -357,4 +373,36 @@ fn the_same_pair_typed_again_at_the_same_spot_stays() {
     s.type_str(" un epomme ");
     assert!(base.starts_with("Il mange"), "{base}");
     assert!(s.text().ends_with("un epomme "), "{}", s.text());
+}
+
+#[test]
+fn a_missing_letter_is_not_a_missing_accent() {
+    // (la porte, au lit, sa santé: `à` would be a second mistake)
+    for line in ["Tu peux fermer a porte ", "Il est l'heure d'aller a lit ", "Elle s'inquiète pour a santé "] {
+        let Some(got) = typed(line) else { return };
+        assert!(!got.contains('à'), "{line} -> {got}");
+    }
+}
+
+#[test]
+fn ca_gets_its_cedilla_in_french() {
+    for (from, to) in [
+        ("il m’a dit ca ce matin, c’est top!", "Il m’a dit ça ce matin, c’est top!"),
+        ("Et oui carrément essayons de faire ca !", "Et oui carrément essayons de faire ça !"),
+        ("C'est ca ", "C'est ça "),
+        ("comme ca ", "Comme ça "),
+        ("on a fait ca ", "On a fait ça "),
+        ("ca va bien ", "Ça va bien "),
+        ("ca m'a fait rire ", "Ça m'a fait rire "),
+    ] {
+        let Some(got) = typed(from) else { return };
+        assert_eq!(got, to, "{from}");
+    }
+    // (English, a word French has too, a name, two ways to take the accents)
+    for line in ["It was built ca 1900 ", "We moved to ca last year ", "Tu me tues avec tes blagues ", "I like frederic chopin "] {
+        let Some(got) = typed(line) else { return };
+        assert_eq!(got, line);
+    }
+    let Some(got) = typed("Il depose une plainte ") else { return };
+    assert!(!got.contains("déposé"), "{got}");
 }

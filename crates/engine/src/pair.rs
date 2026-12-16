@@ -48,7 +48,8 @@ pub fn unit(data: &DataSet, lower: &str) -> Option<Unit> {
             return Some(Unit { first: h, last: t });
         }
     }
-    lx.lookup_str(lower).map(|id| Unit { first: id, last: id })
+    // (`tom's`: counted as the name it belongs to; `the's` is no word)
+    lx.lookup_str(lower).or_else(|| lower.strip_suffix("'s").filter(|w| w.len() > 2).and_then(|w| lx.lookup_str(w)).filter(|&id| crate::correct::fpm_any(data, id) < 1000.0)).map(|id| Unit { first: id, last: id })
 }
 
 /// ln P of `u` after `prev`.
@@ -64,7 +65,7 @@ pub fn seen(data: &DataSet, a: Unit, b: Unit) -> u32 {
 
 /// A word of one letter that stands alone: a, i, y, à, ô (`o` only as in `o clock`, never).
 fn stands_alone(w: &[char]) -> bool {
-    w.len() != 1 || matches!(w[0], 'a' | 'i' | 'y' | 'à')
+    w.len() != 1 || matches!(w[0], 'a' | 'i' | 'y' | 'à' | 'A' | 'I' | 'Y' | 'À')
 }
 
 /// The two ways to move the space of `a b` by one letter: the new words, when both can be words.
@@ -122,6 +123,166 @@ pub fn a_grave(data: &DataSet, prev: Option<u32>, next: Option<u32>) -> Option<A
         out.right = ln(cg) - ln(ca) - base;
     }
     Some(out)
+}
+
+/// What `Engine::shift_odds` weighs, in the order of `Params::ps_weights`.
+pub const FEATURES: [&str; 22] = [
+    "one", "over_typed", "over_typo", "new", "ln_seen_new", "seen_new", "ln_seen_old", "seen_old", "ln_rarest", "lost", "opening", "name", "capital_inside", "mark", "new_single", "typed_single",
+    "length", "late", "short", "doubled", "ln_before_new", "ln_before_old",
+];
+
+/// A reading of the typed `a b` as numbers.
+pub fn features(r: &crate::ShiftReading, a: &str, b: &str) -> [f32; FEATURES.len()] {
+    let upper = |w: &str| w.chars().next().is_some_and(char::is_uppercase);
+    let inside = |w: &str| w.chars().skip(1).any(char::is_uppercase);
+    let n = |w: &str| w.chars().count();
+    let is = |b: bool| b as u8 as f32;
+    let opening = upper(a) && r.sentence_start;
+    let name = (upper(a) && !r.sentence_start && a != "I") || (upper(b) && b.chars().any(char::is_lowercase));
+    [
+        1.0,
+        (r.new - r.old).clamp(-30.0, 30.0),
+        (r.new - r.respelled).clamp(-12.0, 12.0),
+        r.new.clamp(-40.0, 0.0),
+        (r.seen_new.min(10_000) as f32).ln_1p(),
+        is(r.seen_new > 0),
+        (r.seen_old.min(1000) as f32).ln_1p(),
+        is(r.seen_old > 0),
+        r.rarest.max(0.01).ln(),
+        (r.unknown - r.fixable) as f32,
+        is(opening),
+        is(name),
+        is(inside(a) || inside(b)),
+        is(r.mark),
+        is(n(&r.first).min(n(&r.second)) == 1),
+        is(n(a).min(n(b)) == 1),
+        (n(a) + n(b)).min(16) as f32 / 4.0,
+        is(r.shift == Shift::Late),
+        is(n(a).max(n(b)) <= 3),
+        is(r.doubled),
+        (r.before_new.min(1000) as f32).ln_1p(),
+        (r.before_old.min(1000) as f32).ln_1p(),
+    ]
+}
+
+/// How much better `la`, `au`, `sa`, ... fits before `next` than `à`, in ln: `fermer a porte` has
+/// lost a letter, not an accent.
+pub fn missing_letter(data: &DataSet, next: u32) -> f32 {
+    let lm = &data.lm_fr;
+    let p = |w: &str| data.lexicon.lookup_str(w).map(|h| (lm.bigram_count(h, next) as f32 + 0.1).ln() - (lm.uni_count(h).max(1) as f32).ln());
+    let grave = p("à").unwrap_or(0.0);
+    ["la", "au", "ma", "ta", "sa", "as"].iter().filter_map(|w| p(w)).fold(f32::NEG_INFINITY, f32::max) - grave
+}
+
+/// What tells `à` from `a`, in the order of `Params::ag_weights`.
+pub const GRAVE_FEATURES: [&str; 32] = [
+    "one", "left", "left_sure", "right", "right_sure", "verbs", "no_verb", "verb_before", "noun_before", "subject_alone", "noun_subject", "pronoun_before", "y_before", "infinitive_after", "participle_after", "noun_after", "determiner_after", "name_after", "name_before",
+    "takes_a", "asks", "relative", "pronoun_verb", "first_word", "no_verb_infinitive", "verb_participle",
+    "and_before", "antecedent", "relative_verb_before", "long", "noun_subject_right", "verbs_infinitive",
+];
+
+/// How much of a French word's use follows one of `heads`, 0 to 1.
+fn follows(data: &DataSet, w: u32, heads: &[&str]) -> f32 {
+    let lm = &data.lm_fr;
+    let n: u32 = heads.iter().filter_map(|h| data.lexicon.lookup_str(h)).map(|h| lm.bigram_count(h, w)).sum();
+    n as f32 / (lm.uni_count(w) as f32 + 50.0)
+}
+
+const SUBJECTS: [&str; 10] = ["je", "j'", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles"];
+const DETERMINERS: [&str; 30] =
+    ["chaque", "aucun", "aucune", "quelque", "toute", "au", "le", "la", "l'", "les", "un", "une", "des", "ce", "cet", "cette", "ces", "mon", "ma", "mes", "ton", "ta", "son", "sa", "ses", "notre", "votre", "leur", "leurs", "du"];
+const BEFORE_INFINITIVE: [&str; 10] = ["pour", "de", "d'", "sans", "peut", "veux", "faut", "va", "peux", "faire"];
+const BEFORE_PARTICIPLE: [&str; 12] = ["ont", "ai", "avait", "avons", "avez", "as", "est", "sont", "été", "avoir", "avaient", "être"];
+
+/// `typed` is the past participle its auxiliary was waiting for, and `new` is none: `tu as bu ta`
+/// is not "as but a".
+pub fn breaks_participle(data: &DataSet, before: &str, typed: &str, new: &str) -> bool {
+    let last = before.split_whitespace().next_back().unwrap_or("").to_lowercase();
+    let last = lang::elided_tail(&last).unwrap_or(&last);
+    if last != "a" && !BEFORE_PARTICIPLE.contains(&last) {
+        return false;
+    }
+    let share = |w: &str| data.lexicon.lookup_str(w).map_or(0.0, |id| follows(data, id, &BEFORE_PARTICIPLE));
+    let (t, n) = (share(typed), share(new));
+    t >= 0.1 && t > 2.0 * n
+}
+
+/// The clause up to `a` / `à` (its words in lower case, elisions apart) and the word after, as
+/// numbers: which of the two is a verb missing, and which a second one too many.
+pub fn grave_features(data: &DataSet, clause: &[&str], capital_before: bool, next: &str, capital_after: bool) -> [f32; GRAVE_FEATURES.len()] {
+    let lx = &data.lexicon;
+    let is = |b: bool| b as u8 as f32;
+    let id = |w: &str| lx.lookup_str(w);
+    let prev = clause.last().copied().unwrap_or("");
+    let next_unit = unit(data, next).map(|u| u.first);
+    let e = a_grave(data, id(prev), next_unit).unwrap_or_default();
+    let sure = |x: f32, n: u32| x * n as f32 / (n as f32 + 30.0);
+    // a conjugated verb: what follows je, tu, il, ... (or `qui`, `ne`, `se`), and no noun
+    let verbness = |i: usize| {
+        let w = clause[i];
+        // (`arrives-tu à le`, `donne-le à`)
+        if i + 1 < clause.len() && clause[i + 1].starts_with('-') {
+            return 1.0;
+        }
+        if w.starts_with('-') || SUBJECTS.contains(&w) || DETERMINERS.contains(&w) || matches!(w, "ne" | "n'" | "se" | "s'" | "me" | "m'" | "te" | "t'" | "y" | "en" | "lui" | "pas" | "plus" | "et" | "ou" | "que" | "qui" | "qu'" | "d'" | "c'" | "ça" | "avec" | "de") {
+            return 0.0;
+        }
+        if matches!(w, "est" | "sont" | "était" | "étaient" | "ai" | "as" | "ont" | "avait" | "suis" | "es" | "sommes" | "êtes" | "avez" | "avons" | "va" | "vais" | "vas" | "vont" | "fait" | "a") {
+            return 1.0;
+        }
+        let Some(x) = id(w) else { return 0.0 };
+        let v = follows(data, x, &SUBJECTS) + follows(data, x, &["ne", "n'", "se", "s'", "qui", "me", "m'", "te", "t'"]);
+        // (right after a determiner it is a noun: `la porte a`)
+        if i > 0 && DETERMINERS.contains(&clause[i - 1]) && !(clause[i - 1].starts_with('l') && i > 1 && SUBJECTS.contains(&clause[i - 2])) { v.min(0.1) } else { (v * 3.0).min(1.0) }
+    };
+    let verbs: f32 = (0..clause.len()).map(verbness).sum();
+    let opens = clause.iter().filter(|w| matches!(**w, "que" | "qu'" | "qui" | "dont" | "où" | "si" | "comment" | "quand" | "lorsque" | "parce" | "puisque" | "comme" | "pourquoi")).count() as f32;
+    let free = (verbs - opens).clamp(-1.0, 2.0);
+    let no_verb = is(verbs < 0.3);
+    let noun = |w: Option<u32>| w.map_or(0.0, |w| (follows(data, w, &DETERMINERS) * 1.5).min(1.0));
+    let n = clause.len();
+    let after_det = n >= 2 && DETERMINERS.contains(&clause[n - 2]);
+    // what a verb earlier in the clause asks for: `donne ça à`, `aidé Tom à`
+    let takes = (0..n.saturating_sub(1)).rev().take(4).filter_map(|i| id(clause[i]).filter(|_| verbness(i) > 0.3 || clause[i].ends_with(['é', 'r']))).filter_map(|w| a_grave(data, Some(w), None)).map(|g| sure(g.left, g.seen_left)).fold(0.0f32, f32::max);
+    let infinitive = next_unit.map_or(0.0, |w| (follows(data, w, &BEFORE_INFINITIVE) * 2.0).min(1.0));
+    let participle = next_unit.map_or(0.0, |w| (follows(data, w, &BEFORE_PARTICIPLE) * 2.0).min(1.0));
+    let pronoun = matches!(prev, "il" | "elle" | "on" | "qui" | "ça" | "cela" | "lui" | "personne" | "rien" | "tout" | "quelqu'un" | "chacun" | "celui-ci" | "ceci");
+    let name_before = capital_before && n > 0;
+    [
+        1.0,
+        e.left.clamp(-8.0, 8.0),
+        sure(e.left, e.seen_left).clamp(-8.0, 8.0),
+        e.right.clamp(-8.0, 8.0),
+        sure(e.right, e.seen_right).clamp(-8.0, 8.0),
+        free,
+        no_verb,
+        if n > 0 { verbness(n - 1) } else { 0.0 },
+        noun(id(prev)),
+        is(n <= 3) * no_verb,
+        is(after_det) * no_verb,
+        is(pronoun),
+        is(prev == "y"),
+        infinitive,
+        participle,
+        noun(next_unit),
+        is(DETERMINERS.contains(&next) || next.starts_with("l'")),
+        is(capital_after),
+        is(name_before),
+        takes.min(6.0),
+        is(clause.iter().any(|w| matches!(*w, "quel" | "quelle" | "quels" | "quelles" | "combien"))),
+        is(opens > 0.0),
+        is(n >= 2 && SUBJECTS.contains(&clause[n - 2])),
+        is(n == 0),
+        no_verb * infinitive,
+        (1.0 - no_verb) * participle,
+        is(matches!(prev, "et" | "mais" | "ou" | "puis" | "donc" | "car")),
+        // `ce que tu fais a du sens`, `celui qui aime a un ...`: the verb around the relative
+        is(clause.windows(2).any(|w| matches!(w[0], "ce" | "celui" | "celle" | "ceux" | "celles" | "tout" | "ça") && matches!(w[1], "que" | "qu'" | "qui" | "dont"))),
+        is(opens > 0.0) * if n > 0 { verbness(n - 1) } else { 0.0 },
+        is(n > 10),
+        is(after_det) * e.right.clamp(-8.0, 8.0),
+        free * infinitive,
+    ]
 }
 
 /// Frequency of the rarer half of a unit, in the language that knows it best.

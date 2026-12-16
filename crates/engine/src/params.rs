@@ -96,6 +96,9 @@ pub struct Params {
     pub accent_cross_min_odds: f32,
     /// ... and, if the typed form is also French, the sibling is this many times more frequent in French.
     pub accent_cross_sibling_ratio: f32,
+    /// Below `accent_cross_min_p_fr`, the French reading of the word with its neighbours must beat
+    /// the English one by this many log units (`comme ca`, `ca va`).
+    pub accent_cross_reading: f32,
 
     // --- edit costs (keyboard model) ---
     pub cost_sub_adjacent: f32,
@@ -151,28 +154,30 @@ pub struct Params {
 
     // --- two words together: a space one letter off, a / à (pair.rs) ---
     pub pairs: bool,
-    /// Gain needed when both typed words exist.
-    pub ps_known: f32,
-    /// ... when the engine can fix the unknown ones alone: new pair seen in the corpora, or not.
-    pub ps_fixable: f32,
-    pub ps_fixable_unseen: f32,
-    /// ... when it cannot (the typed pair then scores very low: `ps_unknown`).
-    pub ps_lost: f32,
-    pub ps_lost_unseen: f32,
-    /// ... and this much more for an unseen pair with a rare word (under 2 per million).
-    pub ps_rare: f32,
-    /// Gain needed over the same pair with its unknown word respelled by one letter; with both
-    /// words respelled.
-    pub ps_respell: f32,
-    pub ps_respell_both: f32,
+    /// Weights of `pair::features`, for no, one and two typed words the dictionary does not know,
+    /// and the ln odds each needs.
+    pub ps_weights: [[f32; crate::pair::FEATURES.len()]; 3],
+    pub ps_min: [f32; 3],
+    /// What one typo costs in ln P, plus this much per unit of keyboard cost; a missing accent.
+    pub ps_typo: f32,
+    pub ps_typo_key: f32,
+    pub ps_accent: f32,
+    /// ... and one letter typed for the two that meet at the space (`abou this`).
+    pub ps_shared: f32,
+    /// Odds lost by a reading that needs an accent put back too (`un eecole`).
+    pub ps_accents: f32,
+    /// Odds to spare before a rare name that opens a sentence is taken apart (`Ila ttend`).
+    pub ps_named: f32,
     /// a -> à: evidence needed from the word after alone, and from the word before.
     pub ag_right: f32,
     pub ag_left: f32,
-    /// A typed word unknown to the dictionary: what the engine makes of it alone costs this much
-    /// (a typo, or only its accents), or the word counts as this ln P.
-    pub ps_cost_typo: f32,
-    pub ps_cost_accent: f32,
-    pub ps_unknown: f32,
+    /// Weights of `pair::grave_features` (ln odds of `à`), and what it takes to write `à` for `a`,
+    /// and `a` for `à`.
+    pub ag_weights: [f32; crate::pair::GRAVE_FEATURES.len()],
+    pub ag_to_grave: f32,
+    pub ag_to_verb: f32,
+    /// ... unless `la`, `au`, `sa` fits that much better there (ln).
+    pub ag_rival: f32,
     pub cost_insert: f32,
     pub cost_insert_adjacent: f32,
     pub cost_insert_double: f32,
@@ -344,6 +349,7 @@ impl Default for Params {
             accent_cross_min_p_fr: 0.8,
             accent_cross_min_odds: 3.9,
             accent_cross_sibling_ratio: 5.0,
+            accent_cross_reading: 4.0,
 
             cost_sub_adjacent: 1.0,
             cost_sub_diagonal: 1.4,
@@ -378,19 +384,24 @@ impl Default for Params {
             rw_lead: 1.0,
 
             pairs: true,
-            ps_known: 10.0,
-            ps_fixable: -4.0,
-            ps_fixable_unseen: 0.0,
-            ps_lost: -16.0,
-            ps_lost_unseen: -14.0,
-            ps_rare: 3.0,
-            ps_respell: 2.0,
-            ps_respell_both: -6.0,
+            ps_weights: [
+                [-3.45, 0.55, 0.23, 0.04, 0.15, -0.30, -0.85, 2.16, 0.07, 0.00, 0.58, -0.93, 4.25, 7.79, 0.95, -0.22, -0.66, -1.05, -0.60, -0.50, 0.16, -0.21],
+                [2.50, 0.06, 0.48, 0.29, 0.09, 0.49, -0.40, 0.32, -0.06, -0.32, -0.17, 1.53, 1.85, -1.30, -1.00, -0.53, 0.88, -0.30, -1.10, -1.65, 0.05, 0.03],
+                [-6.98, 0.01, 0.99, 0.19, 1.07, -0.58, -0.27, 1.28, -0.08, -0.40, -0.62, 0.65, 7.66, 5.03, 2.04, 4.90, 1.99, -0.11, -1.59, 0.18, 0.19, -0.15],
+            ],
+            ps_min: [3.7, 4.2, 3.0],
+            ps_typo: 4.0,
+            ps_typo_key: 2.0,
+            ps_accent: 0.5,
+            ps_shared: 3.5,
+            ps_accents: 2.0,
+            ps_named: 1.0,
             ag_right: 4.2,
             ag_left: 3.4,
-            ps_cost_typo: 0.0,
-            ps_cost_accent: 0.0,
-            ps_unknown: 0.0,
+            ag_weights: [1.08, 0.51, 0.72, 1.60, -0.82, 0.83, -0.01, 1.41, -0.18, -1.66, -1.19, 1.22, -5.76, 1.09, -2.08, -0.20, -1.50, 3.74, -1.03, 0.19, -1.89, -0.27, 1.18, 3.15, -0.30, -1.13, -0.32, -0.70, -0.44, -0.44, 0.14, -0.28],
+            ag_to_grave: 6.0,
+            ag_to_verb: 5.0,
+            ag_rival: 1.5,
             cost_insert: 2.2,
             cost_insert_adjacent: 1.2,
             cost_insert_double: 1.0,
