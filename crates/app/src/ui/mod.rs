@@ -92,6 +92,17 @@ pub fn wake() {
     }
 }
 
+/// A fresh egui context, for one window (or one Direct3D device). egui hands its font texture
+/// (letters and every plain shape are drawn from it) to the painter once, then only what changes:
+/// a context kept for a second window leaves that window's new device without it, and empty.
+fn new_ctx() -> egui::Context {
+    let ctx = egui::Context::default();
+    theme::install(&ctx);
+    theme::apply_style(&ctx);
+    ctx.set_theme(egui::ThemePreference::Dark);
+    ctx
+}
+
 fn thread_main(shared: Arc<Shared>, rx: Receiver<Req>) {
     use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
     use winit::platform::windows::EventLoopBuilderExtWindows;
@@ -107,10 +118,6 @@ fn thread_main(shared: Arc<Shared>, rx: Receiver<Req>) {
     {
         *p = Some(el.create_proxy());
     }
-    let ctx = egui::Context::default();
-    theme::install(&ctx);
-    theme::apply_style(&ctx);
-    ctx.set_theme(egui::ThemePreference::Dark);
     let mut rx = Some(rx);
     loop {
         let r = rx.as_ref().and_then(|rx| rx.recv().ok());
@@ -118,7 +125,7 @@ fn thread_main(shared: Arc<Shared>, rx: Receiver<Req>) {
             Some(Req::Open(p)) => p,
             Some(Req::Quit) | None => return,
         };
-        let mut app = App { shared: shared.clone(), ctx: ctx.clone(), win: None, next_repaint: None, open_page: page, rx: rx.take(), quit: false, standalone: false, pending_close: false };
+        let mut app = App { shared: shared.clone(), ctx: new_ctx(), win: None, next_repaint: None, open_page: page, rx: rx.take(), quit: false, standalone: false, pending_close: false };
         if let Err(e) = el.run_app_on_demand(&mut app) {
             log!("settings window: {e}");
             return;
@@ -141,11 +148,7 @@ pub fn run_standalone(shared: Arc<Shared>, page: Option<Page>) -> i32 {
     };
     let (tx, rx) = std::sync::mpsc::channel::<Req>();
     let _ = HANDLE.set(Handle { tx: Mutex::new(tx), proxy: Mutex::new(Some(el.create_proxy())) });
-    let ctx = egui::Context::default();
-    theme::install(&ctx);
-    theme::apply_style(&ctx);
-    ctx.set_theme(egui::ThemePreference::Dark);
-    let mut app = App { shared, ctx, win: None, next_repaint: None, open_page: page, rx: Some(rx), quit: false, standalone: true, pending_close: false };
+    let mut app = App { shared, ctx: new_ctx(), win: None, next_repaint: None, open_page: page, rx: Some(rx), quit: false, standalone: true, pending_close: false };
     match el.run_app(&mut app) {
         Ok(()) => 0,
         Err(e) => {
@@ -237,6 +240,31 @@ impl App {
         log!("settings window opened");
     }
 
+    /// The GPU device is gone (driver update or reset, sleep): everything it held is too. A new
+    /// device and a new context under the same window; the view (page, edits) stays.
+    fn new_device(&mut self) {
+        let Some(w) = &mut self.win else { return };
+        let Ok(RawWindowHandle::Win32(h)) = w.window.window_handle().map(|h| h.as_raw()) else { return };
+        let hwnd = windows::Win32::Foundation::HWND(h.hwnd.get() as _);
+        let sz = w.window.inner_size();
+        // (a window has one swap chain at a time: the old one goes first)
+        w.gfx.release_swap();
+        match gfx::Gfx::new(hwnd, sz.width, sz.height) {
+            Ok(g) => {
+                log!("settings window: the graphics device was lost, made a new one");
+                self.ctx = new_ctx();
+                w.gfx = g;
+                w.state = egui_winit::State::new(self.ctx.clone(), egui::ViewportId::ROOT, &w.window, Some(w.window.scale_factor() as f32), None, Some(8192));
+                w.window.request_redraw();
+            }
+            Err(e) => {
+                // (the driver may still be coming back: again in a second)
+                log!("settings window: Direct3D: {e}");
+                self.next_repaint = Some(Instant::now() + Duration::from_secs(1));
+            }
+        }
+    }
+
     /// winit destroys a dropped window through a message it posts to this thread: the loop must
     /// turn once more to handle it (`about_to_wait` exits), or the window stays on screen with
     /// no one answering it (Windows: "not responding", then an AppHang kill). It is hidden first,
@@ -297,8 +325,12 @@ impl App {
         let td = out.textures_delta;
         w.gfx.update_textures(&td);
         let prims = self.ctx.tessellate(out.shapes, ppp);
-        w.gfx.paint(&prims, ppp, [0.086, 0.086, 0.086, 1.0], !win32::MOVING.load(std::sync::atomic::Ordering::Relaxed));
+        let drawn = w.gfx.paint(&prims, ppp, [0.086, 0.086, 0.086, 1.0], !win32::MOVING.load(std::sync::atomic::Ordering::Relaxed));
         w.gfx.free_textures(&td);
+        if !drawn {
+            self.new_device();
+            return;
+        }
         // repaint scheduling from egui: now, later, or never
         let delay = out.viewport_output.get(&egui::ViewportId::ROOT).map(|v| v.repaint_delay).unwrap_or(Duration::MAX);
         self.next_repaint = if delay.is_zero() && win32::MOVING.load(std::sync::atomic::Ordering::Relaxed) {
@@ -412,5 +444,31 @@ impl ApplicationHandler<UiEv> for App {
             Some(t) => el.set_control_flow(ControlFlow::WaitUntil(t)),
             None => el.set_control_flow(ControlFlow::Wait),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The textures one frame hands to the painter as whole images.
+    fn whole_textures(ctx: &egui::Context) -> usize {
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))), ..Default::default() };
+        let mut out = ctx.run_ui(raw, |ui| {
+            ui.label("Settings");
+        });
+        let n = out.textures_delta.set.values().flat_map(|ds| ds.iter()).filter(|d| d.pos.is_none()).count();
+        // (egui panics on a delta nobody applied)
+        out.textures_delta.clear();
+        n
+    }
+
+    #[test]
+    fn every_window_gets_the_font_texture() {
+        // (a context hands it over once: a second window on the same one opened empty, 0.1-0.3.3)
+        let ctx = new_ctx();
+        assert!(whole_textures(&ctx) >= 1, "the first window");
+        assert_eq!(whole_textures(&ctx), 0, "the same context again: nothing to draw with");
+        assert!(whole_textures(&new_ctx()) >= 1, "a new window, a new context");
     }
 }

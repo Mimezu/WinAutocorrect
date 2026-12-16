@@ -465,6 +465,16 @@ impl Personal {
         let s = self.pairs.entry(lc(typed)).or_default().entry(lc(corrected)).or_default();
         s.accepts = decayed(s.accepts, s.accepts_at, now, p.half_life_days) + 1.0;
         s.accepts_at = now;
+        // (two words corrected together: their halves were no words of the user's. Without this,
+        // `th ecat` typed a few times would teach "th")
+        if typed.contains(' ') {
+            for half in lc(typed).split(' ') {
+                if let Some(s) = self.sightings.get_mut(half) {
+                    s.confident = s.confident.saturating_sub(1);
+                    s.this_session = s.this_session.saturating_sub(1);
+                }
+            }
+        }
     }
 
     /// The user turned a correction down without keeping what they typed (they undid it, then
@@ -510,7 +520,8 @@ impl Personal {
         s.reverts += 1;
         let reverts = s.reverts;
         self.session_suppressed.insert(key);
-        if password_like(typed) {
+        // (two words corrected together: the pair stops, neither half becomes a word)
+        if password_like(typed) || typed.contains(' ') {
             return RevertOutcome::Session;
         }
         self.session_lexicon.insert(typed_l.clone());
@@ -688,6 +699,19 @@ mod tests {
         assert_eq!(m.on_revert("MKO", "Mko", 1, &p()), RevertOutcome::Casing("MKO".into()));
         assert_eq!(m.forced_casing("mko"), Some("MKO"));
         assert!(m.is_user_or_learned_word("mko"));
+    }
+
+    #[test]
+    fn a_reverted_pair_of_words_stops_without_becoming_a_word() {
+        let mut m = Personal::new();
+        m.on_session_start();
+        for _ in 0..3 {
+            assert_eq!(m.on_revert("un epomme", "une pomme", 1, &p()), RevertOutcome::Session);
+        }
+        assert!(m.pair_suppressed("un epomme", "une pomme", &p()));
+        assert!(!m.in_session_lexicon("un epomme") && !m.is_user_or_learned_word("un epomme"));
+        m.on_session_start();
+        assert!(m.pair_suppressed("un epomme", "une pomme", &p()), "reverted often enough: for good");
     }
 
     #[test]

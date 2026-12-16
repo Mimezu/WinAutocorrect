@@ -63,6 +63,10 @@ pub fn set(on: bool, exe: &std::path::Path) -> Result<(), String> {
 
 /// Keep the key in step with the setting (called at each start).
 pub fn sync(on: bool) -> Result<(), String> {
+    // (a test copy with its own data folder must not take the installed app's place)
+    if std::env::var_os("WINAUTOCORRECT_DATA").is_some() {
+        return Ok(());
+    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let want = on.then(|| command(&exe));
     if current() == want {

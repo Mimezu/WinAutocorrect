@@ -285,6 +285,50 @@ one is the second look's.
 - Held-out clean set, engine alone: false changes 215 -> 172 in 298,825 words (0.72 -> 0.58 per
   1,000); web 62 -> 60, web-private 62 -> 57; no fix lost on either web set or the word eval.
 
+### 3.6 Two words together: a moved space, `a` / `à` (`pair.rs`, `decide_pair`, 2026-12-15)
+
+The app asks `Engine::decide_pair(ctx, first)` after each letter of a word that follows another
+by one space, before it asks `decide` for the word alone. A replacement covers both words.
+
+**A space one letter off.** `un epomme` (early) and `unep omme` (late) hold every letter of
+"une pomme". `shift_readings` moves the space one letter each way and keeps a reading when both
+new words exist (an elision counts as two words; one word may get its accents back). It compares
+
+  new = ln P(first' | before) + ln P(second' | first')
+
+with two readings of what was typed:
+
+- `old`: the pair as typed, unknown words read as `decide` would fix them;
+- `respelled`: the best pair with the space where it is and a word respelled by one letter
+  (`ofr it` is "for it" before it is "of rit", `quel es` is "quel est" before "que les").
+  This guard matters most: without it 22 ordinary typos in 128,105 word pairs of real web text
+  were misread as moved spaces, with it none.
+
+The margins (`ps_*`) depend on what was typed: two real words need a gain of 10 and an attested
+new pair; an unknown word needs much less. Names, acronyms, words of the user's, words with an
+apostrophe at the edge and undone pairs are left.
+
+**`a` / `à`.** In French text, the counts of `x a`, `x à`, `a y`, `à y` give ln odds on each
+side (`pair::a_grave`). `à` needs an infinitive-like word after (`ag_right`), or a verb that
+takes `à` before (`ag_left`), or a pronoun and its verb before (`je pense a toi`: the clause
+has its verb). Not after `quel` / `combien` (`quel âge a ton frère`), nor on the left side
+alone in a relative clause (`ce que tu fais a du sens`). `a` needs `il`, `on`, `y` or an opening
+`elle` before, or both sides against `à` (`le chat à mangé`).
+
+Measured with `slip-bench` on Tatoeba sentences left out of the word-pair model (tuned on one
+half, these are the other half; balanced strength):
+
+| | French | English |
+|---|---|---|
+| moved spaces put back | 80.3% | 76.8% |
+| ... read as something else | 0.05% | 0.004% |
+| correct word pairs changed | 38 in 2,009,426 | 1 in 1,235,449 |
+| ordinary typos misread as a moved space or `a`/`à` | 0.04% | 0.005% |
+| `a` / `à` swaps fixed | 53% | |
+
+Most of the 38 are typos of the corpus itself (`Tom à dit`). `type-bench` on the eval sets: 35
+lines of 10,136 changed, all now equal to the gold text. Cost: about 2.6 µs per key.
+
 ## 4. Protection and the decision
 
 The weights of 02 §4.2 are parameters (`params.rs`, `w_*`), summed in log-odds from a bias and

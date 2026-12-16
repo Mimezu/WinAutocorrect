@@ -113,6 +113,9 @@ pub struct Settings {
     // General
     pub enabled: bool,
     pub start_with_windows: bool,
+    /// The new default (on) was applied to this file: files written before 2026-12-15 hold the
+    /// old default, off, whether or not anyone chose it.
+    pub start_default_applied: bool,
     pub tray_click: TrayClick,
     pub incognito: bool,
     // Correction
@@ -188,7 +191,8 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             enabled: true,
-            start_with_windows: false,
+            start_with_windows: true,
+            start_default_applied: false,
             tray_click: TrayClick::Toggle,
             incognito: false,
             typos: true,
@@ -255,6 +259,17 @@ impl Settings {
 
     pub fn to_bytes(&self) -> Vec<u8> {
         serde_json::to_vec_pretty(self).unwrap_or_default()
+    }
+
+    /// "Start with Windows" became the default after it shipped as off: turn it on once, then
+    /// leave it to the user. True when the settings changed (and want saving).
+    pub fn apply_start_default(&mut self) -> bool {
+        if self.start_default_applied {
+            return false;
+        }
+        self.start_default_applied = true;
+        self.start_with_windows = true;
+        true
     }
 
     /// Saved by the writer thread: the flush never holds up the engine thread.
@@ -390,6 +405,21 @@ mod tests {
         assert_eq!(s.reverts_to_learn, 2, "missing fields take their defaults");
         let r = Settings { reverts_to_learn: 9, ..Default::default() };
         assert_eq!(r.reverts(), 5);
+    }
+
+    #[test]
+    fn start_with_windows_is_turned_on_once_and_then_left_alone() {
+        assert!(Settings::default().start_with_windows);
+        // (a file from before: off was the default, chosen or not)
+        let mut s = Settings::from_bytes(b"{\"start_with_windows\": false}");
+        assert!(!s.start_with_windows && !s.start_default_applied);
+        assert!(s.apply_start_default());
+        assert!(s.start_with_windows);
+        // the user turns it off: the next starts leave it off
+        s.start_with_windows = false;
+        let mut s = Settings::from_bytes(&s.to_bytes());
+        assert!(!s.apply_start_default());
+        assert!(!s.start_with_windows);
     }
 
     #[test]

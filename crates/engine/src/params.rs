@@ -148,6 +148,31 @@ pub struct Params {
     /// Its log-likelihood ratio over the typed word, and its lead over the next neighbour.
     pub rw_margin: f32,
     pub rw_lead: f32,
+
+    // --- two words together: a space one letter off, a / à (pair.rs) ---
+    pub pairs: bool,
+    /// Gain needed when both typed words exist.
+    pub ps_known: f32,
+    /// ... when the engine can fix the unknown ones alone: new pair seen in the corpora, or not.
+    pub ps_fixable: f32,
+    pub ps_fixable_unseen: f32,
+    /// ... when it cannot (the typed pair then scores very low: `ps_unknown`).
+    pub ps_lost: f32,
+    pub ps_lost_unseen: f32,
+    /// ... and this much more for an unseen pair with a rare word (under 2 per million).
+    pub ps_rare: f32,
+    /// Gain needed over the same pair with its unknown word respelled by one letter; with both
+    /// words respelled.
+    pub ps_respell: f32,
+    pub ps_respell_both: f32,
+    /// a -> à: evidence needed from the word after alone, and from the word before.
+    pub ag_right: f32,
+    pub ag_left: f32,
+    /// A typed word unknown to the dictionary: what the engine makes of it alone costs this much
+    /// (a typo, or only its accents), or the word counts as this ln P.
+    pub ps_cost_typo: f32,
+    pub ps_cost_accent: f32,
+    pub ps_unknown: f32,
     pub cost_insert: f32,
     pub cost_insert_adjacent: f32,
     pub cost_insert_double: f32,
@@ -351,6 +376,21 @@ impl Default for Params {
             rw_min_pair: 3.0,
             rw_margin: 4.0,
             rw_lead: 1.0,
+
+            pairs: true,
+            ps_known: 10.0,
+            ps_fixable: -4.0,
+            ps_fixable_unseen: 0.0,
+            ps_lost: -16.0,
+            ps_lost_unseen: -14.0,
+            ps_rare: 3.0,
+            ps_respell: 2.0,
+            ps_respell_both: -6.0,
+            ag_right: 4.2,
+            ag_left: 3.4,
+            ps_cost_typo: 0.0,
+            ps_cost_accent: 0.0,
+            ps_unknown: 0.0,
             cost_insert: 2.2,
             cost_insert_adjacent: 1.2,
             cost_insert_double: 1.0,

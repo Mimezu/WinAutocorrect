@@ -133,6 +133,10 @@ pub enum Reason {
     Infinitive,
     /// a known word one slip from the word both its neighbours want (thee food -> the)
     RealWord,
+    /// the space hit one letter early or late (un epomme -> une pomme, unep omme)
+    SpaceShift,
+    /// a / à in French (c'est a voir -> à voir, il à mangé -> a mangé)
+    AGrave,
 }
 
 /// The engine's answer at a word boundary.

@@ -77,6 +77,12 @@ Proven in M0 (`spikes/keys`), the numbers and rules kept (SPEC §4.2, §4.3, M0-
    corrected is kept too (`Held::shown` is the correction): the next word may switch it to
    another correction (`ofr` -> `of`, then `for` once `kids` is typed), never back to what was
    typed.
+5c. **Two words together** (2026-12-15, `typing.rs` `pair`, `correct_pair`): while the word before
+   is held, each letter first asks `decide_pair` (ENGINE.md §3.6: `un epomme`, `c'est a voir`).
+   The boundary then sends one `Action::Correct` over both words, so a chat line sent with Enter
+   is corrected too. `typed` is what the user typed even if the first word was corrected alone
+   meanwhile (`unep` shown as `une`); one Backspace brings back both words. An undone or retyped
+   pair stays as typed and neither half is learned as a word.
 6b. **A space before punctuation** (2026-12-07, `typing.rs` `space_before_punctuation`): a space
    the user typed between a word and `.` or `,` goes (`word ?` -> `word?`), and before `? ! : ;`
    too unless the text is French (P(fr) > 0.5 keeps French typography's space). The mark already
@@ -149,7 +155,9 @@ Until a layout's table is learned, an accented letter after a dead key counts as
   to enable), chat apps (Discord, Slack, Teams, Telegram…) as `FieldKind::Chat` (Enter sends: the
   model empties after Enter).
 - **Autostart**: `HKCU\...\Run\WinAutocorrect = "<exe>" --tray`, rewritten at each start while the
-  switch is on.
+  switch is on. On by default since 2026-12-15; a settings file from before gets it turned on
+  once (`start_default_applied`), then the switch is the user's. A copy run with
+  `WINAUTOCORRECT_DATA` never touches the key.
 - **Single instance**: a named mutex; `--quit`, `--toggle`, `--settings` and a second plain start
   reach the running one's tray window.
 - **Health**: the hook times itself (`stats.rs`). If more than 1 % of callbacks in every busy
@@ -323,7 +331,10 @@ renders `icon.rs` into an `.ico` and embeds it as the exe icon (embed-resource).
 
 The window lives on its own `ui` thread, started at the first open. winit allows one event
 loop per process, so the thread builds it once (`with_any_thread`) and runs it with
-`run_app_on_demand` per open; when the window closes the loop exits and the thread parks on
+`run_app_on_demand` per open. Each open has its own egui context: egui hands its font texture
+(everything is drawn from it) to the painter once per context, so a context kept for the second
+window left it empty (0.1 to 0.3.3, fixed 2026-12-15). A lost GPU device (driver reset) gets a
+new device and context under the same window (`new_device`). When the window closes the loop exits and the thread parks on
 its channel. Closing hides the window first, then lets the loop turn once more before it exits:
 winit destroys a dropped window through a message it posts to itself, and a loop that exits at
 once leaves the window on screen unanswered (Windows then reports the app as not responding and

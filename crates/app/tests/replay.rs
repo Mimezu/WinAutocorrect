@@ -269,3 +269,92 @@ fn long_session_before_cap_preserves_recent_context() {
     assert!(s.text().ends_with(&s.machine.text()));
     assert_eq!(s.undos, 1);
 }
+
+/// One line typed in a fresh session (nothing learned from the others).
+fn typed(line: &str) -> Option<String> {
+    let mut s = Sim::new(engine()?, FieldKind::Text);
+    s.type_str(line);
+    assert_eq!(s.text(), s.machine.text(), "the model follows the field");
+    Some(s.text())
+}
+
+#[test]
+fn a_space_one_letter_early_or_late_goes_back_to_its_place() {
+    for (from, to) in [
+        ("Il a mangé un epomme ", "Il a mangé une pomme "),
+        ("Il a mangé unep omme.", "Il a mangé une pomme."),
+        ("Nou savons mangé ", "Nous avons mangé "),
+        ("Je vais dan sla maison ", "Je vais dans la maison "),
+        ("She saw th ecat ", "She saw the cat "),
+        ("We are i nthe house ", "We are in the house "),
+        ("We went tot he store ", "We went to the store "),
+        ("It is one o fthe best ", "It is one of the best "),
+        ("I want tob e there ", "I want to be there "),
+    ] {
+        let Some(got) = typed(from) else { return };
+        assert_eq!(got, to, "{from}");
+    }
+}
+
+#[test]
+fn an_ordinary_typo_is_not_taken_for_a_moved_space() {
+    // (each could be read as a moved space: "of rit", "year mold", "he sat", "when tout")
+    for (line, never) in [("nothing to show ofr it ", "rit"), ("a 2 yearm old dog ", "mold"), ("But hes at a different stage ", "sat"), ("I whent out and told them ", "tout"), ("The only thing I have abou this ", "his "), ("Tu as bu ta bière ", "but")] {
+        let Some(got) = typed(line) else { return };
+        assert!(!got.contains(&format!(" {never}")), "{line} -> {got}");
+    }
+}
+
+#[test]
+fn a_and_a_grave_are_told_apart_in_french() {
+    for (from, to) in [
+        ("C'est a voir ", "C'est à voir "),
+        ("Il à mangé une pomme ", "Il a mangé une pomme "),
+        ("Je pense a toi ", "Je pense à toi "),
+        ("Elle à une voiture ", "Elle a une voiture "),
+        ("J'ai mal a la tête ", "J'ai mal à la tête "),
+        ("Il commence a pleuvoir.", "Il commence à pleuvoir."),
+    ] {
+        let Some(got) = typed(from) else { return };
+        assert_eq!(got, to, "{from}");
+    }
+    for line in ["Il a faim ", "Quel âge a ton frère ", "Il y a un chat ", "Ce que tu fais a du sens ", "La Chine a Taïwan ", "It is a pleasure ", "He led a double life ", "Il nous a dit ", "Elle pense à lui ", "Il reste à la maison "] {
+        let Some(got) = typed(line) else { return };
+        assert_eq!(got, line);
+    }
+}
+
+#[test]
+fn one_backspace_undoes_both_words_and_the_pair_then_stays() {
+    let mut s = sim!();
+    s.type_str("Il mange un epomme ");
+    assert_eq!(s.text(), "Il mange une pomme ");
+    s.type_str("\u{8}");
+    assert_eq!(s.text(), "Il mange un epomme ", "both words as typed");
+    s.type_str("verte. Il mange un epomme ");
+    assert!(s.text().ends_with("un epomme "), "undone once: left alone for the session: {}", s.text());
+    // neither half became a word of the user's
+    assert!(!s.engine.personal().is_user_or_learned_word("epomme"));
+    assert!(!s.engine.personal().in_session_lexicon("un epomme"));
+}
+
+#[test]
+fn the_halves_of_a_repeated_slip_are_not_learned_as_words() {
+    let mut s = sim!();
+    for _ in 0..8 {
+        s.type_str("We saw th ecat again. ");
+    }
+    assert_eq!(s.text().matches("We saw the cat again.").count(), 8, "{}", s.text());
+    assert!(!s.engine.personal().is_user_or_learned_word("th"));
+}
+
+#[test]
+fn the_same_pair_typed_again_at_the_same_spot_stays() {
+    let mut s = sim!();
+    s.type_str("Il mange un epomme ");
+    s.type_str(&"\u{8}".repeat("un epomme ".len() + 1));
+    let base = s.text();
+    s.type_str(" un epomme ");
+    assert!(base.starts_with("Il mange"), "{base}");
+    assert!(s.text().ends_with("un epomme "), "{}", s.text());
+}

@@ -23,7 +23,8 @@ struct Tex {
 pub struct Gfx {
     device: ID3D11Device,
     ctx: ID3D11DeviceContext,
-    swap: IDXGISwapChain1,
+    /// None once released (the device was lost).
+    swap: Option<IDXGISwapChain1>,
     rtv: Option<ID3D11RenderTargetView>,
     pub width: u32,
     pub height: u32,
@@ -90,7 +91,7 @@ impl Gfx {
             let mut g = Gfx {
                 device,
                 ctx,
-                swap,
+                swap: Some(swap),
                 rtv: None,
                 width,
                 height,
@@ -112,7 +113,8 @@ impl Gfx {
 
     fn make_rtv(&mut self) -> windows::core::Result<()> {
         unsafe {
-            let back: ID3D11Texture2D = self.swap.GetBuffer(0)?;
+            let Some(swap) = &self.swap else { return Ok(()) };
+            let back: ID3D11Texture2D = swap.GetBuffer(0)?;
             let mut rtv = None;
             self.device.CreateRenderTargetView(&back, None, Some(&mut rtv))?;
             self.rtv = rtv;
@@ -127,7 +129,9 @@ impl Gfx {
         self.rtv = None;
         unsafe {
             self.ctx.OMSetRenderTargets(None, None);
-            let _ = self.swap.ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG(0));
+            if let Some(swap) = &self.swap {
+                let _ = swap.ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, DXGI_SWAP_CHAIN_FLAG(0));
+            }
         }
         self.width = w;
         self.height = h;
@@ -175,11 +179,23 @@ impl Gfx {
         b
     }
 
-    /// Draw and present. `wait`: false while the window is being moved or sized; then a frame
+    /// Let go of the window, so another swap chain can be made for it.
+    pub fn release_swap(&mut self) {
+        self.rtv = None;
+        self.swap = None;
+        unsafe {
+            self.ctx.OMSetRenderTargets(None, None);
+            self.ctx.ClearState();
+            self.ctx.Flush();
+        }
+    }
+
+    /// Draw and present; false when the GPU device is gone (the caller makes a new `Gfx`). `wait`: false while the window is being moved or sized; then a frame
     /// the swap chain can't take at once is dropped instead of blocking (the move loop runs on
     /// this thread: a blocking Present held each step of the drag for two frames).
-    pub fn paint(&mut self, prims: &[egui::ClippedPrimitive], ppp: f32, clear: [f32; 4], wait: bool) {
-        let Some(rtv) = self.rtv.clone() else { return };
+    pub fn paint(&mut self, prims: &[egui::ClippedPrimitive], ppp: f32, clear: [f32; 4], wait: bool) -> bool {
+        let alive = |d: &ID3D11Device| unsafe { d.GetDeviceRemovedReason() }.is_ok();
+        let (Some(rtv), Some(swap)) = (self.rtv.clone(), self.swap.clone()) else { return self.swap.is_some() && alive(&self.device) };
         let (mut vn, mut inn) = (0usize, 0usize);
         for p in prims {
             if let egui::epaint::Primitive::Mesh(m) = &p.primitive {
@@ -197,12 +213,12 @@ impl Gfx {
             let c = (ibytes * 3 / 2).max(1 << 16);
             self.ib = self.buffer(c, D3D11_BIND_INDEX_BUFFER).map(|b| (b, c));
         }
-        let (Some(vb), Some(ib)) = (self.vb.as_ref().map(|b| b.0.clone()), self.ib.as_ref().map(|b| b.0.clone())) else { return };
+        let (Some(vb), Some(ib)) = (self.vb.as_ref().map(|b| b.0.clone()), self.ib.as_ref().map(|b| b.0.clone())) else { return alive(&self.device) };
         unsafe {
             let mut mv = D3D11_MAPPED_SUBRESOURCE::default();
             let mut mi = D3D11_MAPPED_SUBRESOURCE::default();
             if self.ctx.Map(&vb, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mv)).is_err() || self.ctx.Map(&ib, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut mi)).is_err() {
-                return;
+                return alive(&self.device);
             }
             let mut vo = mv.pData as *mut u8;
             let mut io = mi.pData as *mut u32;
@@ -253,7 +269,8 @@ impl Gfx {
                 vbase += m.vertices.len() as i32;
                 ibase += m.indices.len() as u32;
             }
-            let _ = self.swap.Present(1, if wait { DXGI_PRESENT(0) } else { DXGI_PRESENT_DO_NOT_WAIT });
+            let hr = swap.Present(1, if wait { DXGI_PRESENT(0) } else { DXGI_PRESENT_DO_NOT_WAIT });
+            !matches!(hr, DXGI_ERROR_DEVICE_REMOVED | DXGI_ERROR_DEVICE_RESET)
         }
     }
 }

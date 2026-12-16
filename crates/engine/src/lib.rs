@@ -23,6 +23,7 @@ pub mod lang;
 pub mod lexicon;
 pub mod lid;
 pub mod lm;
+pub mod pair;
 pub mod params;
 pub mod chat;
 pub mod participle;
@@ -100,6 +101,33 @@ pub struct Trace {
     pub signals: Option<correct::Signals>,
     /// (candidate text, distance, gain, source)
     pub candidates: Vec<(String, u8, f32, Src)>,
+}
+
+/// One way to read a pair of words with its space moved (`pair.rs`), and what speaks for it.
+#[derive(Clone, Debug)]
+pub struct ShiftReading {
+    pub shift: pair::Shift,
+    pub first: String,
+    pub second: String,
+    /// ln P of the new pair after the word before.
+    pub new: f32,
+    /// ln P of the pair as typed, unknown words read as the engine would fix them.
+    pub old: f32,
+    /// ln P of the best pair with the space left where it is and every unknown word respelled by
+    /// one letter (`ofr it` is "for it" before it is "of rit").
+    pub respelled: f32,
+    /// Typed words the dictionary does not know, and how many of them the engine can fix alone.
+    pub unknown: u8,
+    pub fixable: u8,
+    /// Times the corpora saw the new pair, and the pair as typed.
+    pub seen_new: u32,
+    pub seen_old: u32,
+    /// Frequency per million of the rarest new word.
+    pub rarest: f32,
+    /// A new word got its accents back (`un eecole` -> une école).
+    pub accents: bool,
+    /// Where the pair starts: a sentence, for its capital.
+    pub sentence_start: bool,
 }
 
 impl Engine {
@@ -346,6 +374,360 @@ impl Engine {
         // a `-ez` form is rarer than its infinitive when it is a verb (`aller chez`: `cher`)
         let ratio = if lower_str.ends_with("ez") { 1.0 } else { participle::INFINITIVE_RATIO };
         (cand_f >= ratio * fr_f(lower_str).unwrap_or(0.0)).then_some(cand)
+    }
+
+    /// ln P of the best reading of `a b` whose unknown words are one letter from a real one;
+    /// `real`: both exist, and one of them is (`quel es` is "quel est").
+    fn respelled(&self, a: &str, b: &str, prev: Option<u32>, p_fr: f32, real: bool) -> f32 {
+        let words = |w: &str| -> smallvec::SmallVec<[pair::Unit; 16]> {
+            let own = pair::unit(&self.data, w);
+            if let Some(u) = own
+                && !real
+            {
+                return smallvec::smallvec![u];
+            }
+            let mut near: smallvec::SmallVec<[pair::Unit; 16]> = smallvec::SmallVec::new();
+            if let Some(at) = w.find('\'')
+                && lang::elided_tail(w).is_none()
+            {
+                // (`ss'est`: the elision itself has a letter too many)
+                for (i, c) in w[..at].char_indices() {
+                    near.extend(pair::unit(&self.data, &format!("{}{}", &w[..i], &w[i + c.len_utf8()..])));
+                }
+            }
+            if w.chars().count() == 1 {
+                // (`e ton`: le ton, te, et, ... before "et on")
+                for c in ('a'..='z').chain(['é', 'è', 'à', 'ù']) {
+                    near.extend([format!("{c}{w}"), format!("{w}{c}")].iter().filter_map(|t| self.data.lexicon.lookup_str(t)).filter(|&id| correct::fpm_any(&self.data, id) >= 50.0).map(|id| pair::Unit { first: id, last: id }));
+                }
+            }
+            let tail = lang::elided_tail(w).unwrap_or(w);
+            let head = self.data.lexicon.lookup_str(&w[..w.len() - tail.len()]);
+            let lc: Vec<char> = tail.chars().collect();
+            let mut hits = smallvec::SmallVec::new();
+            self.data.symspell.candidates(&self.data.lexicon, &lc, 1, &mut hits);
+            hits.sort_by(|x, y| correct::fpm_any(&self.data, y.0).total_cmp(&correct::fpm_any(&self.data, x.0)));
+            near.extend(own);
+            near.extend(hits.iter().take(24).map(|h| pair::Unit { first: head.unwrap_or(h.0), last: h.0 }));
+            near
+        };
+        let (xs, ys) = (words(a), words(b));
+        let (xa, yb) = (pair::unit(&self.data, a), pair::unit(&self.data, b));
+        let mut best = f32::NEG_INFINITY;
+        for x in &xs {
+            let px = pair::unit_logp(&self.data, &self.params, *x, prev, p_fr);
+            for y in &ys {
+                if real && xa != Some(*x) && yb != Some(*y) {
+                    continue;
+                }
+                best = best.max(px + pair::unit_logp(&self.data, &self.params, *y, Some(x.last), p_fr));
+            }
+        }
+        best
+    }
+
+    /// Decide two words together (`pair.rs`): `first`, the space, and `ctx.typed`, both as typed;
+    /// `ctx.before` is the text before `first`. A replacement covers both words.
+    pub fn decide_pair(&self, ctx: &Context, first: &str) -> Decision {
+        if !self.params.pairs || first.is_empty() || ctx.typed.is_empty() || gates::field_gate(ctx.field).is_some() {
+            return Decision::Leave;
+        }
+        // (`first` must be a whole word: not the tail of a path, a mention, an address)
+        if ctx.before.chars().next_back().is_some_and(|c| !c.is_whitespace() && !matches!(c, '(' | '"' | '«' | '“' | '…')) {
+            return Decision::Leave;
+        }
+        let d = self.grave_pair(ctx, first);
+        if d.is_replace() { d } else { self.shift_pair(ctx, first) }
+    }
+
+    /// The user's own word, or one they keep typing: no pair takes it apart.
+    fn is_theirs(&self, lower: &str, ctx: &Context) -> bool {
+        self.personal.is_user_or_learned_word(lower)
+            || self.personal.in_session_lexicon(lower)
+            || self.personal.rule(lower).is_some()
+            || ctx.app.is_some_and(|a| self.personal.in_app_lexicon(lower, a, &self.params))
+            || (self.data.lexicon.lookup_str(lower).is_none() && self.personal.session_sightings(lower) >= 2)
+    }
+
+    fn shift_pair(&self, ctx: &Context, first: &str) -> Decision {
+        let p = &self.params;
+        let low = |w: &str| -> String { w.chars().map(|c| if c == '’' { '\'' } else { lower(c) }).collect() };
+        let best = self.shift_readings(ctx, first).into_iter().filter(|r| self.shift_holds(r, first, ctx.typed)).max_by(|a, b| (a.new - a.old).total_cmp(&(b.new - b.old)));
+        let Some(r) = best else { return Decision::Leave };
+        // (a name the dictionary knows, typed with its capital, stays whole: `Tom e`, `Dan set`)
+        let named = |w: &str| {
+            w.chars().count() > 1
+                && w.chars().next().is_some_and(char::is_uppercase)
+                && (self.data.lexicon.lookup_str(&low(w)).is_some_and(|id| self.data.lexicon.flags(id) & FLAG_CASED != 0)
+                    || matches!(self.decide(&Context { before: "with ", typed: &low(w), after: "", stats: None, ..*ctx }), Decision::Replace { kind: Kind::Caps, .. }))
+        };
+        if named(first) || named(ctx.typed) {
+            return Decision::Leave;
+        }
+        let (a, b) = (low(first), low(ctx.typed));
+        if self.is_theirs(&a, ctx) || self.is_theirs(&b, ctx) || self.personal.pair_suppressed(&format!("{a} {b}"), &format!("{} {}", low(&r.first), low(&r.second)), p) {
+            return Decision::Leave;
+        }
+        // the capitals the new words are due (a sentence start, I, a proper name)
+        let cased = |before: &str, w: &str| match self.decide(&Context { before, typed: w, after: "", stats: None, ..*ctx }) {
+            Decision::Replace { text, kind: Kind::Caps, .. } => text,
+            _ => w.to_string(),
+        };
+        // (an acronym is no half of a slip: `I'm nol an` is not "no LAN")
+        let acronym = |w: &str, c: &str| c.chars().filter(|c| c.is_uppercase()).count() > 1 && !w.chars().any(char::is_uppercase);
+        let x = cased(ctx.before, &r.first);
+        let y = cased(&format!("{}{x} ", ctx.before), &r.second);
+        if acronym(&r.first, &x) || acronym(&r.second, &y) {
+            return Decision::Leave;
+        }
+        Decision::Replace { text: format!("{x} {y}"), kind: Kind::Typo, confidence: 0.9, reason: Reason::SpaceShift }
+    }
+
+    /// Whether a reading is sure enough. Tuned on 355,000 French and 200,000 English sentences
+    /// typed as they are (nothing may change) and with their spaces moved (`slip-bench`).
+    fn shift_holds(&self, r: &ShiftReading, a: &str, b: &str) -> bool {
+        let p = &self.params;
+        let gain = r.new - r.old;
+        let upper = |w: &str| w.chars().next().is_some_and(char::is_uppercase);
+        // (a capital inside a sentence is a name, unless the new pair is a common one)
+        let name = (upper(a) && !r.sentence_start && a != "I") || (upper(b) && b.chars().any(char::is_lowercase));
+        let opening = upper(a) && r.sentence_start;
+        // (a word one letter from the one that fits is an ordinary typo first; two unknown words
+        // side by side are rarely two typos)
+        if r.new - r.respelled < if r.unknown < 2 { p.ps_respell } else { p.ps_respell_both } {
+            return false;
+        }
+        if r.unknown == 0 {
+            // two real words: the new pair must be attested, the typed one never seen
+            let common = r.seen_new >= 1000 && r.seen_old <= r.seen_new / 1000;
+            let need = if common { p.ps_known - 2.0 } else if opening { p.ps_known + 2.0 } else { p.ps_known };
+            return !name && r.seen_new >= 3 && gain >= need && (r.seen_old == 0 || common || gain >= p.ps_known + 2.0);
+        }
+        let all_fixable = r.fixable == r.unknown;
+        if name {
+            return r.seen_new >= 20 && gain >= if all_fixable { 0.0 } else { -14.0 };
+        }
+        let (seen, unseen) = if all_fixable { (p.ps_fixable, p.ps_fixable_unseen) } else { (p.ps_lost, p.ps_lost_unseen) };
+        if r.seen_new >= if opening && !all_fixable { 20 } else { 1 } && r.rarest >= 2.0 {
+            return gain >= seen;
+        }
+        let rare = if r.rarest < 2.0 { p.ps_rare } else { 0.0 };
+        gain >= unseen + rare + if opening { 6.0 } else { 0.0 } && r.rarest >= 0.05
+    }
+
+    /// `a` / `à` in French, from the words on both sides.
+    fn grave_pair(&self, ctx: &Context, first: &str) -> Decision {
+        let p = &self.params;
+        let to_grave = match first {
+            "a" => true,
+            "à" => false,
+            _ => return Decision::Leave,
+        };
+        if !ctx.typed.chars().next().is_some_and(char::is_alphabetic) || ctx.before.trim().is_empty() {
+            return Decision::Leave;
+        }
+        // the clause so far, its words in lower case
+        let clause: smallvec::SmallVec<[String; 16]> =
+            ctx.before.rsplit(['.', '!', '?', ';', ':', ',', '\n', '…', '«', '"', '(']).next().unwrap_or("").split_whitespace().map(|w| w.chars().map(|c| if c == '’' { '\'' } else { lower(c) }).collect()).collect();
+        let word = |back: usize| clause.len().checked_sub(back).and_then(|i| clause.get(i)).map_or("", |w| w.as_str());
+        let last = word(1);
+        // (il, on, y, a sentence's elle: a subject and its verb, never the preposition)
+        let subject = matches!(last, "il" | "on" | "y" | "qu'il" | "qu'on" | "s'il" | "lorsqu'il" | "puisqu'il") || (last == "elle" && clause.len() == 1);
+        // the second word as the engine corrects it: `c'est a vior`, `il à mange`
+        let now = if to_grave || !subject { first } else { "a" };
+        let own = self.decide(&Context { before: &format!("{}{now} ", ctx.before), ..*ctx });
+        let (next, kind, confidence) = match &own {
+            Decision::Replace { text, kind, confidence, .. } if !text.contains(' ') => (text.as_str(), *kind, *confidence),
+            Decision::Replace { .. } => return Decision::Leave,
+            Decision::Leave => (ctx.typed, Kind::Accent, 0.9),
+        };
+        let mut next = next.to_string();
+        let Some((e, fr_before, p_fr)) = self.a_grave(&Context { typed: &next, ..*ctx }) else { return Decision::Leave };
+        let odds = e.left + e.right;
+        let holds = if to_grave {
+            // `quel âge a madame`, `combien de pièces a leur maison`: a verb and its subject
+            let asks = clause.iter().any(|w| matches!(w.as_str(), "quel" | "quelle" | "quels" | "quelles" | "combien") || w.ends_with("'combien"));
+            // `ce que tu fais a du sens`: the verb of the clause around
+            let relative = clause.iter().any(|w| matches!(w.as_str(), "que" | "dont" | "où" | "comment" | "qui") || w.starts_with("qu'"));
+            let after = e.right >= p.ag_right && e.left > -2.5 && e.seen_right >= 20 && !asks;
+            let before = e.seen_left >= 30 && !asks && !relative && ((e.left >= p.ag_left && e.right >= 2.0) || (e.left >= p.ag_left + 1.2 && e.right > -0.5));
+            // `je pense a toi`: a pronoun has its verb already, so `a` is no second one
+            let verb = matches!(word(2), "je" | "tu" | "il" | "ils" | "on") || last.starts_with("j'") || (clause.len() == 2 && matches!(word(2), "nous" | "vous" | "elle" | "elles"));
+            let second_verb = verb && !asks && !relative && e.left >= 1.0 && e.right >= 0.5 && e.seen_right >= 20;
+            let fixed = last == "tout" && next == "fait";
+            // (what a subject may well have: `la Chine a Taïwan`, `elle aussi a ses raisons`)
+            let name = e.left < 2.0 && (ctx.typed.chars().next().is_some_and(char::is_uppercase) || matches!(next.as_str(), "son" | "sa" | "ses" | "leur" | "leurs"));
+            p_fr >= 0.6 && fr_before >= 0.4 && !subject && (fixed || second_verb || !name && (after || before))
+        } else {
+            let participle = next.ends_with('é') || matches!(next.as_str(), "eu" | "fait" | "dit" | "mis" | "pris" | "pu" | "su" | "dû" | "vu" | "voulu" | "besoin");
+            let both = e.seen_right >= 20 && ((e.right <= -2.0 && e.left <= -1.0 && odds <= -4.5) || (participle && e.right <= -4.0 && e.left <= 1.0 && odds <= -4.0)) && (participle || next != "pas");
+            // (the accent itself was typed: French, whatever little text there is)
+            p_fr >= 0.3 && (both || (subject && e.right <= 1.2 && e.seen_right >= 100))
+        };
+        if !holds {
+            return Decision::Leave;
+        }
+        let other = if to_grave { "à" } else { "a" };
+        if to_grave {
+            // (judged with what `a` makes of the next word, written with what `à` does:
+            // `a s'échapper` is a participle's place, `à s'échapper` is not)
+            next = match self.decide(&Context { before: &format!("{}à ", ctx.before), ..*ctx }) {
+                Decision::Replace { text, .. } => text,
+                Decision::Leave => ctx.typed.to_string(),
+            };
+        }
+        let low = |w: &str| -> String { w.chars().map(lower).collect() };
+        let (was, new) = (format!("{first} {}", ctx.typed), format!("{other} {next}"));
+        if self.personal.pair_suppressed(&low(&was), &low(&new), p) {
+            return Decision::Leave;
+        }
+        Decision::Replace { text: new, kind: if kind == Kind::Caps { Kind::Accent } else { kind }, confidence, reason: Reason::AGrave }
+    }
+
+    /// What speaks for `à` or `a` before `ctx.typed` (the word after it), `ctx.before` being the
+    /// text before the `a`; with P(French) of that text, without and with the word after.
+    pub fn a_grave(&self, ctx: &Context) -> Option<(pair::AGrave, f32, f32)> {
+        let p = &self.params;
+        let prior = ctx.p_fr_prior.unwrap_or(match ctx.layout {
+            Layout::Azerty => p.lang_prior_azerty,
+            _ => p.lang_prior_us,
+        });
+        let bf = lang::analyse(ctx.before, &self.data.lexicon, p, prior, &self.abbreviations);
+        if bf.in_code || bf.in_quote {
+            return None;
+        }
+        let low: String = ctx.typed.chars().map(|c| if c == '’' { '\'' } else { lower(c) }).collect();
+        let next = pair::unit(&self.data, low.split('-').next().unwrap_or(""));
+        let ev = pair::a_grave(&self.data, bf.prev1_id, next.map(|u| u.first))?;
+        let p_fr = lang::analyse(&format!("{}{} ", ctx.before, ctx.typed), &self.data.lexicon, p, prior, &self.abbreviations).p_fr;
+        Some((ev, bf.p_fr, p_fr))
+    }
+
+    /// Every reading of `first` + `ctx.typed` with the space moved one letter, when all its words
+    /// exist. `ctx.before` is the text before `first`.
+    pub fn shift_readings(&self, ctx: &Context, first: &str) -> smallvec::SmallVec<[ShiftReading; 2]> {
+        let mut out = smallvec::SmallVec::new();
+        let p = &self.params;
+        // (letters, with an apostrophe inside at most: `'em` and `dogs'` are not slips)
+        let mark = |c: char| matches!(c, '\'' | '’');
+        let plain = |w: &str| w.chars().all(|c| c.is_alphabetic() || mark(c)) && !w.starts_with(mark) && !w.ends_with(mark);
+        let caps = |w: &str| w.chars().count() > 1 && !w.chars().any(char::is_lowercase);
+        if caps(first) != caps(ctx.typed) && (caps(first) || caps(ctx.typed)) && first.chars().count() > 1 && ctx.typed.chars().count() > 1 {
+            return out;
+        }
+        let (a, b): (Vec<char>, Vec<char>) = (first.chars().collect(), ctx.typed.chars().collect());
+        if a.is_empty() || b.is_empty() || a.len() + b.len() < 3 || a.len().max(b.len()) >= MAX_WORD || !plain(first) || !plain(ctx.typed) {
+            return out;
+        }
+        let low = |w: &[char]| -> String { w.iter().map(|&c| if c == '’' { '\'' } else { lower(c) }).collect() };
+        let mut before: Option<(lang::Before, f32)> = None;
+        for (shift, x, y) in pair::shifts(&a, &b) {
+            // (the capitals must still look like someone's typing: `a Nguyen` is not `aN guyen`)
+            let shape_ok = |w: &[char]| w.len() == 1 || w[1..].iter().all(|c| !c.is_uppercase()) || w.iter().all(|c| !c.is_lowercase());
+            if !shape_ok(&x) || !shape_ok(&y) {
+                continue;
+            }
+            let (xl, yl) = (low(&x), low(&y));
+            let mut accents = false;
+            let mut known = |w: &str, cs: &[char]| -> Option<(String, pair::Unit)> {
+                if let Some(u) = pair::unit(&self.data, w) {
+                    return Some((cs.iter().collect(), u));
+                }
+                // (`eecole`: the one word these letters can be once accented)
+                let lc: Vec<char> = w.chars().collect();
+                let mut ids: smallvec::SmallVec<[u32; 8]> = smallvec::SmallVec::new();
+                if lc.len() < 3 || lc.contains(&'\'') {
+                    return None;
+                }
+                self.data.accent.candidates(&self.data.lexicon, &lc, &mut ids);
+                let id = ids.iter().copied().max_by(|&i, &j| correct::fpm_any(&self.data, i).total_cmp(&correct::fpm_any(&self.data, j)))?;
+                accents = true;
+                let form: Vec<char> = self.data.lexicon.form(id).chars().collect();
+                let text = if cs[0].is_uppercase() { caps::capitalise(&form) } else { form.iter().collect() };
+                Some((text, pair::Unit { first: id, last: id }))
+            };
+            let (Some((xt, xu)), Some((yt, yu))) = (known(&xl, &x), known(&yl, &y)) else { continue };
+            let (bf, old_fr) = before.get_or_insert_with(|| {
+                let prior = ctx.p_fr_prior.unwrap_or(match ctx.layout {
+                    Layout::Azerty => p.lang_prior_azerty,
+                    _ => p.lang_prior_us,
+                });
+                let bf = lang::analyse(ctx.before, &self.data.lexicon, p, prior, &self.abbreviations);
+                let typed = format!("{}{} {} ", ctx.before, first, ctx.typed);
+                let fr = lang::analyse(&typed, &self.data.lexicon, p, prior, &self.abbreviations).p_fr;
+                (bf, fr)
+            });
+            if bf.in_code || bf.in_quote {
+                return out;
+            }
+            let prior = ctx.p_fr_prior.unwrap_or(match ctx.layout {
+                Layout::Azerty => p.lang_prior_azerty,
+                _ => p.lang_prior_us,
+            });
+            let new_fr = lang::analyse(&format!("{}{xt} {yt} ", ctx.before), &self.data.lexicon, p, prior, &self.abbreviations).p_fr;
+            let new = pair::unit_logp(&self.data, p, xu, bf.prev1_id, new_fr) + pair::unit_logp(&self.data, p, yu, Some(xu.last), new_fr);
+            // as typed: each word known, or what the engine makes of it alone, or nothing at all
+            let (mut unknown, mut fixable, mut old) = (0u8, 0u8, 0.0f32);
+            let mut read = |w: &[char], before_w: &str, prev: Option<u32>| -> Option<pair::Unit> {
+                let l = low(w);
+                let u = match pair::unit(&self.data, &l) {
+                    Some(u) => Some(u),
+                    None => {
+                        unknown += 1;
+                        let text: String = w.iter().collect();
+                        let fix = self.decide(&Context { before: before_w, typed: &text, after: "", ..*ctx });
+                        let u = match &fix {
+                            Decision::Replace { text, kind, .. } if *kind != Kind::Caps => {
+                                old -= if *kind == Kind::Accent { p.ps_cost_accent } else { p.ps_cost_typo };
+                                let t: Vec<char> = text.chars().collect();
+                                // (a word split in two counts by its first half)
+                                let t = low(&t);
+                                pair::unit(&self.data, t.split(' ').next().unwrap_or(""))
+                            }
+                            _ => None,
+                        };
+                        fixable += u.is_some() as u8;
+                        u
+                    }
+                };
+                old += match u {
+                    Some(u) => pair::unit_logp(&self.data, p, u, prev, *old_fr),
+                    None => p.ps_unknown,
+                };
+                u
+            };
+            let ua = read(&a, ctx.before, bf.prev1_id);
+            let ub = read(&b, &format!("{}{} ", ctx.before, first), ua.map(|u| u.last));
+            let (al, bl) = (low(&a), low(&b));
+            let respelled = self.respelled(&al, &bl, bf.prev1_id, *old_fr, unknown == 0);
+            // (two real words are judged in the language of the text as typed: `tu as bu ta`
+            // reads "but a" only in English)
+            let new = if unknown == 0 { new.min(pair::unit_logp(&self.data, p, xu, bf.prev1_id, *old_fr) + pair::unit_logp(&self.data, p, yu, Some(xu.last), *old_fr)) } else { new };
+            out.push(ShiftReading {
+                shift,
+                // (two real words: seen in the language of the text, not in the other one)
+                seen_new: match *old_fr {
+                    f if unknown == 0 && f > 0.6 => self.data.lm_fr.bigram_count(xu.last, yu.first),
+                    f if unknown == 0 && f < 0.4 => self.data.lm_en.bigram_count(xu.last, yu.first),
+                    _ => pair::seen(&self.data, xu, yu),
+                },
+                seen_old: match (ua, ub) {
+                    (Some(x), Some(y)) => pair::seen(&self.data, x, y),
+                    _ => 0,
+                },
+                rarest: pair::rarest_fpm(&self.data, xu).min(pair::rarest_fpm(&self.data, yu)),
+                first: xt,
+                second: yt,
+                new,
+                old,
+                respelled,
+                unknown,
+                fixable,
+                accents,
+                sentence_start: bf.sentence_start,
+            });
+        }
+        out
     }
 
     /// Decide at a word boundary.

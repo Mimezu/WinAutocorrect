@@ -181,6 +181,11 @@ impl Filter {
 /// Who answers "would this word change?" (the engine, or a table in tests).
 pub trait Decider {
     fn decide(&self, ctx: &Context) -> Decision;
+    /// "Would the word before and this one change together?" (`un epomme`, `c'est a voir`):
+    /// `first`, the space and `ctx.typed`, both as typed; `ctx.before` ends before `first`.
+    fn decide_pair(&self, _ctx: &Context, _first: &str) -> Decision {
+        Decision::Leave
+    }
     /// P(French) of the text before the caret.
     fn p_french(&self, _before: &str, _prior: Option<f32>, _layout: Layout) -> f32 {
         0.0
@@ -190,6 +195,10 @@ pub trait Decider {
 impl Decider for engine::Engine {
     fn decide(&self, ctx: &Context) -> Decision {
         engine::Engine::decide(self, ctx)
+    }
+
+    fn decide_pair(&self, ctx: &Context, first: &str) -> Decision {
+        engine::Engine::decide_pair(self, ctx, first)
     }
 
     fn p_french(&self, before: &str, prior: Option<f32>, layout: Layout) -> f32 {
@@ -249,11 +258,26 @@ impl WordStats {
 #[derive(Clone, Debug)]
 struct Armed {
     decision: Decision,
+    /// The decision covers the word before too.
+    pair: Option<Pair>,
+}
+
+/// The word before, when both words are decided together.
+#[derive(Clone, Debug)]
+struct Pair {
+    /// Absolute position (chars) of the first word.
+    start: usize,
+    /// The first word as typed, and as it stands in the text.
+    typed: String,
+    shown: String,
 }
 
 #[derive(Clone, Debug)]
 struct LastCorrection {
     typed: String,
+    /// What the field held before the correction: `typed`, but for a pair whose first word was
+    /// already corrected alone (`unep` shown as `une`).
+    stood: String,
     corrected: String,
     boundary: char,
     /// A sentence fix: the text after `corrected` up to the caret (retyped by an undo), and the
@@ -322,6 +346,9 @@ pub struct Machine {
     dirty_from: usize,
     /// The last word, left as typed, for the read-ahead.
     held: Option<Held>,
+    /// The last two-word correction (typed, corrected, start): typing the same pair again at
+    /// the same spot is a revert.
+    last_pair: Option<(String, String, usize)>,
 }
 
 /// The text the sentence model reads: everything before the word being typed.
@@ -391,6 +418,7 @@ impl Machine {
             tightened: None,
             dirty_from: usize::MAX,
             held: None,
+            last_pair: None,
         }
     }
 
@@ -466,7 +494,7 @@ impl Machine {
         let undo = self.word.is_empty() && !tail.contains(&'\n');
         // (`typed` / `corrected` span from the first changed word to the end of what was read;
         // `after` is the rest, typed since)
-        self.last = Some(LastCorrection { typed: old.to_string(), corrected: new.to_string(), boundary: ' ', after: Some(tail.iter().collect()), pairs, t_ms, start: at, undo_armed: undo, accepted: false });
+        self.last = Some(LastCorrection { typed: old.to_string(), corrected: new.to_string(), boundary: ' ', stood: old.to_string(), after: Some(tail.iter().collect()), pairs, t_ms, start: at, undo_armed: undo, accepted: false });
         Some(SentenceEdit { backspaces, insert, undo })
     }
 
@@ -520,6 +548,7 @@ impl Machine {
         self.sentence_close = None;
         self.clear_word();
         self.last = None;
+        self.last_pair = None;
         self.dirty_from = usize::MAX;
     }
 
@@ -646,9 +675,10 @@ impl Machine {
             let b = last.boundary;
             let cut = before.chars().count().saturating_sub(n);
             self.before.truncate(cut);
-            self.before.extend(typed.chars());
+            self.before.extend(last.stood.chars());
             self.before.push(b);
             self.last = None;
+            self.last_pair = None;
         }
     }
 
@@ -707,6 +737,7 @@ impl Machine {
         self.unknown = true;
         self.clear_word();
         self.last = None;
+        self.last_pair = None;
         self.dirty_from = usize::MAX;
     }
 
@@ -780,13 +811,42 @@ impl Machine {
             p_fr_prior: self.field.p_fr_prior,
             after: "",
         };
-        let decision = self.filter.apply(d.decide(&ctx));
+        // (both words together first: what each would become alone is a guess at half a slip)
+        let pair = self.pair();
+        let together = match &pair {
+            Some(p) => {
+                let at = self.ctx_buf.len() - p.shown.len() - 1;
+                self.filter.apply(d.decide_pair(&Context { before: &self.ctx_buf[..at], ..ctx }, &p.typed))
+            }
+            None => Decision::Leave,
+        };
+        let (decision, pair) = if together.is_replace() { (together, pair) } else { (self.filter.apply(d.decide(&ctx)), None) };
         if decision.is_replace() {
             out.push(Action::Arm(seq));
-            self.armed = Some(Armed { decision });
+            self.armed = Some(Armed { decision, pair });
         } else {
             self.armed = None;
         }
+    }
+
+    /// The word before the one being typed, when one space separates them and nothing changed
+    /// there since it ended.
+    fn pair(&self) -> Option<Pair> {
+        let h = self.held.as_ref()?;
+        if h.epoch != self.epoch || self.pending_revert.is_some() {
+            return None;
+        }
+        let shown: Vec<char> = h.shown.chars().collect();
+        let rest = &self.before[..self.before.len() - self.word.len()];
+        let (space, rest) = rest.split_last()?;
+        if *space != ' ' || !rest.ends_with(&shown) {
+            return None;
+        }
+        let rel = rest.len() - shown.len();
+        if rel > 0 && is_word_char(rest[rel - 1]) {
+            return None;
+        }
+        Some(Pair { start: self.base + rel, typed: h.typed.clone(), shown: h.shown.clone() })
     }
 
     fn end_word(&mut self, c: char, k: &KeyIn, d: &dyn Decider, out: &mut Vec<Action>) {
@@ -831,7 +891,25 @@ impl Machine {
         // (the hook swallowed only if the armed seq was the last decoded key: the machine's
         // armed decision is for this very word)
         let armed = self.armed.take();
-        let decision = if k.swallowed { armed.map(|a| a.decision) } else { None };
+        let (mut decision, pair) = match armed {
+            Some(a) if k.swallowed => (Some(a.decision), a.pair),
+            _ => (None, None),
+        };
+        if let (Some(p), Some(Decision::Replace { text, kind, reason, .. })) = (pair, &decision) {
+            let both = format!("{} {typed}", p.typed);
+            if self.last_pair.as_ref().is_some_and(|(t, _, at)| *t == both && *at == p.start) {
+                // (typed again at the same spot after the correction was deleted: they mean it)
+                let (typed, corrected, _) = self.last_pair.take().unwrap();
+                if !self.incognito {
+                    out.push(Action::Learn(Learn::Revert { typed, corrected }));
+                }
+                decision = None;
+            } else {
+                let (text, kind, reason) = (text.clone(), *kind, *reason);
+                self.correct_pair(p, both, text, boundary, c, k, kind, reason, out);
+                return;
+            }
+        }
         if let Some(Decision::Replace { text, kind, reason, .. }) = decision {
             let corrected = text;
             let held_before = (c == ' ' && self.pending_revert.is_none()).then(|| self.context_before_word());
@@ -847,7 +925,7 @@ impl Machine {
             for ch in corrected.chars() {
                 self.push_before(ch);
             }
-            self.last = Some(LastCorrection { typed: typed.clone(), corrected: corrected.clone(), boundary: c, after: None, pairs: vec![], t_ms: k.t_ms, start: self.word_start, undo_armed: c != '\n', accepted: false });
+            self.last = Some(LastCorrection { typed: typed.clone(), stood: typed.clone(), corrected: corrected.clone(), boundary: c, after: None, pairs: vec![], t_ms: k.t_ms, start: self.word_start, undo_armed: c != '\n', accepted: false });
             out.push(Action::Correct { backspaces, insert, boundary, typed: typed.clone(), corrected: corrected.clone(), kind, reason });
             self.read_ahead(held, k.t_ms, d, out);
             if let Some(before) = held_before {
@@ -869,6 +947,39 @@ impl Machine {
             }
             self.last = None;
         }
+        self.clear_word();
+        self.push_boundary_key(c, k.shift);
+    }
+
+    /// The word just ended and the one before it change together: one correction over both, so
+    /// Enter sends it corrected and one Backspace puts back what was typed.
+    #[allow(clippy::too_many_arguments)]
+    fn correct_pair(&mut self, p: Pair, typed: String, corrected: String, boundary: Boundary, c: char, k: &KeyIn, kind: Kind, reason: Reason, out: &mut Vec<Action>) {
+        let stood: String = self.before[p.start - self.base..].iter().collect();
+        let prefix = common_prefix(&stood, &corrected);
+        let backspaces = stood.chars().count() - prefix;
+        let mut insert: String = corrected.chars().skip(prefix).collect();
+        if let Boundary::Text(b) = boundary {
+            insert.push(b);
+        }
+        self.accept_pending(out);
+        self.before.truncate(p.start - self.base);
+        let before = if self.unknown { UNKNOWN_MARK.to_string() } else { String::new() } + &self.before.iter().collect::<String>();
+        self.word.clear();
+        for ch in corrected.chars() {
+            self.push_before(ch);
+        }
+        self.dirty_from = self.dirty_from.min(p.start);
+        self.last = Some(LastCorrection { typed: typed.clone(), stood, corrected: corrected.clone(), boundary: c, after: None, pairs: vec![], t_ms: k.t_ms, start: p.start, undo_armed: c != '\n', accepted: false });
+        self.last_pair = Some((typed.clone(), corrected.clone(), p.start));
+        // (the new second word is the next one's neighbour)
+        if c == ' '
+            && let Some((first, second)) = corrected.split_once(' ')
+        {
+            let start = p.start + first.chars().count() + 1;
+            self.held = Some(Held { epoch: self.epoch, start, typed: second.to_string(), shown: second.to_string(), before: format!("{before}{first} "), stats: self.stats.stats(), caps_lock: k.caps_lock });
+        }
+        out.push(Action::Correct { backspaces, insert, boundary, typed, corrected, kind, reason });
         self.clear_word();
         self.push_boundary_key(c, k.shift);
     }

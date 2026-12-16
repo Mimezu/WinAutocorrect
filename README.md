@@ -8,7 +8,7 @@ A Windows tray app that fixes typos, missing French accents and capitals as you 
 2. Put it anywhere (for example `%LOCALAPPDATA%\Programs\WinAutocorrect\`) and run it. Windows may warn that the publisher is unknown (the exe is not signed): **More info › Run anyway**.
 3. On its first start it downloads its dictionaries by itself (about 47 MB, once, from this repo's [`data` release](https://github.com/Mimezu/WinAutocorrect/releases/tag/data)) into `%LOCALAPPDATA%\WinAutocorrect\data`, then starts correcting. A purple check appears in the tray.
 4. Then, in the background, it downloads the sentence model (about 620 MB, once, into `%LOCALAPPDATA%\WinAutocorrect\sentence`): a small language model (Qwen3-0.6B through llama.cpp) that re-reads each word with the words after it (their / there, it start → starts) and suggests the next word. It runs on the graphics card through Vulkan, or on the processor when there is none. The Visual C++ runtime it needs comes with it. A notification says when it is ready; `WinAutocorrect.exe --check-sentence` says where it runs and how fast.
-5. Optional: **Settings › General › Start with Windows**.
+5. It starts with Windows by itself, hidden in the tray; **Settings › General › Start with Windows** turns that off.
 6. It updates itself: new versions are checked for every 6 hours and installed when you are away from the keyboard (never during a game). The tray menu's **Check for updates** does it now; **Settings › Privacy & data › Update automatically** turns it off.
 
 Both downloads resume where they stopped and are checked (SHA-256) before use. Turn them off in **Settings › Privacy & data › Download automatically**; the tray menu's **Download data…** or `WinAutocorrect.exe --download-data` does them by hand.

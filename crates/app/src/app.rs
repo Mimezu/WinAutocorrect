@@ -99,7 +99,11 @@ pub fn run(opts: Options) -> i32 {
         log!("DPI awareness could not be set (a manifest or a policy decided first)");
     }
     log!("WinAutocorrect {} starting{} (data in {})", env!("CARGO_PKG_VERSION"), if opts.start_hidden { " (--tray)" } else { "" }, data_dir().display());
-    let settings = Settings::load();
+    let mut settings = Settings::load();
+    if !opts.settings_only && settings.apply_start_default() {
+        log!("start with Windows: {}", if crate::sys::autostart::current().is_some() { "already on" } else { "on (the new default)" });
+        settings.save();
+    }
     if settings.verbose_log {
         crate::log::set_verbose(true);
     }
