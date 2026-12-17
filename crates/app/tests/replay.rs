@@ -394,12 +394,21 @@ fn ca_gets_its_cedilla_in_french() {
         ("on a fait ca ", "On a fait ça "),
         ("ca va bien ", "Ça va bien "),
         ("ca m'a fait rire ", "Ça m'a fait rire "),
+        ("Arrêtez ca!", "Arrêtez ça!"),
+        ("C'est ca. 2024 était bien ", "C'est ça. 2024 était bien "),
+        ("ca 1900 ", "Ca 1900 "),
+        ("Tom a demandé ca.", "Tom a demandé ça."),
+        ("ca\n", "Ça\n"),
+        ("ca?", "Ça?"),
+        ("Tom, ca va ", "Tom, ça va "),
+        ("San Francisco, ca te dit ", "San Francisco, ça te dit "),
+        ("Je vais faire ca 2 fois ", "Je vais faire ça 2 fois "),
     ] {
         let Some(got) = typed(from) else { return };
         assert_eq!(got, to, "{from}");
     }
     // (English, a word French has too, a name, two ways to take the accents)
-    for line in ["It was built ca 1900 ", "We moved to ca last year ", "Tu me tues avec tes blagues ", "I like frederic chopin "] {
+    for line in ["It was built ca 1900 ", "It was built ca. 1900 ", "Cette église a été construite ca 1850 et ", "Un vase ca 1890-1910 ", "Un vase ca. 1850 ", "Vase ca. 1850 ", "Cette église a été construite ca. 1850 et ", "We moved to ca last year ", "San Diego, ca 92101 ", "J'habite à San Diego, ca ", "He lives in Palo Alto, ca.", "The ca certificate expired ", "Ca certificate expired ", "Tu me tues avec tes blagues ", "I like frederic chopin "] {
         let Some(got) = typed(line) else { return };
         assert_eq!(got, line);
     }

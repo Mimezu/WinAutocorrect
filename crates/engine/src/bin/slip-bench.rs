@@ -209,11 +209,13 @@ fn accents(e: &Engine, lines: &[&str]) -> Out {
             }
             o.tried += accented as usize;
             let mut ctx = Context::new(&l[..start], &typed);
+            ctx.boundary = tok[w.len()..].chars().next().unwrap_or(if at > l.len() { '\n' } else { ' ' });
             let mut d = e.decide(&ctx);
             let next = l.get(at..).and_then(|r| r.split(' ').next()).unwrap_or("");
             let after = format!("{next} ");
             let mut when = "space";
-            if w == tok && !next.is_empty() && !matches!(&d, Decision::Replace { text, .. } if text.to_lowercase() != typed) {
+            // (`ca` is asked again either way: what follows can put it back)
+            if w == tok && !next.is_empty() && (typed.eq_ignore_ascii_case("ca") || !matches!(&d, Decision::Replace { text, .. } if text.to_lowercase() != typed)) {
                 ctx.after = &after;
                 d = e.decide(&ctx);
                 when = "next";

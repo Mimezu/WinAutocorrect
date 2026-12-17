@@ -99,6 +99,10 @@ pub struct Params {
     /// Below `accent_cross_min_p_fr`, the French reading of the word with its neighbours must beat
     /// the English one by this many log units (`comme ca`, `ca va`).
     pub accent_cross_reading: f32,
+    /// `ca` is `ça` from this P(fr) whatever follows; below `cedilla_english_p_fr` the text is
+    /// English; between them unless the next word is English.
+    pub cedilla_min_p_fr: f32,
+    pub cedilla_english_p_fr: f32,
 
     // --- edit costs (keyboard model) ---
     pub cost_sub_adjacent: f32,
@@ -350,6 +354,8 @@ impl Default for Params {
             accent_cross_min_odds: 3.9,
             accent_cross_sibling_ratio: 5.0,
             accent_cross_reading: 4.0,
+            cedilla_min_p_fr: 0.5,
+            cedilla_english_p_fr: 0.25,
 
             cost_sub_adjacent: 1.0,
             cost_sub_diagonal: 1.4,

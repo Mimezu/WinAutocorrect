@@ -851,7 +851,7 @@ impl Engine {
     /// context is strongly French, and one French word with the same skeleton is far more likely
     /// there (ça, très, même, déjà after "c'est", "bien", "quand"). "ca. 1900", "that meme" and
     /// "la la land" stay: English context, or the typed form is itself a frequent French word.
-    fn accent_cross(&self, id: u32, lower: &Chars, shape: Casing, before: &lang::Before) -> Option<(u32, f32)> {
+    fn accent_cross(&self, id: u32, lower: &Chars, shape: Casing, before: &lang::Before, ctx: &Context) -> Option<(u32, f32)> {
         let p = &self.params;
         if !p.accent_cross {
             return None;
@@ -861,6 +861,9 @@ impl Engine {
             return None;
         }
         let lx = &self.data.lexicon;
+        if lower.as_slice() == ['c', 'a'] {
+            return self.cedilla(id, before, ctx).map(|ca| (ca, 0.9));
+        }
         let mut sibs: smallvec::SmallVec<[u32; 8]> = smallvec::SmallVec::new();
         self.data.accent.candidates(lx, lower.as_slice(), &mut sibs);
         let forms = sibs.iter().filter(|s| lx.fpm_fr(**s) > 0.0).count();
@@ -892,18 +895,14 @@ impl Engine {
         if typed_fr > 0.0 && lx.fpm_fr(best) < p.accent_cross_sibling_ratio * typed_fr {
             return None;
         }
-        // (`CA`, the turnover of French business news, gives `ca` its French count: in lower case
-        // it is no French word. The only abbreviation of the lexicon that hides an accented word.)
-        let abbreviation = lower.as_slice() == ['c', 'a'];
-        let typed_lp = if abbreviation { p.log_p_oov_lang + p.log_backoff } else { lp(id) };
-        let odds = best_lp - typed_lp;
+        let odds = best_lp - lp(id);
         if odds < p.accent_cross_min_odds {
             return None;
         }
         if before.p_fr < p.accent_cross_min_p_fr {
             // (little French around: not a word French has too (`tu me tues`), one that can take its
             // accents in two ways (`il depose`: dépose, déposé), nor a name (frederic))
-            let sure = abbreviation || (typed_fr == 0.0 && forms == 1 && lx.flags(id) & FLAG_CASED == 0);
+            let sure = typed_fr == 0.0 && forms == 1 && lx.flags(id) & FLAG_CASED == 0;
             if !sure || self.french_reading(id, best, before) < p.accent_cross_reading {
                 return None;
             }
@@ -914,6 +913,30 @@ impl Engine {
             return None;
         }
         Some((best, (1.0 - (-(odds - p.accent_cross_min_odds) / 3.0).exp()).clamp(0.05, 1.0)))
+    }
+
+    /// `ca` is no French word (the count the lexicon has for it is `CA`, the turnover of business
+    /// news): always `ça`, but for circa before a date, California in an address and English text.
+    /// Asked again when the next word is there; `ca. 1850` too (boundary `.`), but a date may open a
+    /// new sentence after a pair the corpora know (`c'est ça. 2024 ...`).
+    fn cedilla(&self, typed: u32, before: &lang::Before, ctx: &Context) -> Option<u32> {
+        let p = &self.params;
+        let lx = &self.data.lexicon;
+        let ca = lx.lookup_str("ça")?;
+        let seen = before.prev1_id.is_some_and(|w| w != lm::SENT_START && self.data.lm_fr.attested(w, ca));
+        if accent::ca_before_date_or_zip(ctx.after) && !(ctx.boundary == '.' && seen) {
+            return None;
+        }
+        // (`San Francisco, ca te dit ?`)
+        if accent::ca_after_city(ctx.before) && !before.next1_id.is_some_and(|n| self.data.lm_fr.attested(ca, n)) {
+            return None;
+        }
+        // (a word far more English than French: was, the, said)
+        let english_next = before.next1_id.is_some_and(|n| !self.data.lm_fr.attested(ca, n) && lx.fpm_en(n) > 20.0 * lx.fpm_fr(n));
+        if before.p_fr >= p.cedilla_min_p_fr || (!english_next && self.french_reading(typed, ca, before) >= p.accent_cross_reading) {
+            return Some(ca);
+        }
+        (before.p_fr >= p.cedilla_english_p_fr && !english_next).then_some(ca)
     }
 
     /// With little text to tell the language (`comme ca`, `ca va`): ln odds of the French word
@@ -1244,7 +1267,7 @@ impl Engine {
                 && let Some(id) = self.data.lexicon.lookup(lower_bytes)
                 && gates::context_gate(&before).is_none()
                 && gates::lexicon_gate(lower.as_slice(), lower_str, ctx, &self.personal, ctx.window_words, p).is_none()
-                && let Some((sib, confidence)) = self.accent_cross(id, &lower, shape, &before)
+                && let Some((sib, confidence)) = self.accent_cross(id, &lower, shape, &before, ctx)
             {
                 let form = self.data.lexicon.form(sib);
                 let text = if shape == Casing::Capitalised || wants_capital { caps::capitalise(&form.chars().collect::<Vec<_>>()) } else { form.to_string() };
@@ -1304,7 +1327,7 @@ impl Engine {
         if let Some(id) = known {
             // cross-language accent repair: "c'est ca" -> "ça" although "ca" is English
             if shape != Casing::Upper
-                && let Some((sib, confidence)) = self.accent_cross(id, &lower, shape, &before)
+                && let Some((sib, confidence)) = self.accent_cross(id, &lower, shape, &before, ctx)
             {
                 let form = self.data.lexicon.form(sib);
                 let text = if shape == Casing::Capitalised || wants_capital { caps::capitalise(&form.chars().collect::<Vec<_>>()) } else { form.to_string() };

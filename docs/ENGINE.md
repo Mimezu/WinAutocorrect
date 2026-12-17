@@ -146,16 +146,22 @@ English (≥ 100 per million, "the", "said"), the French bigram with the previou
 frequent French word): they stay the opt-in real-word pairs of SPEC §5.
 
 Added 2026-12-16:
-- `ca` counts as absent from French: its 398 per million are `CA`, the turnover of business news.
-- Below P(fr) 0.8 (`comme ca`, `C'est ca`, `ca va`) the French reading of the word between its two
+- `ca` is no French word (its 398 per million are `CA`, the turnover of business news): always `ça`
+  (`Engine::cedilla`), but in English text (P(fr) < 0.25, or the next word is far more English than
+  French while P(fr) < 0.5), before a date (`ca 1900`, `ca. 1850`, `ca June`: circa), before a ZIP code
+  and after a Californian place (`San Diego, ca`; not `San Francisco, ca te dit`). Corrected at its own
+  space; the next word can put it back (`typing.rs::read_ahead`). After a pair the corpora know, a date
+  behind a period opens a sentence (`c'est ça. 2024 ...`).
+- Below P(fr) 0.8 the French reading of the word between its two
   neighbours must beat the English one by `accent_cross_reading` (ln odds, 4), with a French pair the
-  corpora saw; asked at the word's space and again when the next word ends. Only for `ca` and for
+  corpora saw; asked at the word's space and again when the next word ends. Only for
   words French does not have, with one accented form (not `tu me tues`, `il depose`, `frederic`).
 - The word after may start with an elision (`ca m'a`: the pair counted is `ça m'`).
 
-`slip-bench accent` on the held-out sentences: `ca` put back 97.2% (6,322 of 6,503; was 12.9%), all
-words whose bare form the lexicon knows 47.0% (was 39.2%; most of the rest is `a`, `ou`, `la`), none
-of the earlier ones lost, no word changed in 2.2 million words of English.
+`slip-bench accent` on the held-out sentences: `ca` put back 99.8% (6,487 of 6,503; was 12.9%), all
+words whose bare form the lexicon knows 47.1% (was 39.2%; most of the rest is `a`, `ou`, `la`), none
+of the earlier ones lost, no word changed in 2.2 million words of English. A `ca` planted in
+English sentences is changed in 5% of them, mostly as the first word before a name.
 
 Added 2026-12-13 (the web pass: real English text with injected slips, `sent-eval --suite web`):
 - Chat words are left as typed in any casing (`chat.rs`): about 170 abbreviations and slang

@@ -856,6 +856,10 @@ impl Machine {
             if k.swallowed {
                 out.push(Action::PassBoundary(boundary));
             }
+            // (`ca. 1850`: the date comes after a period and a space)
+            if c == ' ' && self.before.last() == Some(&'.') {
+                self.held = held.filter(|h| h.typed.eq_ignore_ascii_case("ca"));
+            }
             self.disarm_key();
             self.push_boundary_key(c, k.shift);
             return;
@@ -912,7 +916,7 @@ impl Machine {
         }
         if let Some(Decision::Replace { text, kind, reason, .. }) = decision {
             let corrected = text;
-            let held_before = (c == ' ' && self.pending_revert.is_none()).then(|| self.context_before_word());
+            let held_before = ((c == ' ' || (c == '.' && typed.eq_ignore_ascii_case("ca"))) && self.pending_revert.is_none()).then(|| self.context_before_word());
             let prefix = common_prefix(&typed, &corrected);
             let backspaces = typed.chars().count() - prefix;
             let mut insert: String = corrected.chars().skip(prefix).collect();
@@ -934,7 +938,7 @@ impl Machine {
         } else {
             self.read_ahead(held, k.t_ms, d, out);
             // (kept for the next word: one ended by a space, in a field the engine corrects)
-            if c == ' ' && self.pending_revert.is_none() {
+            if (c == ' ' || (c == '.' && typed.eq_ignore_ascii_case("ca"))) && self.pending_revert.is_none() {
                 let before = self.context_before_word();
                 self.held = Some(Held { epoch: self.epoch, start: self.word_start, typed: typed.clone(), shown: typed.clone(), before, stats: self.stats.stats(), caps_lock: k.caps_lock });
             }
@@ -997,24 +1001,31 @@ impl Machine {
     /// Read-ahead: decide `held`, the word before the one just ended, again with that word
     /// after it. Only when nothing changed between them since (one space, the word as it was
     /// left). A word left as typed may be corrected; a corrected word may switch to another
-    /// correction (`ofr` -> of, then for once `kids` follows), never back to what was typed.
+    /// correction (`ofr` -> of, then for once `kids` follows), never back to what was typed, but for
+    /// `ca` (a date after it makes it circa).
     fn read_ahead(&mut self, held: Option<Held>, _t_ms: u64, d: &dyn Decider, out: &mut Vec<Action>) {
         let Some(h) = held else { return };
         let shown: Vec<char> = h.shown.chars().collect();
-        if h.epoch != self.epoch || h.start < self.base || self.word_start != h.start + shown.len() + 1 {
+        if h.epoch != self.epoch || h.start < self.base || self.word_start <= h.start + shown.len() {
             return;
         }
         let rel = h.start - self.base;
-        if self.before.get(rel..rel + shown.len()) != Some(&shown[..]) || self.before.get(rel + shown.len()) != Some(&' ') {
+        let gap = self.word_start - h.start - shown.len();
+        let boundary = match self.before.get(rel + shown.len()..rel + shown.len() + gap) {
+            Some([' ']) => ' ',
+            Some(['.', ' ']) if h.typed.eq_ignore_ascii_case("ca") => '.',
+            _ => return,
+        };
+        if self.before.get(rel..rel + shown.len()) != Some(&shown[..]) {
             return;
         }
         // (the word just ended as it now stands, and the space that ends it)
-        let mut after: String = self.before[rel + shown.len() + 1..].iter().collect();
+        let mut after: String = self.before[rel + shown.len() + gap..].iter().collect();
         after.push(' ');
         let ctx = Context {
             before: &h.before,
             typed: &h.typed,
-            boundary: ' ',
+            boundary,
             layout: self.field.layout,
             field: self.field.kind,
             caps_lock: h.caps_lock,
@@ -1026,9 +1037,10 @@ impl Machine {
         };
         let new = match self.filter.apply(d.decide(&ctx)) {
             Decision::Replace { text, .. } if !text.contains(char::is_whitespace) => text,
+            Decision::Leave if h.typed.eq_ignore_ascii_case("ca") => h.typed.clone(),
             _ => return,
         };
-        if new.to_lowercase() != h.shown.to_lowercase() && (h.shown == h.typed || new != h.typed) {
+        if new.to_lowercase() != h.shown.to_lowercase() && (h.shown == h.typed || new != h.typed || h.typed.eq_ignore_ascii_case("ca")) {
             out.push(Action::ReadAhead { epoch: h.epoch, at: h.start, old: h.shown, new });
         }
     }
